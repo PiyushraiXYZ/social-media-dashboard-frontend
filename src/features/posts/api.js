@@ -52,6 +52,19 @@ export const postsApi = apiClient.injectEndpoints({
       invalidatesTags: ['Post'],
     }),
 
+    submitPostForApproval: b.mutation({
+      query: ({ id, scheduled_at }) => ({
+        url: `/posts/${id}/submit`,
+        method: 'POST',
+        body: { scheduled_at },
+      }),
+      invalidatesTags: (result, error, { id }) => [
+        'Post',
+        { type: 'Post', id },
+        'Schedule',
+      ],
+    }),
+
     deletePost: b.mutation({
       query: (id) => ({
         url: `/posts/${id}`,
@@ -191,6 +204,7 @@ export const {
 
   useCreatePostMutation,
   useUpdatePostMutation,
+  useSubmitPostForApprovalMutation,
   useDeletePostMutation,
 
   usePublishNowMutation,

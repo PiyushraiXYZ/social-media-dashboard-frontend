@@ -305,10 +305,26 @@ export function CreatePostPage() {
 
     if (!validatePlatforms()) return;
 
+    if (publishMode === 'later' && !scheduledAtISO) {
+      setServerError('Please select a valid publish date and time.');
+      return;
+    }
+
+    if (publishMode === 'later' && isPastDate) {
+      setServerError('Selected time is in the past. Pick a future date/time.');
+      return;
+    }
+
     const requestBody = {
       title: title.trim(),
       platforms: [...selectedPlatforms],
       generate_image: Boolean(generateImage),
+    };
+    const generationRequest = {
+      ...requestBody,
+      publishMode,
+      scheduledAt: publishMode === 'later' ? scheduledAtISO : null,
+      timezone: DEVICE_TIMEZONE,
     };
 
     console.log(
@@ -334,7 +350,7 @@ export function CreatePostPage() {
             { label: 'Image generation', state: 'queued' },
             { label: 'Branding processing', state: 'queued' },
           ],
-          request: requestBody,
+          request: generationRequest,
         })
       );
 
@@ -662,9 +678,11 @@ export function CreatePostPage() {
 
           {/* SCHEDULING */}
 
-          {mode === 'manual' ? <Card
+          <Card
             title="When to publish?"
-            subtitle="Choose now or pick a future time."
+            subtitle={mode === 'ai'
+              ? 'Choose what you want to do after AI finishes generating the draft.'
+              : 'Choose now or pick a future time.'}
           >
             <div className="space-y-4">
               <div className="flex gap-3">
@@ -684,7 +702,7 @@ export function CreatePostPage() {
                   />
                   <div>
                     <div className="text-sm font-medium text-slate-800">
-                      Publish now
+                      {mode === 'ai' ? 'Publish now after generation' : 'Publish now'}
                     </div>
                     <div className="text-xs text-slate-500">
                       Approximately 1 minute from now
@@ -770,11 +788,7 @@ export function CreatePostPage() {
                 </div>
               )}
             </div>
-          </Card> : (
-            <Alert tone="info" title="AI posts are saved as drafts">
-              Generating a post does not publish or schedule it. You can publish it later from Drafts.
-            </Alert>
-          )}
+          </Card>
 
           {/* ACTIONS */}
 

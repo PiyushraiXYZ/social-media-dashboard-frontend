@@ -5,9 +5,9 @@ import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Progress } from '../../../components/ui/Progress/Progress.jsx';
-import { useLazyGetGenerateStatusQuery } from '../api.js';
-import { useGetPostQuery } from '../api.js';
+import { useLazyGetGenerateStatusQuery, useGetPostQuery, useSubmitPostForApprovalMutation } from '../api.js';
 import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { apiClient } from '../../../lib/apiClient.js';
@@ -41,11 +41,16 @@ export function GenerationStatusPage() {
   const pollRef = useRef(null);
   const attemptsRef = useRef(0);
   const [localStatus, setLocalStatus] = useState('PENDING');
+  const [confirmSchedule, setConfirmSchedule] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitForApproval, { isLoading: isSubmitting }] = useSubmitPostForApprovalMutation();
   const result = gen.result || {};
   const generatedPosts = Array.isArray(result.posts)
     ? result.posts
     : [result.post || result.data?.post || result.data || result];
   const postId = result.post_id || result.data?.post_id || generatedPosts[0]?.post_id || generatedPosts[0]?.id || result.id;
+  const scheduledAt = gen.request?.publishMode === 'later' ? gen.request?.scheduledAt : null;
   const { data: savedPostResponse } = useGetPostQuery(postId, {
     skip: gen.status !== 'generated' || !postId,
   });
@@ -129,6 +134,17 @@ export function GenerationStatusPage() {
   const hasOutput = gen.status === 'generated' && responsePosts.some((post) =>
     post && (post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || getImageUrl(post))
   );
+  const handleScheduleSubmit = async () => {
+    if (!postId || !scheduledAt) return;
+    setSubmitError('');
+    try {
+      await submitForApproval({ id: postId, scheduled_at: scheduledAt }).unwrap();
+      setConfirmSchedule(false);
+      setSubmitSuccess(true);
+    } catch (error) {
+      setSubmitError(error?.data?.detail || error?.error || 'Could not submit this draft for approval.');
+    }
+  };
 
   return (
     <>
@@ -273,14 +289,33 @@ export function GenerationStatusPage() {
                 The generation completed, but no recognized caption or image field was found. You can inspect the full server response below.
               </p>
             )}
+            {submitSuccess && <Alert tone="success" title="Submitted for approval">The post has been submitted with its selected schedule. Its status will update when the approval workflow processes it.</Alert>}
+            {submitError && <Alert tone="danger" title="Could not submit for approval">{submitError}</Alert>}
             <div className="flex gap-2">
-              {postId && <Button onClick={() => navigate(`/publish/${postId}/confirm`, { state: { returnToDrafts: true } })}>Publish now</Button>}
+              {postId && gen.request?.publishMode === 'later' && scheduledAt && !submitSuccess && (
+                <Button onClick={() => setConfirmSchedule(true)}>Submit for approval</Button>
+              )}
+              {postId && gen.request?.publishMode !== 'later' && <Button onClick={() => navigate(`/publish/${postId}/confirm`, { state: { returnToDrafts: true } })}>Publish now</Button>}
               {postId && <Button onClick={() => navigate(`/posts/${postId}/edit`)}>Edit generated post</Button>}
               <Button variant="ghost" onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}>Back to Drafts</Button>
             </div>
+            {scheduledAt && gen.request?.publishMode === 'later' && <p className="text-xs text-slate-500">Selected time ({gen.request.timezone || 'device timezone'}): {new Date(scheduledAt).toLocaleString()}</p>}
           </div>
         </Card>
       )}
+      <Modal
+        open={confirmSchedule}
+        onClose={() => !isSubmitting && setConfirmSchedule(false)}
+        title="Submit this post for approval?"
+        footer={(
+          <>
+            <Button variant="ghost" disabled={isSubmitting} onClick={() => setConfirmSchedule(false)}>Cancel</Button>
+            <Button disabled={isSubmitting} onClick={handleScheduleSubmit}>{isSubmitting ? 'Submitting…' : 'Confirm submission'}</Button>
+          </>
+        )}
+      >
+        <p className="text-sm text-slate-600">The post will be sent to the approval workflow for {scheduledAt ? new Date(scheduledAt).toLocaleString() : 'the selected time'}. Cancel keeps it in Drafts.</p>
+      </Modal>
     </>
   );
 }
