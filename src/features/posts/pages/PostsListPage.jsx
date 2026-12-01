@@ -8,9 +8,9 @@ import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Tabs } from '../../../components/ui/Tabs/Tabs.jsx';
-import { useListPostsQuery } from '../api.js';
+import { useDeletePostMutation, useListPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtUTC } from '../../../utils/date.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 const FILTERS = [
   { value: '', label: 'All posts' },
@@ -26,6 +26,7 @@ export function PostsListPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('');
   const { data, isLoading, isError, error, refetch } = useListPostsQuery(filter || undefined);
+  const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation();
 
   const posts = data?.posts || [];
 
@@ -54,21 +55,55 @@ export function PostsListPage() {
       title: 'Scheduled',
       render: (r) => (
         <span className="text-xs text-slate-500">
-          {r.scheduled_at ? fmtUTC(r.scheduled_at) : '—'}
+          {r.scheduled_at ? fmtLocal(r.scheduled_at) : '—'}
         </span>
       ),
+    },
+    {
+      key: 'expires_at',
+      title: 'Expires',
+      render: (r) => {
+        const expiresAt =
+          r.expires_at ||
+          r.expiration_at ||
+          r.expires_on ||
+          r.expiration_time;
+
+        return (
+          <span className="text-xs text-slate-500" title={expiresAt || undefined}>
+            {expiresAt ? fmtLocal(expiresAt) : 'No expiry'}
+          </span>
+        );
+      },
     },
     {
       key: 'action',
       title: 'Action',
       render: (r) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => navigate(PATHS.postEditor(r.id))}
-        >
-          View →
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(PATHS.postEditor(r.id))}
+          >
+            View →
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={isDeleting}
+            onClick={async () => {
+              if (!window.confirm(`Delete post #${r.id}? This action cannot be undone.`)) return;
+              try {
+                await deletePost(r.id).unwrap();
+              } catch (deleteError) {
+                window.alert(deleteError?.data?.detail || deleteError?.error || 'Could not delete post.');
+              }
+            }}
+          >
+            {isDeleting ? 'Deleting…' : 'Delete'}
+          </Button>
+        </div>
       ),
     },
   ];

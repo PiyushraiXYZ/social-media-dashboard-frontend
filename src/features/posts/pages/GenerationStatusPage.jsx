@@ -7,6 +7,7 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Progress } from '../../../components/ui/Progress/Progress.jsx';
 import { useLazyGetGenerateStatusQuery } from '../api.js';
+import { useGetPostQuery } from '../api.js';
 import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 
@@ -15,6 +16,19 @@ const STAGE_LABELS = [
   { key: 'image', label: 'Image generation' },
   { key: 'branding', label: 'Branding processing' },
 ];
+
+const IMAGE_FIELDS = ['generated_image_url', 'image_url', 'media_url', 'image', 'media'];
+
+function getImageUrl(post) {
+  for (const field of IMAGE_FIELDS) {
+    const value = post?.[field];
+    const url = typeof value === 'string' ? value : value?.url || value?.secure_url;
+    if (typeof url === 'string' && url.trim() && !['null', 'undefined'].includes(url.trim())) {
+      return url.trim();
+    }
+  }
+  return null;
+}
 
 export function GenerationStatusPage() {
   const { taskId } = useParams();
@@ -26,6 +40,14 @@ export function GenerationStatusPage() {
   const pollRef = useRef(null);
   const attemptsRef = useRef(0);
   const [localStatus, setLocalStatus] = useState('PENDING');
+  const result = gen.result || {};
+  const generatedPosts = Array.isArray(result.posts)
+    ? result.posts
+    : [result.post || result.data?.post || result.data || result];
+  const postId = result.post_id || result.data?.post_id || generatedPosts[0]?.post_id || generatedPosts[0]?.id || result.id;
+  const { data: savedPostResponse } = useGetPostQuery(postId, {
+    skip: gen.status !== 'generated' || !postId,
+  });
 
   useEffect(() => {
     if (!taskId) return;
@@ -35,18 +57,13 @@ export function GenerationStatusPage() {
         const res = await fetchStatus(taskId).unwrap();
         console.log('[poll]', res);
 
-        setLocalStatus(res.status);
+        const taskStatus = String(res.status || res.state || 'PENDING').toUpperCase();
+        setLocalStatus(taskStatus);
 
-        if (res.status === 'SUCCESS') {
+        if (['SUCCESS', 'COMPLETED', 'DONE'].includes(taskStatus)) {
           clearInterval(pollRef.current);
 
           const result = res.result || {};
-          const postId =
-            result.post_id ||
-            result.posts?.[0]?.post_id ||
-            result.posts?.[0]?.id ||
-            result.id;
-
           dispatch(
             setGeneration({
               status: 'generated',
@@ -56,12 +73,9 @@ export function GenerationStatusPage() {
             })
           );
 
-          if (postId) {
-            navigate(`/posts/${postId}/edit`, { replace: true });
-          } else {
-            navigate(PATHS.posts, { replace: true });
-          }
-        } else if (res.status === 'FAILURE') {
+          // Keep the generated response visible here so users can review it
+          // before choosing to edit the post.
+        } else if (['FAILURE', 'FAILED', 'ERROR'].includes(taskStatus)) {
           clearInterval(pollRef.current);
           dispatch(
             setGeneration({
@@ -97,20 +111,29 @@ export function GenerationStatusPage() {
     pollRef.current = setInterval(poll, 3000);
 
     return () => clearInterval(pollRef.current);
-  }, [taskId, fetchStatus, dispatch, navigate]);
+  }, [taskId, fetchStatus, dispatch]);
 
   const stages = gen.stages?.length
     ? gen.stages
     : STAGE_LABELS.map((s) => ({ ...s, state: 'queued' }));
 
   const isFailed = gen.status === 'failed';
+  const savedPost = savedPostResponse?.post || savedPostResponse?.data || savedPostResponse;
+  const responsePosts = generatedPosts.map((post, index) =>
+    index === 0 && savedPost && typeof savedPost === 'object'
+      ? { ...post, ...savedPost }
+      : post
+  );
+  const hasOutput = gen.status === 'generated' && responsePosts.some((post) =>
+    post && (post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || getImageUrl(post))
+  );
 
   return (
     <>
       <PageHeader
         eyebrow="03 / Content creation · Async generation"
-        title="Turning your idea into a post."
-        subtitle="Generation is running in the background. Your original inputs are preserved."
+        title={gen.status === 'generated' ? 'Your generated post' : 'AI generation'}
+        subtitle={gen.status === 'generated' ? 'Review the AI response below, then edit it or return to your posts.' : 'Watch the generation status here. Your original inputs are preserved.'}
       />
 
       {isFailed && (
@@ -209,6 +232,50 @@ export function GenerationStatusPage() {
           </ul>
         </Card>
       </div>
+
+      {gen.status === 'generated' && (
+        <Card title="AI response" subtitle={hasOutput ? 'Generated content returned by the AI' : 'Generation finished. The server did not include a caption in its response.'} className="mt-4">
+          <div className="space-y-4">
+            {responsePosts.map((post, index) => {
+              if (!post) return null;
+              if (typeof post === 'string') {
+                return <article key={index} className="whitespace-pre-wrap rounded-lg border border-slate-200 p-4 text-sm leading-6 text-slate-700">{post}</article>;
+              }
+              const caption = post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || post.post_content;
+              const imageUrl = getImageUrl(post);
+              return (
+                <article key={post.id || post.post_id || index} className="rounded-lg border border-slate-200 p-4">
+                  {post.title && <h3 className="mb-2 font-semibold text-slate-900">{post.title}</h3>}
+                  {caption && <p className="whitespace-pre-wrap text-sm leading-6 text-slate-700">{caption}</p>}
+                  {imageUrl && (
+                    <img
+                      src={imageUrl}
+                      alt="AI generated post visual"
+                      className="mt-3 max-h-96 w-full rounded-lg border border-slate-200 bg-slate-50 object-contain"
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                        event.currentTarget.nextElementSibling.hidden = false;
+                      }}
+                    />
+                  )}
+                  {imageUrl && <p hidden className="mt-3 text-sm text-rose-700">The image URL was returned, but the browser could not load it: {imageUrl}</p>}
+                  {post.platform && <div className="mt-3 text-xs capitalize text-slate-500">{post.platform}</div>}
+                </article>
+              );
+            })}
+            {!hasOutput && (
+              <p className="text-sm text-slate-600">
+                The generation completed, but no recognized caption or image field was found. You can inspect the full server response below.
+              </p>
+            )}
+            <div className="flex gap-2">
+              {postId && <Button onClick={() => navigate(`/publish/${postId}/confirm`)}>Publish now</Button>}
+              {postId && <Button onClick={() => navigate(`/posts/${postId}/edit`)}>Edit generated post</Button>}
+              <Button variant="ghost" onClick={() => navigate(PATHS.posts)}>Back to posts</Button>
+            </div>
+          </div>
+        </Card>
+      )}
     </>
   );
 }

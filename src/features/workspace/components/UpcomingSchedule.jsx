@@ -7,7 +7,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetUpcomingPostsQuery } from '../api.js';
 import { setUpcomingPosts } from '../workspaceSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtUTC } from '../../../utils/date.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function UpcomingSchedule() {
   const dispatch = useDispatch();
@@ -27,7 +27,7 @@ export function UpcomingSchedule() {
   return (
     <Card
       title="Upcoming schedule"
-      subtitle="Publication dates are shown in UTC."
+      subtitle={`Publication dates are shown in your local time (${Intl.DateTimeFormat().resolvedOptions().timeZone}).`}
       actions={
         <Button
           variant="ghost"
@@ -63,7 +63,7 @@ export function UpcomingSchedule() {
               </div>
               <div className="text-xs text-slate-500">
                 {nextPost.scheduled_at
-                  ? fmtUTC(nextPost.scheduled_at, 'EEE, dd MMM · HH:mm')
+                  ? fmtLocal(nextPost.scheduled_at, 'EEE, dd MMM · HH:mm')
                   : '—'}
               </div>
             </div>

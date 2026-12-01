@@ -9,7 +9,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 
-import { useGetPostQuery } from '../api.js';
+import { useGetPostQuery, useUpdatePostMutation } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 
 
@@ -19,6 +19,8 @@ export function PostEditorPage() {
 
   const [tab, setTab] = useState('');
   const [caption, setCaption] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
 
   const {
     data: response,
@@ -321,11 +323,26 @@ export function PostEditorPage() {
   // ─────────────────────────────────────────────
 
   const openBrandingEditor = () => {
-    navigate(`/posts/${postId}/branding`);
+    saveAndNavigate(`/posts/${postId}/branding`);
   };
 
-  const openPublishPage = () => {
-    navigate(`/publish/${postId}/confirm`);
+  const saveCaption = async () => {
+    setSaveError('');
+    try {
+      await updatePost({ id: postId, content_text: caption }).unwrap();
+      return true;
+    } catch (saveFailure) {
+      setSaveError(
+        saveFailure?.data?.detail ||
+          saveFailure?.error ||
+          'Could not save your caption. Please try again.'
+      );
+      return false;
+    }
+  };
+
+  const saveAndNavigate = async (path) => {
+    if (await saveCaption()) navigate(path);
   };
 
 
@@ -371,6 +388,12 @@ export function PostEditorPage() {
         <div className="lg:col-span-2">
 
           <Card title="Content editor">
+
+            {saveError && (
+              <Alert tone="danger" title="Caption not saved">
+                {saveError}
+              </Alert>
+            )}
 
             {platforms.length > 0 ? (
               <>
@@ -419,24 +442,33 @@ export function PostEditorPage() {
 
               <Button
                 variant="ghost"
-                onClick={() =>
-                  navigate(PATHS.posts)
-                }
+                disabled={isSaving}
+                onClick={() => saveAndNavigate(PATHS.posts)}
               >
                 Back to posts
               </Button>
 
               <Button
                 variant="ghost"
-                onClick={openBrandingEditor}
+                disabled={isSaving}
+                onClick={() => saveAndNavigate(`/posts/${postId}/branding`)}
               >
                 Edit branding
               </Button>
 
               <Button
-                onClick={openPublishPage}
+                variant="ghost"
+                disabled={isSaving}
+                onClick={saveCaption}
               >
-                Publish now
+                {isSaving ? 'Saving…' : 'Save caption'}
+              </Button>
+
+              <Button
+                disabled={isSaving}
+                onClick={() => saveAndNavigate(`/publish/${postId}/confirm`)}
+              >
+                {isSaving ? 'Saving…' : 'Publish now'}
               </Button>
 
             </div>

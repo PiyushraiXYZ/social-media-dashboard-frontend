@@ -24,6 +24,12 @@ export function StatsCards() {
       color: 'text-red-600',
     },
     {
+      label: 'Expired posts',
+      value: stats.expired || 0,
+      hint: 'Past their scheduled time',
+      color: 'text-orange-600',
+    },
+    {
       label: 'Awaiting Approval',
       value:
         (stats.awaiting_hr_approval || 0) +
@@ -34,7 +40,7 @@ export function StatsCards() {
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {items.map((i) => (
         <Card key={i.label}>
           <div className="text-xs text-slate-500">{i.label}</div>

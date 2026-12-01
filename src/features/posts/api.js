@@ -110,6 +110,8 @@ export const postsApi = apiClient.injectEndpoints({
 
           scheduled_at:
             body.scheduled_at,
+          brand_id: body.brand_id,
+          social_account_ids: body.social_account_ids,
         },
       }),
     }),

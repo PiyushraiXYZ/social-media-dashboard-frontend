@@ -9,7 +9,7 @@ import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIc
 import { useGetRecentPostsQuery } from '../api.js';
 import { setRecentPosts } from '../workspaceSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtUTC } from '../../../utils/date.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function RecentPostsTable() {
   const dispatch = useDispatch();
@@ -65,9 +65,9 @@ export function RecentPostsTable() {
       render: (r) => (
         <span className="text-xs text-slate-500">
           {r.scheduled_at
-            ? fmtUTC(r.scheduled_at)
+            ? fmtLocal(r.scheduled_at)
             : r.updated_at
-            ? fmtUTC(r.updated_at)
+            ? fmtLocal(r.updated_at)
             : '—'}
         </span>
       ),

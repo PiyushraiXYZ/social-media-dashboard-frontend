@@ -1,6 +1,6 @@
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
-import { fmtUTC } from '../../../utils/date.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function NotificationItem({ notification }) {
   return (
@@ -11,7 +11,7 @@ export function NotificationItem({ notification }) {
           {notification.unread && <Badge tone="info">Unread</Badge>}
         </div>
         <p className="mt-1 text-sm text-slate-500">{notification.body}</p>
-        <div className="mt-1 text-xs text-slate-400">{fmtUTC(notification.at)} · {notification.kind}</div>
+        <div className="mt-1 text-xs text-slate-400">{fmtLocal(notification.at)} · {notification.kind}</div>
       </div>
       <Button variant="ghost" size="sm">View</Button>
     </li>
