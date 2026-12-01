@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
@@ -15,7 +15,12 @@ import { PATHS } from '../../../routes/routePaths.js';
 export function PublishConfirmPage() {
   const { postId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [serverError, setServerError] = useState('');
+
+  const cancelPublishing = () => {
+    navigate(PATHS.posts, location.state?.returnToDrafts ? { state: { filter: 'draft' } } : undefined);
+  };
 
   const { data: post, isLoading, isError, error } = useGetPostQuery(postId);
   const [publishPost, { isLoading: publishing }] = usePublishPostMutation();
@@ -67,7 +72,7 @@ export function PublishConfirmPage() {
           {error?.data?.detail || error?.error || 'Network error'}
         </Alert>
         <div className="mt-4">
-          <Button variant="ghost" onClick={() => navigate(PATHS.posts)}>
+          <Button variant="ghost" onClick={cancelPublishing}>
             Back to posts
           </Button>
         </div>
@@ -163,7 +168,7 @@ export function PublishConfirmPage() {
                     platforms.length !== 1 ? 's' : ''
                   }`}
             </Button>
-            <Button variant="ghost" onClick={() => navigate(PATHS.posts)}>
+            <Button variant="ghost" onClick={cancelPublishing}>
               Cancel
             </Button>
           </div>

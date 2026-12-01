@@ -10,6 +10,7 @@ import { useLazyGetGenerateStatusQuery } from '../api.js';
 import { useGetPostQuery } from '../api.js';
 import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { apiClient } from '../../../lib/apiClient.js';
 
 const STAGE_LABELS = [
   { key: 'content', label: 'Content generation' },
@@ -64,6 +65,7 @@ export function GenerationStatusPage() {
           clearInterval(pollRef.current);
 
           const result = res.result || {};
+          dispatch(apiClient.util.invalidateTags(['Post']));
           dispatch(
             setGeneration({
               status: 'generated',
@@ -183,9 +185,9 @@ export function GenerationStatusPage() {
             <div className="mt-4 flex gap-2">
               <Button
                 variant="ghost"
-                onClick={() => navigate(PATHS.posts)}
+                onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}
               >
-                Back to posts
+                Back to Drafts
               </Button>
               {!isFailed && (
                 <Button
@@ -236,6 +238,9 @@ export function GenerationStatusPage() {
       {gen.status === 'generated' && (
         <Card title="AI response" subtitle={hasOutput ? 'Generated content returned by the AI' : 'Generation finished. The server did not include a caption in its response.'} className="mt-4">
           <div className="space-y-4">
+            <Alert tone="success" title="Saved to Drafts">
+              This post will stay in Drafts unless you explicitly publish it.
+            </Alert>
             {responsePosts.map((post, index) => {
               if (!post) return null;
               if (typeof post === 'string') {
@@ -269,9 +274,9 @@ export function GenerationStatusPage() {
               </p>
             )}
             <div className="flex gap-2">
-              {postId && <Button onClick={() => navigate(`/publish/${postId}/confirm`)}>Publish now</Button>}
+              {postId && <Button onClick={() => navigate(`/publish/${postId}/confirm`, { state: { returnToDrafts: true } })}>Publish now</Button>}
               {postId && <Button onClick={() => navigate(`/posts/${postId}/edit`)}>Edit generated post</Button>}
-              <Button variant="ghost" onClick={() => navigate(PATHS.posts)}>Back to posts</Button>
+              <Button variant="ghost" onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}>Back to Drafts</Button>
             </div>
           </div>
         </Card>

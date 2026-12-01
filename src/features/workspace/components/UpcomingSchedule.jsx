@@ -18,11 +18,16 @@ export function UpcomingSchedule() {
 
   useEffect(() => {
     if (data?.upcoming) {
-      dispatch(setUpcomingPosts(data.upcoming));
+      dispatch(setUpcomingPosts(data.upcoming.filter((post) =>
+        post?.scheduled_at && String(post.status || '').toLowerCase() !== 'draft'
+      )));
     }
   }, [data, dispatch]);
 
-  const nextPost = upcomingPosts[0];
+  const scheduledPosts = upcomingPosts.filter((post) =>
+    post?.scheduled_at && String(post.status || '').toLowerCase() !== 'draft'
+  );
+  const nextPost = scheduledPosts[0];
 
   return (
     <Card
@@ -40,7 +45,7 @@ export function UpcomingSchedule() {
     >
       {isLoading && <div className="text-sm text-slate-500">Loading…</div>}
 
-      {!isLoading && upcomingPosts.length === 0 && (
+      {!isLoading && scheduledPosts.length === 0 && (
         <Alert tone="info">
           <div className="flex items-center justify-between gap-3">
             <span>No scheduled posts yet.</span>
@@ -72,9 +77,9 @@ export function UpcomingSchedule() {
             </span>
           </div>
 
-          {upcomingPosts.length > 1 && (
+          {scheduledPosts.length > 1 && (
             <div className="mt-3 text-xs text-slate-500">
-              +{upcomingPosts.length - 1} more scheduled
+              +{scheduledPosts.length - 1} more scheduled
             </div>
           )}
         </div>

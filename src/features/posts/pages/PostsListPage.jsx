@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
@@ -19,16 +19,55 @@ const FILTERS = [
   { value: 'awaiting_admin_approval', label: 'Admin' },
   { value: 'posted', label: 'Published' },
   { value: 'failed', label: 'Failed' },
+  { value: 'expired', label: 'Expired' },
   { value: 'draft', label: 'Drafts' },
 ];
 
+const FILTER_STATUSES = {
+  scheduled: new Set(['scheduled', 'approved']),
+  awaiting_hr_approval: new Set([
+    'awaiting_hr_approval',
+    'pending_hr_approval',
+    'hr_approval_pending',
+    'awaiting_hr',
+  ]),
+  awaiting_admin_approval: new Set([
+    'awaiting_admin_approval',
+    'pending_admin_approval',
+    'admin_approval_pending',
+    'awaiting_admin',
+  ]),
+  posted: new Set(['posted', 'published', 'publication_success']),
+  failed: new Set(['failed', 'failure', 'publication_failed']),
+  expired: new Set(['expired']),
+  draft: new Set(['draft']),
+};
+
+function normalizeStatus(status) {
+  return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+}
+
 export function PostsListPage() {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState('');
-  const { data, isLoading, isError, error, refetch } = useListPostsQuery(filter || undefined);
+  const location = useLocation();
+  const [filter, setFilter] = useState(location.state?.filter || '');
+  const { data, isLoading, isError, error, refetch } = useListPostsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation();
 
-  const posts = data?.posts || [];
+  const allPosts = data?.posts || [];
+  const acceptedStatuses = FILTER_STATUSES[filter];
+  const posts = acceptedStatuses
+    ? allPosts.filter((post) => {
+        const status = normalizeStatus(post.status);
+        if (filter === 'scheduled' && status === 'approved') {
+          return Boolean(post.scheduled_at);
+        }
+        return acceptedStatuses.has(status);
+      })
+    : allPosts;
+  const activeFilter = FILTERS.find((item) => item.value === filter);
 
   const columns = [
     {
@@ -40,7 +79,7 @@ export function PostsListPage() {
             {r.content_text || 'Untitled'}
           </div>
           <div className="text-xs text-slate-500">
-            Post #{r.id} · {r.platforms?.join(', ') || 'No platform'}
+            Post #{r.id} · {r.platforms?.flat(Infinity).join(', ') || 'No platform'}
           </div>
         </div>
       ),
@@ -55,7 +94,11 @@ export function PostsListPage() {
       title: 'Scheduled',
       render: (r) => (
         <span className="text-xs text-slate-500">
-          {r.scheduled_at ? fmtLocal(r.scheduled_at) : '—'}
+          {r.scheduled_at
+            ? fmtLocal(r.scheduled_at)
+            : String(r.status || '').toLowerCase() === 'draft'
+              ? 'Not scheduled'
+              : '—'}
         </span>
       ),
     },
@@ -145,7 +188,9 @@ export function PostsListPage() {
           <Table
             columns={columns}
             rows={posts}
-            empty="No posts yet. Create your first draft."
+            empty={filter
+              ? `No ${activeFilter?.label.toLowerCase() || 'matching'} posts yet.`
+              : 'No posts yet. Create your first draft.'}
           />
         )}
       </Card>

@@ -26,10 +26,15 @@ import { PATHS } from '../../../routes/routePaths.js';
 
 
 const PLATFORMS = ['facebook', 'instagram', 'linkedin'];
+const DEVICE_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 
 function todayISO() {
-  return new Date().toISOString().slice(0, 10);
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 
@@ -76,7 +81,6 @@ export function CreatePostPage() {
   const [publishMode, setPublishMode] = useState('now');
   const [scheduledDate, setScheduledDate] = useState(todayISO());
   const [scheduledTime, setScheduledTime] = useState(defaultTime());
-  const [timezone, setTimezone] = useState('UTC');
 
   // =========================================================
   // MANUAL POST
@@ -193,24 +197,15 @@ export function CreatePostPage() {
     if (!scheduledDate || !scheduledTime) return null;
 
     try {
+      // Date/time inputs represent device-local time; convert that instant to UTC for the API.
       const localDate = new Date(`${scheduledDate}T${scheduledTime}:00`);
 
       if (Number.isNaN(localDate.getTime())) return null;
-
-      if (timezone === 'UTC') {
-        const [year, month, day] = scheduledDate.split('-').map(Number);
-        const [hours, minutes] = scheduledTime.split(':').map(Number);
-
-        return new Date(
-          Date.UTC(year, month - 1, day, hours, minutes, 0)
-        ).toISOString();
-      }
-
       return localDate.toISOString();
     } catch {
       return null;
     }
-  }, [publishMode, scheduledDate, scheduledTime, timezone]);
+  }, [publishMode, scheduledDate, scheduledTime]);
 
   // =========================================================
   // CHECK PAST DATE
@@ -310,27 +305,10 @@ export function CreatePostPage() {
 
     if (!validatePlatforms()) return;
 
-    if (!scheduledAtISO) {
-      setServerError('Please select a valid publish date and time.');
-      return;
-    }
-
-    if (isPastDate) {
-      setServerError(
-        'Selected time is in the past. Pick a future date/time.'
-      );
-      return;
-    }
-
     const requestBody = {
       title: title.trim(),
       platforms: [...selectedPlatforms],
       generate_image: Boolean(generateImage),
-      scheduled_at: scheduledAtISO,
-
-      // ⭐ Brand context
-      brand_id: activeBrand.id,
-      social_account_ids: selectedAccountIds,
     };
 
     console.log(
@@ -418,7 +396,7 @@ export function CreatePostPage() {
       start_date: scheduledAtISO,
       end_date: null,
       recurrence_type: 'ONE_TIME',
-      timezone: timezone === 'UTC' ? 'UTC' : 'local',
+      timezone: DEVICE_TIMEZONE,
 
       // ⭐ Brand context
       brand_id: activeBrand.id,
@@ -684,7 +662,7 @@ export function CreatePostPage() {
 
           {/* SCHEDULING */}
 
-          <Card
+          {mode === 'manual' ? <Card
             title="When to publish?"
             subtitle="Choose now or pick a future time."
           >
@@ -767,17 +745,12 @@ export function CreatePostPage() {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-slate-700">
-                      Timezone
-                    </label>
-                    <select
-                      className="input"
-                      value={timezone}
-                      onChange={(event) => setTimezone(event.target.value)}
-                    >
-                      <option value="UTC">UTC</option>
-                      <option value="local">Local device time</option>
-                    </select>
+                    <span className="block text-sm font-medium text-slate-700">
+                      Device timezone
+                    </span>
+                    <div className="input flex items-center text-slate-600" aria-live="polite">
+                      {DEVICE_TIMEZONE}
+                    </div>
                   </div>
 
                   {isPastDate && (
@@ -797,7 +770,11 @@ export function CreatePostPage() {
                 </div>
               )}
             </div>
-          </Card>
+          </Card> : (
+            <Alert tone="info" title="AI posts are saved as drafts">
+              Generating a post does not publish or schedule it. You can publish it later from Drafts.
+            </Alert>
+          )}
 
           {/* ACTIONS */}
 
