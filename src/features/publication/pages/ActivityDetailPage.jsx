@@ -1,25 +1,28 @@
+import { useParams } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { ActivityTimeline } from '../components/ActivityTimeline.jsx';
+import { useGetPostQuery } from '../../posts/api.js';
 
 export function ActivityDetailPage() {
-  return (
-    <>
-      <PageHeader
-        eyebrow="06 / Publication · Activity detail"
-        title="The whole journey, in one place."
-        subtitle="AI and Machine Learning · Post 123 · Scheduled all-success branch."
-      />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Lifecycle history"><ActivityTimeline /></Card>
-        <Card title="Destination results">
-          <ul className="space-y-3 text-sm">
-            <li className="flex justify-between"><span>Facebook · Northstar Learning</span><span className="text-emerald-600">Published</span></li>
-            <li className="flex justify-between"><span>Instagram · @northstar.learning</span><span className="text-emerald-600">Published</span></li>
-            <li className="flex justify-between"><span>LinkedIn · Maya Chen</span><span className="text-slate-500">Not selected</span></li>
-          </ul>
-        </Card>
-      </div>
-    </>
-  );
+  const { postId } = useParams();
+  const { data, isLoading, isError, error } = useGetPostQuery(postId, { skip: !postId });
+  const post = data?.post || data?.data || data;
+  const platforms = Array.isArray(post?.platforms) ? post.platforms.flat(Infinity) : [];
+  return <>
+    <PageHeader eyebrow="Publication · Activity detail" title={post?.title || `Post #${postId}`} subtitle={post ? `Post #${post.id || postId} · ${post.status || 'Status unavailable'}` : 'Publication details returned by the server.'} />
+    {isLoading ? <Skeleton rows={5} /> : isError ? <Alert tone="danger" title="Could not load publication details">{error?.data?.detail || error?.error || 'Network error'}</Alert> : !post ? <Alert tone="info">No post data was returned for ID {postId}.</Alert> : <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <Card title="Lifecycle history"><ActivityTimeline post={post} /></Card>
+      <Card title="Publication details">
+        <div className="space-y-3 text-sm">
+          <p><span className="font-medium">Status:</span> {post.status || 'Not provided'}</p>
+          <p><span className="font-medium">Scheduled:</span> {post.scheduled_at ? new Date(post.scheduled_at).toLocaleString() : 'No schedule returned'}</p>
+          <p><span className="font-medium">Destinations:</span> {platforms.length ? platforms.join(', ') : 'No platforms returned'}</p>
+          {post.destination_results && <pre className="overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify(post.destination_results, null, 2)}</pre>}
+        </div>
+      </Card>
+    </div>}
+  </>;
 }

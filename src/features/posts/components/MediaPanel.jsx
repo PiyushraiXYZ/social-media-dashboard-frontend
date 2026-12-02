@@ -1,17 +1,7 @@
-import { MediaPreview } from '../../../components/shared/MediaPreview/MediaPreview.jsx';
-import { Button } from '../../../components/ui/Button/Button.jsx';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 
-export function MediaPanel() {
-  return (
-    <div>
-      <MediaPreview
-        src="https://via.placeholder.com/800x500/0f172a/ffffff?text=Build.+Learn.+Grow."
-        footer="NORTHSTAR LEARNING · Ideas into impact · northstar.example"
-      />
-      <div className="mt-3 flex gap-2">
-        <Button variant="ghost" size="sm">Replace media</Button>
-        <Button variant="ghost" size="sm">Open branding editor</Button>
-      </div>
-    </div>
-  );
+export function MediaPanel({ mediaUrl }) {
+  return mediaUrl
+    ? <img src={mediaUrl} alt="Post media" className="max-h-96 w-full rounded-lg object-contain" />
+    : <Alert tone="info">No media URL was returned for this post.</Alert>;
 }

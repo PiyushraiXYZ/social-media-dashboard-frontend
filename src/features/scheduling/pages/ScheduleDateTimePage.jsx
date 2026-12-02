@@ -1,51 +1,72 @@
-import { useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
-import { Calendar } from '../../../components/ui/Calendar/Calendar.jsx';
-import { TimePicker } from '../../../components/ui/TimePicker/TimePicker.jsx';
-import { TimezoneSelect } from '../components/TimezoneSelect.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
+import { useGetPostQuery, useSubmitPostForApprovalMutation } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 
-export function ScheduleDateTimePage() {
-  const navigate = useNavigate();
-  const [date, setDate] = useState(new Date('2026-10-08'));
-  const [time, setTime] = useState('18:30');
+function defaultScheduleValue() {
+  const value = new Date(Date.now() + 60 * 60 * 1000);
+  value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
+  return value.toISOString().slice(0, 16);
+}
 
-  return (
-    <>
-      <PageHeader
-        eyebrow="05 / Scheduling · Date & time"
-        title="Choose the right moment."
-        subtitle="AI and Machine Learning · Post 123 · Approved content, future publication time."
-      />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card title="Schedule publication" subtitle="October 2026">
-            <Calendar selected={date} onSelect={setDate} />
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <TimePicker value={time} onChange={setTime} />
-              <TimezoneSelect />
-            </div>
-            <div className="mt-3 text-xs text-slate-500">
-              The final scheduled timestamp is 2026-10-08T18:30:00Z.
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <Button variant="ghost">Cancel</Button>
-              <Button onClick={() => navigate(PATHS.scheduleConfirm(123))}>Confirm schedule</Button>
-            </div>
-          </Card>
-        </div>
-        <Card title="Post to be scheduled">
-          <div className="text-sm font-medium">AI and Machine Learning</div>
-          <div className="text-xs text-slate-500 mt-1">Post 123 · Maya Chen · Northstar Learning</div>
-          <ul className="mt-3 space-y-1 text-xs text-slate-500">
-            <li>Facebook · Northstar Learning · Selected</li>
-            <li>Instagram · @northstar.learning · Selected</li>
-          </ul>
-        </Card>
+export function ScheduleDateTimePage() {
+  const { postId } = useParams();
+  const navigate = useNavigate();
+  const [scheduledAt, setScheduledAt] = useState(defaultScheduleValue);
+  const [errorMessage, setErrorMessage] = useState('');
+  const { data, isLoading, isError, error } = useGetPostQuery(postId, { skip: !postId });
+  const [submitPost, { isLoading: isSubmitting }] = useSubmitPostForApprovalMutation();
+  const post = data?.post || data?.data || data;
+  const scheduledDate = useMemo(() => new Date(scheduledAt), [scheduledAt]);
+
+  const confirmSchedule = async () => {
+    setErrorMessage('');
+    if (!scheduledAt || Number.isNaN(scheduledDate.getTime()) || scheduledDate <= new Date()) {
+      setErrorMessage('Choose a future date and time.');
+      return;
+    }
+    try {
+      await submitPost({ id: postId, scheduled_at: scheduledDate.toISOString() }).unwrap();
+      navigate(PATHS.scheduleConfirm(postId), {
+        state: { scheduledAt: scheduledDate.toISOString() },
+      });
+    } catch (submitError) {
+      setErrorMessage(submitError?.data?.detail || submitError?.error || 'Could not schedule this post.');
+    }
+  };
+
+  if (isLoading) return <><PageHeader title="Loading post…" /><Card><Skeleton rows={4} /></Card></>;
+  if (isError) return <Alert tone="danger" title="Could not load post">{error?.data?.detail || error?.error || 'Network error'}</Alert>;
+  if (!post) return <Alert tone="warning" title="Post not found">No post was returned for ID {postId}.</Alert>;
+
+  return <>
+    <PageHeader
+      eyebrow="Scheduling · Date and time"
+      title="Schedule this post."
+      subtitle={`Post #${post.id || postId} · Choose a future publication time.`}
+    />
+    <Card title="Schedule publication" className="mt-4">
+      {errorMessage && <div className="mb-4"><Alert tone="danger" title="Could not schedule post">{errorMessage}</Alert></div>}
+      <label className="block max-w-sm space-y-2 text-sm font-medium text-slate-700">
+        Publication date and time
+        <input
+          className="input"
+          type="datetime-local"
+          value={scheduledAt}
+          min={defaultScheduleValue()}
+          onChange={(event) => setScheduledAt(event.target.value)}
+        />
+      </label>
+      <p className="mt-3 text-sm text-slate-500">Time is shown in your device timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'}).</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="ghost" disabled={isSubmitting} onClick={() => navigate(PATHS.postEditor(postId))}>Cancel</Button>
+        <Button disabled={isSubmitting} onClick={confirmSchedule}>{isSubmitting ? 'Scheduling…' : 'Confirm schedule'}</Button>
       </div>
-    </>
-  );
+    </Card>
+  </>;
 }

@@ -74,7 +74,7 @@ export function Topbar() {
               {user?.name || 'User'}
             </div>
             <div className="text-xs text-slate-500">
-              {user?.email || 'user@example.com'}
+              {user?.email || 'Email unavailable'}
             </div>
           </div>
 
@@ -106,7 +106,7 @@ export function Topbar() {
                     {user?.name || 'User'}
                   </div>
                   <div className="truncate text-xs text-slate-500">
-                    {user?.email || 'user@example.com'}
+                    {user?.email || 'Email unavailable'}
                   </div>
                 </div>
               </div>

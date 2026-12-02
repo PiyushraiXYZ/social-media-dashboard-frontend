@@ -73,7 +73,7 @@ export function PublicationResultPage() {
               : 'Still publishing…'
           }
         >
-          {isSuccess && 'Post was delivered to all selected destinations.'}
+          {isSuccess && 'The server reports this post as published.'}
           {isFailure &&
             (post?.rejection_reason ||
               'Publishing was not successful. Review and retry.')}

@@ -1,33 +1,28 @@
+import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
+import { selectActiveBrand } from '../../brands/brandSlice.js';
+import { useGetBrandSocialAccountsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { PageSelector } from '../components/PageSelector.jsx';
-
-const pages = [
-  { id: 'northstar_learning', name: 'Northstar Learning', handle: 'fb_page_northstar', status: 'Ready', linkedInstagram: true },
-  { id: 'northstar_alumni', name: 'Northstar Alumni', handle: 'fb_page_alumni', status: 'Ready', linkedInstagram: false },
-  { id: 'northstar_community', name: 'Northstar Community', handle: 'fb_page_community', status: 'Permission denied' },
-];
 
 export function FacebookPageSelectPage() {
   const navigate = useNavigate();
-  return (
-    <>
-      <PageHeader
-        eyebrow="02 / Account Connections · Meta"
-        title="Choose a Facebook Page."
-        subtitle="Connect through Meta, then select the Page SocialDesk should publish to."
-      />
-      <div className="mb-4 text-xs text-slate-500">1 · Authorize with Meta → 2 · Select Page → 3 · Confirm connection</div>
-      <Card title="Available Pages" subtitle="Illustrative discovery results from your Meta authorization.">
-        <PageSelector pages={pages} />
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost">Cancel</Button>
-          <Button onClick={() => navigate(PATHS.instagramSelect)}>Connect selected Page</Button>
-        </div>
-      </Card>
-    </>
-  );
+  const brand = useSelector(selectActiveBrand);
+  const { data, isLoading, isError, error } = useGetBrandSocialAccountsQuery(brand?.id, { skip: !brand?.id });
+  const accounts = data?.accounts?.facebook || [];
+  return <>
+    <PageHeader eyebrow="Account connections · Facebook" title="Facebook Pages" subtitle={brand ? `Facebook account data returned for ${brand.name}.` : 'Select a brand to load its Facebook account data.'} />
+    <Card title="Connected Facebook Pages" className="mt-4">
+      {!brand && <Alert tone="info">No active brand is selected.</Alert>}
+      {isLoading && <Skeleton rows={3} />}
+      {isError && <Alert tone="danger" title="Could not load Facebook accounts">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
+      {!isLoading && !isError && brand && accounts.length === 0 && <Alert tone="info">The server returned no Facebook Pages for this brand.</Alert>}
+      {!isLoading && !isError && accounts.map((account) => <div key={account.id} className="flex justify-between border-b border-slate-100 py-3 text-sm"><span>{account.name || account.username || `Account #${account.id}`}</span><span>{account.connected ? 'Connected' : 'Not connected'}</span></div>)}
+      <div className="mt-4 flex justify-end"><Button variant="ghost" onClick={() => navigate(PATHS.accounts)}>Manage accounts</Button></div>
+    </Card>
+  </>;
 }

@@ -139,7 +139,7 @@ export function LoginPage() {
           label="Work email"
           type="email"
           autoComplete="email"
-          placeholder="maya@northstar.example"
+          placeholder="you@example.com"
           {...register('email')}
           error={errors.email?.message}
         />

@@ -130,7 +130,15 @@ export function GenerationStatusPage() {
     index === 0 && savedPost && typeof savedPost === 'object'
       ? { ...post, ...savedPost }
       : post
-  );
+  ).map((post) => {
+    if (!gen.request?.captionOnly || !post || typeof post !== 'object' || !gen.request.preservedImageUrl) {
+      return post;
+    }
+    return {
+      ...post,
+      media_url: post.media_url || gen.request.preservedImageUrl,
+    };
+  });
   const hasOutput = gen.status === 'generated' && responsePosts.some((post) =>
     post && (post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || getImageUrl(post))
   );

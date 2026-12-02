@@ -1,28 +1,15 @@
-import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetUpcomingPostsQuery } from '../api.js';
-import { setUpcomingPosts } from '../workspaceSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal } from '../../../utils/date.js';
 
 export function UpcomingSchedule() {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
-  const upcomingPosts = useSelector((s) => s.workspace.upcomingPosts);
-
-  const { data, isLoading } = useGetUpcomingPostsQuery();
-
-  useEffect(() => {
-    if (data?.upcoming) {
-      dispatch(setUpcomingPosts(data.upcoming.filter((post) =>
-        post?.scheduled_at && String(post.status || '').toLowerCase() !== 'draft'
-      )));
-    }
-  }, [data, dispatch]);
+  const { data, isLoading, isError, error } = useGetUpcomingPostsQuery();
+  const upcomingPosts = data?.upcoming || [];
 
   const scheduledPosts = upcomingPosts.filter((post) =>
     post?.scheduled_at && String(post.status || '').toLowerCase() !== 'draft'
@@ -45,7 +32,9 @@ export function UpcomingSchedule() {
     >
       {isLoading && <div className="text-sm text-slate-500">Loading…</div>}
 
-      {!isLoading && scheduledPosts.length === 0 && (
+      {isError && <Alert tone="danger" title="Could not load schedule">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
+
+      {!isLoading && !isError && scheduledPosts.length === 0 && (
         <Alert tone="info">
           <div className="flex items-center justify-between gap-3">
             <span>No scheduled posts yet.</span>

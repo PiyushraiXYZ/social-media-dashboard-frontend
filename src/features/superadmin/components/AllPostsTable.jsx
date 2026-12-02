@@ -48,7 +48,7 @@ export function AllPostsTable() {
     {
       key: 'status',
       title: 'Status',
-      render: (r) => <StatusBadge status={r.status || 'Draft'} />,
+      render: (r) => <StatusBadge status={r.status || 'Status unavailable'} />,
     },
     {
       key: 'scheduled',

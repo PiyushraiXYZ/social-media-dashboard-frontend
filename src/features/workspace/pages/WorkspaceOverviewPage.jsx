@@ -7,6 +7,8 @@ import { RecentActivity } from '../components/RecentActivity.jsx';
 import { RecentPostsTable } from '../components/RecentPostsTable.jsx';
 import { OverviewNotificationBell } from '../../notifications/components/OverviewNotificationBell.jsx';
 import { useGetAnalyticsQuery } from '../api.js';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import {
   setStats,
   setPlatforms,
@@ -15,14 +17,14 @@ import {
 
 export function WorkspaceOverviewPage() {
   const dispatch = useDispatch();
-  const { data: analytics } = useGetAnalyticsQuery();
+  const { data: analytics, isLoading, isError, error } = useGetAnalyticsQuery();
 
   // Sync analytics → Redux
   useEffect(() => {
     if (analytics) {
       dispatch(setStats(analytics.summary || {}));
       dispatch(setPlatforms(analytics.platforms || {}));
-      dispatch(setSuccessRate(analytics.success_rate || 0));
+      dispatch(setSuccessRate(analytics.success_rate ?? null));
     }
   }, [analytics, dispatch]);
 
@@ -34,7 +36,7 @@ export function WorkspaceOverviewPage() {
         subtitle="Here's what needs your attention."
         actions={<OverviewNotificationBell />}
       />
-      <StatsCards />
+      {isLoading ? <Skeleton rows={2} /> : isError ? <Alert tone="danger" title="Could not load analytics">{error?.data?.detail || error?.error || 'Network error'}</Alert> : <StatsCards stats={analytics?.summary} />}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <UpcomingSchedule />
         <RecentActivity />

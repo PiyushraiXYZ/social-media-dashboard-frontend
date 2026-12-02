@@ -106,7 +106,7 @@ export function PublishConfirmPage() {
               <div className="text-sm font-medium text-slate-800">
                 {post?.title || 'Untitled'}
               </div>
-              <StatusBadge status={post?.status || 'Draft'} />
+              <StatusBadge status={post?.status || 'Status unavailable'} />
             </div>
 
             {post?.media_url && (

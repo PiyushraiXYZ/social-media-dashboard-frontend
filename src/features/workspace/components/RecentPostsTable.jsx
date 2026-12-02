@@ -1,28 +1,18 @@
-import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetRecentPostsQuery } from '../api.js';
-import { setRecentPosts } from '../workspaceSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal } from '../../../utils/date.js';
 
 export function RecentPostsTable() {
-  const dispatch = useDispatch();
   const navigate = useNavigate();
-  const posts = useSelector((s) => s.workspace.recentPosts || []);
-
-  const { data, isLoading } = useGetRecentPostsQuery();
-
-  useEffect(() => {
-    if (data?.posts) {
-      dispatch(setRecentPosts(data.posts));
-    }
-  }, [data, dispatch]);
+  const { data, isLoading, isError, error } = useGetRecentPostsQuery();
+  const posts = data?.posts || [];
 
   const recent = posts.slice(0, 5);
 
@@ -48,7 +38,7 @@ export function RecentPostsTable() {
       title: 'Destinations',
       render: (r) => (
         <div className="flex items-center gap-1">
-          {(r.platforms || []).map((p) => (
+          {(Array.isArray(r.platforms) ? r.platforms.flat(Infinity) : []).map((p) => (
             <PlatformIcon key={p} platform={p} size={12} />
           ))}
         </div>
@@ -57,7 +47,7 @@ export function RecentPostsTable() {
     {
       key: 'status',
       title: 'Status',
-      render: (r) => <StatusBadge status={r.status || 'Draft'} />,
+      render: (r) => <StatusBadge status={r.status || 'Status unavailable'} />,
     },
     {
       key: 'when',
@@ -105,13 +95,15 @@ export function RecentPostsTable() {
         <div className="p-6 text-sm text-slate-500">Loading…</div>
       )}
 
-      {!isLoading && recent.length === 0 && (
+      {isError && <Alert tone="danger" title="Could not load recent posts">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
+
+      {!isLoading && !isError && recent.length === 0 && (
         <div className="p-6 text-sm text-slate-500">
           No posts yet. Create your first draft.
         </div>
       )}
 
-      {recent.length > 0 && (
+      {!isError && recent.length > 0 && (
         <Table columns={columns} rows={recent} />
       )}
     </Card>

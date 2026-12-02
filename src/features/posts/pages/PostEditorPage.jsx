@@ -9,18 +9,22 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 
-import { useGetPostQuery, useUpdatePostMutation } from '../api.js';
+import { useGetPostQuery, useGeneratePostMutation, useUpdatePostMutation } from '../api.js';
+import { setGeneration } from '../postsSlice.js';
+import { useDispatch } from 'react-redux';
 import { PATHS } from '../../../routes/routePaths.js';
 
 
 export function PostEditorPage() {
   const { postId } = useParams();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [tab, setTab] = useState('');
   const [caption, setCaption] = useState('');
   const [saveError, setSaveError] = useState('');
   const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
+  const [generatePost, { isLoading: isRegenerating }] = useGeneratePostMutation();
 
   const {
     data: response,
@@ -345,6 +349,96 @@ export function PostEditorPage() {
     if (await saveCaption()) navigate(path);
   };
 
+  const regeneratePost = async () => {
+    setSaveError('');
+    const title = post.title || post.prompt || post.content_text || post.caption;
+    if (!title?.trim() || platforms.length === 0) {
+      setSaveError('This post is missing a title or platform selection, so it cannot be regenerated.');
+      return;
+    }
+
+    try {
+      const request = {
+        title: title.trim(),
+        platforms,
+        generate_image: Boolean(imageUrl),
+      };
+      const response = await generatePost(request).unwrap();
+      if (!response?.task_id) {
+        throw new Error('The generation API did not return a task ID.');
+      }
+
+      dispatch(setGeneration({
+        status: 'queued',
+        taskId: response.task_id,
+        stages: [
+          { label: 'Content generation', state: 'running' },
+          { label: 'Image generation', state: 'queued' },
+          { label: 'Branding processing', state: 'queued' },
+        ],
+        request: {
+          ...request,
+          publishMode: 'now',
+          scheduledAt: null,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        },
+        result: null,
+        error: null,
+      }));
+      navigate(PATHS.generation(response.task_id));
+    } catch (error) {
+      setSaveError(
+        error?.data?.detail || error?.message || 'Could not regenerate this post.'
+      );
+    }
+  };
+
+  const regenerateCaption = async () => {
+    setSaveError('');
+    const title = post.title || post.prompt || post.content_text || post.caption;
+    if (!title?.trim() || platforms.length === 0) {
+      setSaveError('This post is missing a title or platform selection, so its caption cannot be regenerated.');
+      return;
+    }
+
+    try {
+      const request = {
+        title: title.trim(),
+        platforms,
+        generate_image: false,
+      };
+      const response = await generatePost(request).unwrap();
+      if (!response?.task_id) {
+        throw new Error('The generation API did not return a task ID.');
+      }
+
+      dispatch(setGeneration({
+        status: 'queued',
+        taskId: response.task_id,
+        stages: [
+          { label: 'Caption generation', state: 'running' },
+          { label: 'Image generation', state: 'done' },
+          { label: 'Branding processing', state: 'queued' },
+        ],
+        request: {
+          ...request,
+          captionOnly: true,
+          preservedImageUrl: imageUrl,
+          publishMode: 'now',
+          scheduledAt: null,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+        },
+        result: null,
+        error: null,
+      }));
+      navigate(PATHS.generation(response.task_id));
+    } catch (error) {
+      setSaveError(
+        error?.data?.detail || error?.message || 'Could not regenerate this caption.'
+      );
+    }
+  };
+
 
   // ─────────────────────────────────────────────
   // TAB CONFIGURATION
@@ -372,9 +466,14 @@ export function PostEditorPage() {
           `Edit each destination's caption before review.`
         }
         actions={
-          <Button onClick={openBrandingEditor}>
-            Open branding editor
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" onClick={regeneratePost} disabled={isRegenerating}>
+              {isRegenerating ? 'Regenerating…' : 'Regenerate post'}
+            </Button>
+            <Button onClick={openBrandingEditor}>
+              Open branding editor
+            </Button>
+          </div>
         }
       />
 
@@ -465,7 +564,23 @@ export function PostEditorPage() {
               </Button>
 
               <Button
-                disabled={isSaving}
+                variant="ghost"
+                disabled={isSaving || isRegenerating}
+                onClick={regenerateCaption}
+              >
+                {isRegenerating ? 'Regenerating caption…' : 'Regenerate caption'}
+              </Button>
+
+              <Button
+                variant="ghost"
+                disabled={isSaving || isRegenerating}
+                onClick={() => saveAndNavigate(PATHS.scheduleDateTime(postId))}
+              >
+                Schedule post
+              </Button>
+
+              <Button
+                disabled={isSaving || isRegenerating}
                 onClick={() => saveAndNavigate(`/publish/${postId}/confirm`)}
               >
                 {isSaving ? 'Saving…' : 'Publish now'}

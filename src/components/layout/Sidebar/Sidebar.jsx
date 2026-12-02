@@ -23,12 +23,12 @@ export function Sidebar() {
     { to: PATHS.overview, label: 'Overview', icon: Home },
     { to: PATHS.brands, label: 'Brands', icon: Building2 },      // ⭐ NEW
     { to: PATHS.posts, label: 'Posts', icon: FileText },
+    { to: PATHS.accounts, label: 'Social Accounts', icon: Users },
+    { to: PATHS.calendar, label: 'Calendar', icon: Calendar },
+    { to: PATHS.brandSettings, label: 'Brand settings', icon: Settings },
     ...(isAdmin
       ? [{ to: PATHS.approval, label: 'Approval Center', icon: CheckSquare }]
       : []),
-    { to: PATHS.calendar, label: 'Calendar', icon: Calendar },
-    { to: PATHS.accounts, label: 'Social Accounts', icon: Users },
-    { to: PATHS.brandSettings, label: 'Brand settings', icon: Settings },
 
     // ⭐ Admin ONLY
     ...(isAdmin

@@ -12,7 +12,7 @@ export function FirstUsePage() {
       <PageHeader
         eyebrow="01 / Workspace Overview · First use"
         title="Your next great post starts here."
-        subtitle="Set up Northstar Learning's publishing workspace in a few thoughtful steps."
+        subtitle="Set up your publishing workspace in a few thoughtful steps."
       />
       <EmptyState
         title="No connected accounts yet"

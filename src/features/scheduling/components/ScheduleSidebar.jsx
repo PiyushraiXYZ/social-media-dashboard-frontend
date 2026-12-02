@@ -21,7 +21,7 @@ export function ScheduleSidebar({ date, posts = [], timezone }) {
             return <article key={post.id} className="border-t border-slate-100 pt-3 first:border-0 first:pt-0">
               <Badge tone="info">{postDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Badge>
               <div className="mt-2 text-sm font-semibold text-slate-800">{post.title || post.content_text || `Post #${post.id}`}</div>
-              <div className="mt-2"><Badge tone="info">{String(post.status || 'scheduled').replaceAll('_', ' ')}</Badge></div>
+              {post.status && <div className="mt-2"><Badge tone="info">{String(post.status).replaceAll('_', ' ')}</Badge></div>}
               {platforms.length > 0 && <ul className="mt-3 flex flex-wrap gap-3 text-sm text-slate-600">{platforms.map((platform, index) => <li key={`${platform}-${index}`} className="flex items-center gap-1"><PlatformIcon platform={platform} /><span className="capitalize">{platform}</span></li>)}</ul>}
               <Button className="mt-3 w-full" onClick={() => navigate(PATHS.postEditor(post.id))}>Open post</Button>
             </article>;

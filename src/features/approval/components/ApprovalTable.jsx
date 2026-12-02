@@ -1,31 +1,23 @@
+import { useNavigate } from 'react-router-dom';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
-import { useNavigate } from 'react-router-dom';
+import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
+import { useListApprovalsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-
-const rows = [
-  { id: 1, title: 'AI and Machine Learning', status: 'Awaiting Approval', when: '06 Oct · 09:30' },
-  { id: 2, title: 'A practical guide to prompt design', status: 'Scheduled', when: '09 Oct · 15:00 UTC' },
-  { id: 3, title: 'Small habits, better learning', status: 'Published', when: '05 Oct · 14:00 UTC' },
-  { id: 4, title: 'Behind the learning studio', status: 'Failed', when: '05 Oct · 11:20 UTC' },
-  { id: 5, title: 'What will you build next?', status: 'Draft', when: '06 Oct · 08:10' },
-];
 
 export function ApprovalTable() {
   const navigate = useNavigate();
+  const { data, isLoading, isError, error } = useListApprovalsQuery();
+  const rows = Array.isArray(data) ? data : data?.approvals || data?.items || [];
   const columns = [
-    { key: 'title', title: 'Post / Content', render: (r) => (
-      <div>
-        <div className="font-medium text-slate-800">{r.title}</div>
-        <div className="text-xs text-slate-500">Northstar Learning · Post {r.id}</div>
-      </div>
-    )},
-    { key: 'status', title: 'Status', render: (r) => <StatusBadge status={r.status} /> },
-    { key: 'when', title: 'Activity / Schedule', render: (r) => <span className="text-xs text-slate-500">{r.when}</span> },
-    { key: 'action', title: 'Action', render: (r) => (
-      <Button variant="ghost" size="sm" onClick={() => navigate(PATHS.approvalDecision(r.id))}>View →</Button>
-    )},
+    { key: 'title', title: 'Post / Content', render: (row) => <div><div className="font-medium text-slate-800">{row.title || row.content_text || 'Untitled post'}</div><div className="text-xs text-slate-500">Post #{row.id}</div></div> },
+    { key: 'status', title: 'Status', render: (row) => <StatusBadge status={row.status || 'Unknown'} /> },
+    { key: 'when', title: 'Activity / Schedule', render: (row) => <span className="text-xs text-slate-500">{row.scheduled_at || row.updated_at || row.created_at ? new Date(row.scheduled_at || row.updated_at || row.created_at).toLocaleString() : 'No timestamp returned'}</span> },
+    { key: 'action', title: 'Action', render: (row) => <Button variant="ghost" size="sm" onClick={() => navigate(PATHS.approvalDecision(row.post_id || row.id))}>View</Button> },
   ];
-  return <Table columns={columns} rows={rows} />;
+  if (isLoading) return <Skeleton rows={5} />;
+  if (isError) return <Alert tone="danger" title="Could not load approvals">{error?.data?.detail || error?.error || 'Network error'}</Alert>;
+  return <Table columns={columns} rows={rows} empty="No approval records were returned." />;
 }

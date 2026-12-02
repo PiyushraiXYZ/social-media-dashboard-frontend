@@ -1,23 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
-  stats: {
-    total: 0,
-    posted: 0,
-    scheduled: 0,
-    failed: 0,
-    awaiting_hr_approval: 0,
-    awaiting_admin_approval: 0,
-    expired: 0,
-    cancelled: 0,
-    skipped: 0,
-  },
-  platforms: {
-    facebook: 0,
-    instagram: 0,
-    linkedin: 0,
-  },
-  successRate: 0,
+  stats: {},
+  platforms: {},
+  successRate: null,
   recentPosts: [],
   upcomingPosts: [],
 };

@@ -2,14 +2,28 @@ import { useState } from 'react';
 import { Input } from '../../../components/ui/Input/Input.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { useRequestApprovalMutation } from '../api.js';
 
-export function ApprovalRequestForm() {
-  const [email, setEmail] = useState('maya@northstar.example');
-  const [note, setNote] = useState('Please confirm the branded image and platform captions before publishing.');
+export function ApprovalRequestForm({ postId }) {
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  const [requestApproval, { isLoading }] = useRequestApprovalMutation();
+
+  const submit = async () => {
+    setFeedback(null);
+    try {
+      await requestApproval({ post_id: postId, email, note }).unwrap();
+      setFeedback({ tone: 'success', message: 'Approval request sent.' });
+    } catch (error) {
+      setFeedback({ tone: 'danger', message: error?.data?.detail || error?.error || 'Could not send approval request.' });
+    }
+  };
 
   return (
     <div className="space-y-4">
-      <Input label="Confirmation email" value={email} onChange={(e) => setEmail(e.target.value)} />
+      {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
+      <Input label="Confirmation email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       <div className="space-y-1">
         <label className="text-sm font-medium text-slate-700">Review note — optional</label>
         <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -18,8 +32,7 @@ export function ApprovalRequestForm() {
         A waiting post can expire if its approval window is exceeded.
       </Alert>
       <div className="flex gap-2">
-        <Button>Request confirmation</Button>
-        <Button variant="ghost">Keep as draft</Button>
+        <Button disabled={isLoading || !postId || !email.trim()} onClick={submit}>{isLoading ? 'Sending…' : 'Request confirmation'}</Button>
       </div>
     </div>
   );

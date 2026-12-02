@@ -566,7 +566,7 @@ export function CreatePostPage() {
                   label="Topic / title"
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
-                  placeholder="AI and Machine Learning"
+                  placeholder="Enter a topic or title"
                 />
 
                 <div className="space-y-1">

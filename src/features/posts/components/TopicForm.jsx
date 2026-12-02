@@ -7,7 +7,7 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 export function TopicForm({ onGenerate, onManual }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(topicSchema),
-    defaultValues: { title: 'AI and Machine Learning', direction: '', generateImage: true },
+    defaultValues: { title: '', direction: '', generateImage: true },
   });
 
   return (
