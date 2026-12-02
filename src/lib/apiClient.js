@@ -35,6 +35,8 @@ export const apiClient = createApi({
     'Notification',
     'Brand',
     'Workspace',
+    'AdminUser',
+    'AdminPost',
   ],
   endpoints: () => ({}),
 });

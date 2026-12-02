@@ -60,6 +60,7 @@ export const postsApi = apiClient.injectEndpoints({
       }),
       invalidatesTags: (result, error, { id }) => [
         'Post',
+        'AdminPost',
         { type: 'Post', id },
         'Schedule',
       ],

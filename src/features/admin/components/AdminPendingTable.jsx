@@ -72,7 +72,13 @@ export function AdminPendingTable() {
     );
   }
 
-  const posts = data?.pending || [];
+  // The admin endpoint may wrap its result under `pending` or `posts`,
+  // while some deployments return the list directly (or under `data`).
+  const response = data?.data ?? data;
+  const posts = Array.isArray(response)
+    ? response
+    : response?.pending ?? response?.posts ?? response?.items ?? [];
+  const pendingCount = response?.count ?? response?.total ?? posts.length;
 
   const columns = [
     {
@@ -138,7 +144,7 @@ export function AdminPendingTable() {
       )}
 
       <div className="mb-3 flex justify-between text-xs text-slate-500">
-        <span>Pending: {data?.count || 0} posts</span>
+        <span>Pending: {pendingCount} posts</span>
         <Button variant="ghost" size="sm" onClick={refetch}>
           Refresh
         </Button>

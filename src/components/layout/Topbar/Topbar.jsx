@@ -120,7 +120,7 @@ export function Topbar() {
             {/* Menu items */}
             <div className="py-1">
               <button
-                onClick={() => handleNavigate(PATHS.brandSettings)}
+                onClick={() => handleNavigate(PATHS.profile)}
                 className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
                 role="menuitem"
               >

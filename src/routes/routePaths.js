@@ -46,8 +46,8 @@ export const PATHS = {
   accountRecovery: '/social-accounts/recovery',
 
   // ─── Misc ───
-  notifications: '/notifications',
   brandSettings: '/brand-settings',
+  profile: '/profile',
 
   // ─── Admin ───
   admin: '/admin',

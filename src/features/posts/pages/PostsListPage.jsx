@@ -47,6 +47,17 @@ function normalizeStatus(status) {
   return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
+function getExpirationTime(post) {
+  return post.expires_at
+    || post.expired_at
+    || post.expiration_at
+    || post.expiration_time
+    || post.expiration_date
+    || post.expires_on
+    || post.expired_on
+    || (normalizeStatus(post.status) === 'expired' ? post.scheduled_at : null);
+}
+
 export function PostsListPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -106,15 +117,14 @@ export function PostsListPage() {
       key: 'expires_at',
       title: 'Expires',
       render: (r) => {
-        const expiresAt =
-          r.expires_at ||
-          r.expiration_at ||
-          r.expires_on ||
-          r.expiration_time;
+        const expiresAt = getExpirationTime(r);
+        const isExpired = normalizeStatus(r.status) === 'expired';
 
         return (
-          <span className="text-xs text-slate-500" title={expiresAt || undefined}>
-            {expiresAt ? fmtLocal(expiresAt) : 'No expiry'}
+          <span className="text-xs text-slate-500" title={expiresAt ? `${isExpired ? 'Expired at' : 'Expires at'} ${fmtLocal(expiresAt, 'dd MMM yyyy · h:mm:ss a')}` : undefined}>
+            {expiresAt
+              ? `${isExpired ? 'Expired · ' : ''}${fmtLocal(expiresAt, isExpired ? 'dd MMM yyyy · h:mm:ss a' : undefined)}`
+              : 'No expiry'}
           </span>
         );
       },

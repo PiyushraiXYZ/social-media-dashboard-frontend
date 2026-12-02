@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { PATHS } from './routePaths.js';
 import { ProtectedRoute } from './ProtectedRoute.jsx';
+import { AdminOnlyRoute } from './AdminOnlyRoute.jsx';
 
 import { AppShell } from '../components/layout/AppShell/AppShell.jsx';
 import { AuthLayout } from '../components/layout/AuthLayout/AuthLayout.jsx';
@@ -8,6 +9,7 @@ import { AuthLayout } from '../components/layout/AuthLayout/AuthLayout.jsx';
 import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
 import { ConfirmEmailPage } from '../features/auth/pages/ConfirmEmailPage.jsx';
+import { ProfilePage } from '../features/auth/pages/ProfilePage.jsx';
 
 import { WorkspaceOverviewPage } from '../features/workspace/pages/WorkspaceOverviewPage.jsx';
 import { FirstUsePage } from '../features/workspace/pages/FirstUsePage.jsx';
@@ -38,7 +40,6 @@ import { PublicationProgressPage } from '../features/publication/pages/Publicati
 import { PublicationResultPage } from '../features/publication/pages/PublicationResultPage.jsx';
 import { ActivityDetailPage } from '../features/publication/pages/ActivityDetailPage.jsx';
 
-import { NotificationsPage } from '../features/notifications/pages/NotificationsPage.jsx';
 import { BrandSettingsPage } from '../features/brand/pages/BrandSettingsPage.jsx';
 
 // ⭐ Brands (multiple brands management)
@@ -87,7 +88,7 @@ export function AppRoutes() {
         <Route path="/posts/:postId/branding" element={<BrandingEditorPage />} />
 
         {/* Approval */}
-        <Route path={PATHS.approval} element={<ApprovalCenterPage />} />
+        <Route path={PATHS.approval} element={<AdminOnlyRoute><ApprovalCenterPage /></AdminOnlyRoute>} />
         <Route
           path="/approval-center/:postId/request"
           element={<RequestApprovalPage />}
@@ -150,7 +151,7 @@ export function AppRoutes() {
         />
 
         {/* Misc */}
-        <Route path={PATHS.notifications} element={<NotificationsPage />} />
+        <Route path={PATHS.profile} element={<ProfilePage />} />
         <Route path={PATHS.brandSettings} element={<BrandSettingsPage />} />
 
         {/* ⭐ Admin */}

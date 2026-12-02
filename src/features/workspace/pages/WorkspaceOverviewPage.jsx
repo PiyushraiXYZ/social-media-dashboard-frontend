@@ -5,7 +5,7 @@ import { StatsCards } from '../components/StatsCards.jsx';
 import { UpcomingSchedule } from '../components/UpcomingSchedule.jsx';
 import { RecentActivity } from '../components/RecentActivity.jsx';
 import { RecentPostsTable } from '../components/RecentPostsTable.jsx';
-import { AIPostButton } from '../components/AIPostButton.jsx';
+import { OverviewNotificationBell } from '../../notifications/components/OverviewNotificationBell.jsx';
 import { useGetAnalyticsQuery } from '../api.js';
 import {
   setStats,
@@ -32,7 +32,7 @@ export function WorkspaceOverviewPage() {
         eyebrow="01 / Workspace Overview"
         title="A clear view of your publishing."
         subtitle="Here's what needs your attention."
-        actions={<AIPostButton />}
+        actions={<OverviewNotificationBell />}
       />
       <StatsCards />
       <div className="mt-6 grid gap-4 lg:grid-cols-2">

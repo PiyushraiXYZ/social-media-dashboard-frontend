@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Plus, Star, Building2 } from 'lucide-react';
+import { Plus, Star, Building2, Trash2 } from 'lucide-react';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
@@ -8,15 +8,18 @@ import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { CreateBrandModal } from '../components/CreateBrandModal.jsx';
+import { DeleteBrandDialog } from '../components/DeleteBrandDialog.jsx';
 import {
   useListBrandsQuery,
   useSetDefaultBrandMutation,
+  useDeleteBrandMutation,
 } from '../api.js';
 import {
   setBrands,
   setActiveBrand,
   selectActiveBrand,
 } from '../brandSlice.js';
+import { apiClient } from '../../../lib/apiClient.js';
 
 export function BrandsListPage() {
   const dispatch = useDispatch();
@@ -24,20 +27,23 @@ export function BrandsListPage() {
 
   const { data, isLoading, isError, error, refetch } = useListBrandsQuery();
   const [setDefault] = useSetDefaultBrandMutation();
+  const [deleteBrand, { isLoading: isDeleting }] = useDeleteBrandMutation();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletedIds, setDeletedIds] = useState([]);
 
   useEffect(() => {
     if (data) {
-      const list = Array.isArray(data) ? data : [];
+      const list = (Array.isArray(data) ? data : []).filter((brand) => !deletedIds.includes(brand.id));
       dispatch(setBrands(list));
       if (!activeBrand && list.length > 0) {
         const defaultBrand = list.find((b) => b.is_default) || list[0];
         dispatch(setActiveBrand(defaultBrand));
       }
     }
-  }, [data, dispatch, activeBrand]);
+  }, [data, dispatch, activeBrand, deletedIds]);
 
   const handleSetDefault = async (brandId) => {
     try {
@@ -52,7 +58,38 @@ export function BrandsListPage() {
     }
   };
 
-  const brands = Array.isArray(data) ? data : [];
+  const handleDeleteBrand = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setFeedback(null);
+    try {
+      const response = await deleteBrand(deleteTarget.id).unwrap();
+      const remainingBrands = brands.filter((brand) => brand.id !== deleteTarget.id);
+
+      setDeletedIds((ids) => [...new Set([...ids, deleteTarget.id])]);
+      dispatch(setBrands(remainingBrands));
+      if (activeBrand?.id === deleteTarget.id) {
+        const replacement = remainingBrands.find((brand) => brand.is_default) || remainingBrands[0] || null;
+        dispatch(setActiveBrand(replacement));
+      }
+      dispatch(apiClient.util.invalidateTags(['Brand', 'Account', 'Post', 'Schedule', 'Workspace']));
+      setFeedback({ tone: 'success', message: response?.message || `${deleteTarget.name} was deleted.` });
+      setDeleteTarget(null);
+      refetch();
+    } catch (err) {
+      const status = err?.status;
+      const detail = err?.data?.detail;
+      let message;
+      if (status === 403) message = 'You are not allowed to delete this brand. Only its owner can delete it.';
+      else if (status === 404) message = 'This brand is no longer available to your account. Refresh the brand list and try again.';
+      else if (status === 'FETCH_ERROR' || status === 'TIMEOUT_ERROR' || !status) message = 'Could not reach the server. Check your connection and try again.';
+      else if (status >= 500) message = 'The server could not delete this brand. Try again later.';
+      else message = detail || 'Could not delete this brand. Try again.';
+      setFeedback({ tone: 'danger', message: detail && status !== 403 && status !== 404 ? `${message} ${detail}` : message });
+      setDeleteTarget(null);
+    }
+  };
+
+  const brands = (Array.isArray(data) ? data : []).filter((brand) => !deletedIds.includes(brand.id));
 
   return (
     <>
@@ -69,7 +106,7 @@ export function BrandsListPage() {
       />
 
       {feedback && (
-        <div className="mb-4">
+        <div className="mb-4" role={feedback.tone === 'danger' ? 'alert' : 'status'} aria-live={feedback.tone === 'danger' ? 'assertive' : 'polite'}>
           <Alert tone={feedback.tone}>{feedback.message}</Alert>
         </div>
       )}
@@ -146,6 +183,22 @@ export function BrandsListPage() {
                       Set default
                     </Button>
                   )}
+                  {String(brand.role || '').toLowerCase() === 'owner' ? (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={isDeleting}
+                      aria-label={`Delete brand ${brand.name}`}
+                      onClick={() => { setFeedback(null); setDeleteTarget(brand); }}
+                    >
+                      <Trash2 size={14} />
+                      Delete
+                    </Button>
+                  ) : (
+                    <span className="self-center text-xs text-slate-500" title="Only brand owners can delete a brand.">
+                      Only owners can delete
+                    </span>
+                  )}
                 </div>
               </Card>
             );
@@ -158,6 +211,14 @@ export function BrandsListPage() {
         onClose={() => setCreateOpen(false)}
         onCreated={() => refetch()}
       />
+      {deleteTarget && (
+        <DeleteBrandDialog
+          brand={deleteTarget}
+          isDeleting={isDeleting}
+          onCancel={() => !isDeleting && setDeleteTarget(null)}
+          onConfirm={handleDeleteBrand}
+        />
+      )}
     </>
   );
 }

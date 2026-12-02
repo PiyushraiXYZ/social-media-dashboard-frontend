@@ -7,7 +7,6 @@ import {
   CheckSquare,
   Calendar,
   Users,
-  Bell,
   Settings,
   Shield,
   Crown,
@@ -15,7 +14,6 @@ import {
 import { PATHS } from '../../../routes/routePaths.js';
 
 export function Sidebar() {
-  const unread = useSelector((s) => s.notifications.unreadCount || 0);
   const user = useSelector((s) => s.auth.user);
 
   const isAdmin = user?.role === 'admin';
@@ -25,10 +23,11 @@ export function Sidebar() {
     { to: PATHS.overview, label: 'Overview', icon: Home },
     { to: PATHS.brands, label: 'Brands', icon: Building2 },      // ⭐ NEW
     { to: PATHS.posts, label: 'Posts', icon: FileText },
-    { to: PATHS.approval, label: 'Approval Center', icon: CheckSquare },
+    ...(isAdmin
+      ? [{ to: PATHS.approval, label: 'Approval Center', icon: CheckSquare }]
+      : []),
     { to: PATHS.calendar, label: 'Calendar', icon: Calendar },
     { to: PATHS.accounts, label: 'Social Accounts', icon: Users },
-    { to: PATHS.notifications, label: 'Notifications', icon: Bell },
     { to: PATHS.brandSettings, label: 'Brand settings', icon: Settings },
 
     // ⭐ Admin ONLY
@@ -61,11 +60,6 @@ export function Sidebar() {
           >
             <Icon size={16} />
             <span className="flex-1">{label}</span>
-            {label === 'Notifications' && unread > 0 && (
-              <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] text-white">
-                {unread}
-              </span>
-            )}
           </NavLink>
         ))}
       </nav>

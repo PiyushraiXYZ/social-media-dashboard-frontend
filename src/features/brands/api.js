@@ -28,6 +28,14 @@ export const brandsApi = apiClient.injectEndpoints({
       invalidatesTags: ['Brand'],
     }),
 
+    deleteBrand: b.mutation({
+      query: (brandId) => ({
+        url: `/brands/${brandId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Brand', 'Account', 'Post', 'Schedule', 'Workspace'],
+    }),
+
     // ─── SET DEFAULT ───
     setDefaultBrand: b.mutation({
       query: (brandId) => ({
@@ -58,6 +66,7 @@ export const {
   useListBrandsQuery,
   useGetBrandQuery,
   useCreateBrandMutation,
+  useDeleteBrandMutation,
   useSetDefaultBrandMutation,
   useSwitchBrandMutation,
   useGetBrandWorkspaceQuery,
