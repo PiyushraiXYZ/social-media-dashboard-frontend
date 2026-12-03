@@ -7,7 +7,6 @@ import {
   CheckSquare,
   Calendar,
   Users,
-  Settings,
   Shield,
   Crown,
 } from 'lucide-react';
@@ -25,7 +24,6 @@ export function Sidebar() {
     { to: PATHS.posts, label: 'Posts', icon: FileText },
     { to: PATHS.accounts, label: 'Social Accounts', icon: Users },
     { to: PATHS.calendar, label: 'Calendar', icon: Calendar },
-    { to: PATHS.brandSettings, label: 'Brand settings', icon: Settings },
     ...(isAdmin
       ? [{ to: PATHS.approval, label: 'Approval Center', icon: CheckSquare }]
       : []),

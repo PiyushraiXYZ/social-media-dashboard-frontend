@@ -24,6 +24,13 @@ const FILTERS = [
   { value: 'draft', label: 'Drafts' },
 ];
 
+const PLATFORMS = [
+  { value: 'all', label: 'All platforms' },
+  { value: 'linkedin', label: 'LinkedIn' },
+  { value: 'facebook', label: 'Facebook' },
+  { value: 'instagram', label: 'Instagram' },
+];
+
 const FILTER_STATUSES = {
   scheduled: new Set(['scheduled', 'approved']),
   awaiting_hr_approval: new Set([
@@ -80,6 +87,7 @@ export function PostsListPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [filter, setFilter] = useState(location.state?.filter || '');
+  const [platformFilter, setPlatformFilter] = useState('all');
   const { data, isLoading, isError, error, refetch } = useListPostsQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
@@ -96,8 +104,16 @@ export function PostsListPage() {
     if (hasCreatedB) return 1;
     return 0;
   });
+  const platformPosts = (post) => {
+    const raw = Array.isArray(post.platforms) ? post.platforms.flat(Infinity) : [post.platforms];
+    return raw.map((platform) => String(platform || '').trim().toLowerCase());
+  };
+  const platformCounts = Object.fromEntries(PLATFORMS.map(({ value }) => [
+    value,
+    value === 'all' ? allPosts.length : allPosts.filter((post) => platformPosts(post).includes(value)).length,
+  ]));
   const acceptedStatuses = FILTER_STATUSES[filter];
-  const posts = acceptedStatuses
+  const statusPosts = acceptedStatuses
     ? allPosts.filter((post) => {
         const status = normalizeStatus(post.status);
         if (filter === 'scheduled' && status === 'approved') {
@@ -106,7 +122,11 @@ export function PostsListPage() {
         return acceptedStatuses.has(status);
       })
     : allPosts;
+  const posts = platformFilter === 'all'
+    ? statusPosts
+    : statusPosts.filter((post) => platformPosts(post).includes(platformFilter));
   const activeFilter = FILTERS.find((item) => item.value === filter);
+  const activePlatform = PLATFORMS.find((item) => item.value === platformFilter);
 
   const columns = [
     {
@@ -235,6 +255,13 @@ export function PostsListPage() {
           </Button>
         }
       >
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Tabs
+            active={platformFilter}
+            onChange={setPlatformFilter}
+            tabs={PLATFORMS.map((item) => ({ ...item, label: `${item.label} (${platformCounts[item.value]})` }))}
+          />
+        </div>
         <div className="mb-4">
           <Tabs active={filter} onChange={setFilter} tabs={FILTERS} />
         </div>
@@ -252,8 +279,8 @@ export function PostsListPage() {
             columns={columns}
             rows={posts}
             tableClassName="w-full min-w-[1040px] table-fixed"
-            empty={filter
-              ? `No ${activeFilter?.label.toLowerCase() || 'matching'} posts yet.`
+            empty={filter || platformFilter !== 'all'
+              ? `No ${platformFilter !== 'all' ? `${activePlatform?.label} ` : ''}${filter ? activeFilter?.label.toLowerCase() : ''} posts yet.`
               : 'No posts yet. Create your first draft.'}
           />
         )}

@@ -172,16 +172,6 @@ export function BrandSwitcher() {
               <Plus size={14} />
               Create new brand
             </button>
-            <button
-              onClick={() => {
-                setOpen(false);
-                navigate(PATHS.brands);
-              }}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
-            >
-              <Building2 size={14} />
-              Manage brands
-            </button>
           </div>
         </div>
       )}
