@@ -53,10 +53,10 @@ export const postsApi = apiClient.injectEndpoints({
     }),
 
     submitPostForApproval: b.mutation({
-      query: ({ id, scheduled_at }) => ({
+      query: ({ id, scheduled_at, timezone }) => ({
         url: `/posts/${id}/submit`,
         method: 'POST',
-        body: { scheduled_at },
+        body: { scheduled_at, ...(timezone ? { timezone } : {}) },
       }),
       invalidatesTags: (result, error, { id }) => [
         'Post',

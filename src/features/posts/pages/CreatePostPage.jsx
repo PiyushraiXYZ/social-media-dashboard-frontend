@@ -23,6 +23,9 @@ import {
 
 import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { CaptionEditor } from '../components/CaptionEditor.jsx';
+import { MAX_CAPTION_LENGTH, countCaptionCharacters } from '../captionUtils.js';
+import { MAX_GENERATION_TITLE_LENGTH } from '../generationUtils.js';
 
 
 const PLATFORMS = ['facebook', 'instagram', 'linkedin'];
@@ -67,6 +70,7 @@ export function CreatePostPage() {
   // =========================================================
 
   const [title, setTitle] = useState('');
+  const titleCharacterCount = countCaptionCharacters(title.trim());
   const [direction, setDirection] = useState('');
   const [caption, setCaption] = useState('');
   const [generateImage, setGenerateImage] = useState(true);
@@ -303,6 +307,11 @@ export function CreatePostPage() {
       return;
     }
 
+    if (titleCharacterCount > MAX_GENERATION_TITLE_LENGTH) {
+      setServerError(`Topic / title must be ${MAX_GENERATION_TITLE_LENGTH} characters or fewer.`);
+      return;
+    }
+
     if (!validatePlatforms()) return;
 
     if (publishMode === 'later' && !scheduledAtISO) {
@@ -386,8 +395,8 @@ export function CreatePostPage() {
       return;
     }
 
-    if (!caption.trim()) {
-      setServerError('Please write a caption.');
+    if (countCaptionCharacters(caption.trim()) > MAX_CAPTION_LENGTH) {
+      setServerError(`Caption must be ${MAX_CAPTION_LENGTH} characters or fewer.`);
       return;
     }
 
@@ -567,7 +576,13 @@ export function CreatePostPage() {
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   placeholder="Enter a topic or title"
+                  error={titleCharacterCount > MAX_GENERATION_TITLE_LENGTH
+                    ? `Must be ${MAX_GENERATION_TITLE_LENGTH} characters or fewer.`
+                    : undefined}
                 />
+                <p className="-mt-3 text-xs text-slate-500">
+                  {titleCharacterCount} / {MAX_GENERATION_TITLE_LENGTH} characters
+                </p>
 
                 <div className="space-y-1">
                   <label className="block text-sm font-medium text-slate-700">
@@ -662,17 +677,16 @@ export function CreatePostPage() {
           {/* MANUAL MODE - CAPTION */}
 
           {mode === 'manual' && uploadedMedia && (
-            <Card title="Write your caption">
-              <textarea
+            <Card title="Caption (optional)">
+              <p className="mb-3 text-sm text-slate-500">
+                Add a caption if you want. You can create the post without one.
+              </p>
+              <CaptionEditor
                 rows={8}
-                className="input"
-                placeholder="Write a compelling caption for your post…"
+                placeholder="Write a caption (optional)..."
                 value={caption}
-                onChange={(event) => setCaption(event.target.value)}
+                onChange={setCaption}
               />
-              <div className="mt-2 text-xs text-slate-500">
-                {caption.length} characters
-              </div>
             </Card>
           )}
 

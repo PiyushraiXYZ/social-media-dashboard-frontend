@@ -14,7 +14,7 @@ function prettifyStatus(rawStatus) {
     cancelled: { label: 'Cancelled', tone: 'neutral' },
     skipped: { label: 'Skipped', tone: 'neutral' },
     draft: { label: 'Draft', tone: 'neutral' },
-    awaiting_hr_approval: { label: 'HR Approval', tone: 'warning' },
+    awaiting_hr_approval: { label: 'User Approval', tone: 'warning' },
     awaiting_admin_approval: { label: 'Admin Approval', tone: 'warning' },
     posting: { label: 'Publishing', tone: 'progress' },
   };

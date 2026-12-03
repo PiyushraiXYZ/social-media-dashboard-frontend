@@ -11,6 +11,7 @@ import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.
 import { useGetPostQuery } from '../../posts/api.js';
 import { usePublishPostMutation } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function PublishConfirmPage() {
   const { postId } = useParams();
@@ -152,7 +153,7 @@ export function PublishConfirmPage() {
             </div>
             {post?.scheduled_at && (
               <div>
-                Scheduled: {new Date(post.scheduled_at).toLocaleString()}
+                Scheduled: {fmtLocal(post.scheduled_at)}
               </div>
             )}
           </div>

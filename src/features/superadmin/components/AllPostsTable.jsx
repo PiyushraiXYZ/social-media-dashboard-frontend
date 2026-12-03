@@ -4,6 +4,7 @@ import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { fmtLocal } from '../../../utils/date.js';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 
 export function AllPostsTable() {
@@ -56,7 +57,7 @@ export function AllPostsTable() {
       render: (r) => (
         <span className="text-xs text-slate-500">
           {r.scheduled_at
-            ? new Date(r.scheduled_at).toLocaleString()
+            ? fmtLocal(r.scheduled_at)
             : '—'}
         </span>
       ),

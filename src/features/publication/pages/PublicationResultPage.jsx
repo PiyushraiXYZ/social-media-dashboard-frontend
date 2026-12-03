@@ -8,6 +8,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { useGetPostQuery } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function PublicationResultPage() {
   const { postId } = useParams();
@@ -156,12 +157,12 @@ export function PublicationResultPage() {
               <div className="space-y-1 text-xs text-slate-600">
                 <div>
                   <strong>Scheduled:</strong>{' '}
-                  {new Date(post.scheduled_at).toLocaleString()}
+                  {fmtLocal(post.scheduled_at)}
                 </div>
                 {post?.approved_at && (
                   <div>
                     <strong>Approved:</strong>{' '}
-                    {new Date(post.approved_at).toLocaleString()}
+                    {fmtLocal(post.approved_at)}
                   </div>
                 )}
               </div>

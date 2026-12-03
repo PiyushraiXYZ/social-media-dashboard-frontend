@@ -6,6 +6,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { useListApprovalsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function ApprovalTable() {
   const navigate = useNavigate();
@@ -14,7 +15,7 @@ export function ApprovalTable() {
   const columns = [
     { key: 'title', title: 'Post / Content', render: (row) => <div><div className="font-medium text-slate-800">{row.title || row.content_text || 'Untitled post'}</div><div className="text-xs text-slate-500">Post #{row.id}</div></div> },
     { key: 'status', title: 'Status', render: (row) => <StatusBadge status={row.status || 'Unknown'} /> },
-    { key: 'when', title: 'Activity / Schedule', render: (row) => <span className="text-xs text-slate-500">{row.scheduled_at || row.updated_at || row.created_at ? new Date(row.scheduled_at || row.updated_at || row.created_at).toLocaleString() : 'No timestamp returned'}</span> },
+    { key: 'when', title: 'Activity / Schedule', render: (row) => <span className="text-xs text-slate-500">{row.scheduled_at || row.updated_at || row.created_at ? fmtLocal(row.scheduled_at || row.updated_at || row.created_at) : 'No timestamp returned'}</span> },
     { key: 'action', title: 'Action', render: (row) => <Button variant="ghost" size="sm" onClick={() => navigate(PATHS.approvalDecision(row.post_id || row.id))}>View</Button> },
   ];
   if (isLoading) return <Skeleton rows={5} />;

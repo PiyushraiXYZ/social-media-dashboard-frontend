@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -13,16 +13,42 @@ import { useGetPostQuery, useGeneratePostMutation, useUpdatePostMutation } from 
 import { setGeneration } from '../postsSlice.js';
 import { useDispatch } from 'react-redux';
 import { PATHS } from '../../../routes/routePaths.js';
+import { fmtLocal } from '../../../utils/date.js';
+import { CaptionEditor } from '../components/CaptionEditor.jsx';
+import {
+  MAX_CAPTION_LENGTH,
+  MIN_AI_CAPTION_LENGTH,
+  countCaptionCharacters,
+} from '../captionUtils.js';
+import { getPostGenerationTitle } from '../generationUtils.js';
 
+function getActionErrorMessage(error, fallback) {
+  const detail = error?.data?.detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => {
+      if (typeof item === 'string') return item;
+      const location = Array.isArray(item?.loc) ? item.loc.join('.') : '';
+      const message = item?.msg || item?.message;
+      return [location, message].filter(Boolean).join(': ') || JSON.stringify(item);
+    }).join(' | ');
+  }
+  if (typeof detail === 'string' && detail) return detail;
+  if (detail && typeof detail === 'object') {
+    return detail.message || detail.msg || fallback;
+  }
+  return error?.error || error?.message || fallback;
+}
 
 export function PostEditorPage() {
   const { postId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
 
   const [tab, setTab] = useState('');
   const [caption, setCaption] = useState('');
   const [saveError, setSaveError] = useState('');
+  const initializedCaptionLocation = useRef(null);
   const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
   const [generatePost, { isLoading: isRegenerating }] = useGeneratePostMutation();
 
@@ -63,6 +89,13 @@ export function PostEditorPage() {
 
     return response;
   }, [response]);
+  const generatedCaption = typeof location.state?.generatedCaption === 'string'
+    ? location.state.generatedCaption
+    : null;
+  const requiresAiCaptionLength = location.state?.aiGenerated === true || generatedCaption !== null;
+  const captionCharacterCount = countCaptionCharacters(caption);
+  const captionLengthInvalid = captionCharacterCount > MAX_CAPTION_LENGTH
+    || (requiresAiCaptionLength && captionCharacterCount > 0 && captionCharacterCount < MIN_AI_CAPTION_LENGTH);
 
 
   // ─────────────────────────────────────────────
@@ -160,17 +193,18 @@ export function PostEditorPage() {
       return;
     }
 
-    const postCaption =
-      post.content_text ||
-      post.caption ||
-      '';
+    const locationKey = `${postId}:${location.key}`;
+    if (initializedCaptionLocation.current === locationKey) return;
+    initializedCaptionLocation.current = locationKey;
+
+    const postCaption = generatedCaption ?? post.content_text ?? post.caption ?? '';
 
     setCaption(
       typeof postCaption === 'string'
         ? postCaption
         : ''
     );
-  }, [post]);
+  }, [post, postId, location.key, generatedCaption]);
 
 
   // ─────────────────────────────────────────────
@@ -332,15 +366,19 @@ export function PostEditorPage() {
 
   const saveCaption = async () => {
     setSaveError('');
+    if (captionCharacterCount > MAX_CAPTION_LENGTH) {
+      setSaveError(`Caption must be ${MAX_CAPTION_LENGTH} characters or fewer.`);
+      return false;
+    }
+    if (requiresAiCaptionLength && captionCharacterCount > 0 && captionCharacterCount < MIN_AI_CAPTION_LENGTH) {
+      setSaveError(`AI-generated captions must contain ${MIN_AI_CAPTION_LENGTH}-${MAX_CAPTION_LENGTH} characters.`);
+      return false;
+    }
     try {
       await updatePost({ id: postId, content_text: caption }).unwrap();
       return true;
     } catch (saveFailure) {
-      setSaveError(
-        saveFailure?.data?.detail ||
-          saveFailure?.error ||
-          'Could not save your caption. Please try again.'
-      );
+      setSaveError(getActionErrorMessage(saveFailure, 'Could not save your caption. Please try again.'));
       return false;
     }
   };
@@ -351,7 +389,7 @@ export function PostEditorPage() {
 
   const regeneratePost = async () => {
     setSaveError('');
-    const title = post.title || post.prompt || post.content_text || post.caption;
+    const title = getPostGenerationTitle(post);
     if (!title?.trim() || platforms.length === 0) {
       setSaveError('This post is missing a title or platform selection, so it cannot be regenerated.');
       return;
@@ -387,15 +425,13 @@ export function PostEditorPage() {
       }));
       navigate(PATHS.generation(response.task_id));
     } catch (error) {
-      setSaveError(
-        error?.data?.detail || error?.message || 'Could not regenerate this post.'
-      );
+      setSaveError(getActionErrorMessage(error, 'Could not regenerate this post.'));
     }
   };
 
   const regenerateCaption = async () => {
     setSaveError('');
-    const title = post.title || post.prompt || post.content_text || post.caption;
+    const title = getPostGenerationTitle(post);
     if (!title?.trim() || platforms.length === 0) {
       setSaveError('This post is missing a title or platform selection, so its caption cannot be regenerated.');
       return;
@@ -433,9 +469,7 @@ export function PostEditorPage() {
       }));
       navigate(PATHS.generation(response.task_id));
     } catch (error) {
-      setSaveError(
-        error?.data?.detail || error?.message || 'Could not regenerate this caption.'
-      );
+      setSaveError(getActionErrorMessage(error, 'Could not regenerate this caption.'));
     }
   };
 
@@ -489,7 +523,7 @@ export function PostEditorPage() {
           <Card title="Content editor">
 
             {saveError && (
-              <Alert tone="danger" title="Caption not saved">
+              <Alert tone="danger" title="Could not complete action">
                 {saveError}
               </Alert>
             )}
@@ -504,25 +538,14 @@ export function PostEditorPage() {
 
                 <div className="mt-4 space-y-2">
 
-                  <div className="text-xs text-slate-500">
-                    {tab
-                      ? `${tab} caption`
-                      : 'Caption'}
-                  </div>
-
-                  <textarea
+                  <CaptionEditor
+                    platform={tab || null}
                     rows={14}
-                    className="input"
+                    minimumLength={requiresAiCaptionLength ? MIN_AI_CAPTION_LENGTH : null}
+                    allowEmpty={requiresAiCaptionLength}
                     value={caption}
-                    onChange={(event) =>
-                      setCaption(event.target.value)
-                    }
-                    placeholder="Write your caption..."
+                    onChange={setCaption}
                   />
-
-                  <div className="text-xs text-slate-500">
-                    {caption.length} characters
-                  </div>
 
                 </div>
               </>
@@ -557,7 +580,7 @@ export function PostEditorPage() {
 
               <Button
                 variant="ghost"
-                disabled={isSaving}
+                disabled={isSaving || captionLengthInvalid}
                 onClick={saveCaption}
               >
                 {isSaving ? 'Saving…' : 'Save caption'}
@@ -573,14 +596,14 @@ export function PostEditorPage() {
 
               <Button
                 variant="ghost"
-                disabled={isSaving || isRegenerating}
+                disabled={isSaving || isRegenerating || captionLengthInvalid}
                 onClick={() => saveAndNavigate(PATHS.scheduleDateTime(postId))}
               >
                 Schedule post
               </Button>
 
               <Button
-                disabled={isSaving || isRegenerating}
+                disabled={isSaving || isRegenerating || captionLengthInvalid}
                 onClick={() => saveAndNavigate(`/publish/${postId}/confirm`)}
               >
                 {isSaving ? 'Saving…' : 'Publish now'}
@@ -705,9 +728,7 @@ export function PostEditorPage() {
 
                   <span className="text-right text-xs text-slate-800">
 
-                    {new Date(
-                      scheduledAt
-                    ).toLocaleString()}
+                    {fmtLocal(scheduledAt)}
 
                   </span>
 

@@ -11,6 +11,8 @@ import { useLazyGetGenerateStatusQuery, useGetPostQuery, useSubmitPostForApprova
 import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { apiClient } from '../../../lib/apiClient.js';
+import { fmtLocal } from '../../../utils/date.js';
+import { getGeneratedCaption, getGeneratedCaptionLengthError } from '../captionUtils.js';
 
 const STAGE_LABELS = [
   { key: 'content', label: 'Content generation' },
@@ -46,6 +48,12 @@ export function GenerationStatusPage() {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [submitForApproval, { isLoading: isSubmitting }] = useSubmitPostForApprovalMutation();
   const result = gen.result || {};
+  const generatedCaption = gen.status === 'generated'
+    ? getGeneratedCaption(result)
+    : null;
+  const generatedCaptionError = gen.status === 'generated'
+    ? getGeneratedCaptionLengthError(generatedCaption)
+    : '';
   const generatedPosts = Array.isArray(result.posts)
     ? result.posts
     : [result.post || result.data?.post || result.data || result];
@@ -139,18 +147,24 @@ export function GenerationStatusPage() {
       media_url: post.media_url || gen.request.preservedImageUrl,
     };
   });
-  const hasOutput = gen.status === 'generated' && responsePosts.some((post) =>
-    post && (post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || getImageUrl(post))
+  const hasOutput = gen.status === 'generated' && (
+    Boolean(generatedCaption) || responsePosts.some((post) =>
+      post && (post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || getImageUrl(post))
+    )
   );
   const handleScheduleSubmit = async () => {
     if (!postId || !scheduledAt) return;
     setSubmitError('');
     try {
-      await submitForApproval({ id: postId, scheduled_at: scheduledAt }).unwrap();
+      await submitForApproval({
+        id: postId,
+        scheduled_at: scheduledAt,
+        timezone: gen.request?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      }).unwrap();
       setConfirmSchedule(false);
       setSubmitSuccess(true);
     } catch (error) {
-      setSubmitError(error?.data?.detail || error?.error || 'Could not submit this draft for approval.');
+      setSubmitError(error?.data?.detail || error?.error || 'Could not schedule this post.');
     }
   };
 
@@ -166,6 +180,14 @@ export function GenerationStatusPage() {
         <div className="mb-4">
           <Alert tone="danger" title="Generation failed">
             {gen.error || 'Something went wrong.'}
+          </Alert>
+        </div>
+      )}
+
+      {generatedCaptionError && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Generated caption needs attention">
+            {generatedCaptionError} You can also edit it to meet the required range before saving or publishing.
           </Alert>
         </div>
       )}
@@ -262,15 +284,24 @@ export function GenerationStatusPage() {
       {gen.status === 'generated' && (
         <Card title="AI response" subtitle={hasOutput ? 'Generated content returned by the AI' : 'Generation finished. The server did not include a caption in its response.'} className="mt-4">
           <div className="space-y-4">
-            <Alert tone="success" title="Saved to Drafts">
-              This post will stay in Drafts unless you explicitly publish it.
-            </Alert>
+            {scheduledAt ? (
+              <Alert tone={submitSuccess ? 'success' : 'info'} title={submitSuccess ? 'Schedule submitted' : 'Review your scheduled post'}>
+                {submitSuccess
+                  ? `The post was submitted with its selected schedule for ${fmtLocal(scheduledAt)}.`
+                  : `The post is still a draft until you confirm its schedule for ${fmtLocal(scheduledAt)}.`}
+              </Alert>
+            ) : (
+              <Alert tone="success" title="Saved to Drafts">
+                This post will stay in Drafts unless you explicitly publish it.
+              </Alert>
+            )}
             {responsePosts.map((post, index) => {
               if (!post) return null;
-              if (typeof post === 'string') {
-                return <article key={index} className="whitespace-pre-wrap rounded-lg border border-slate-200 p-4 text-sm leading-6 text-slate-700">{post}</article>;
-              }
-              const caption = post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || post.post_content;
+              const caption = index === 0 && generatedCaption !== null
+                ? generatedCaption
+                : typeof post === 'string'
+                  ? post
+                  : post.caption || post.content_text || post.content || post.text || post.generated_text || post.generated_content || post.post_content;
               const imageUrl = getImageUrl(post);
               return (
                 <article key={post.id || post.post_id || index} className="rounded-lg border border-slate-200 p-4">
@@ -297,32 +328,35 @@ export function GenerationStatusPage() {
                 The generation completed, but no recognized caption or image field was found. You can inspect the full server response below.
               </p>
             )}
-            {submitSuccess && <Alert tone="success" title="Submitted for approval">The post has been submitted with its selected schedule. Its status will update when the approval workflow processes it.</Alert>}
-            {submitError && <Alert tone="danger" title="Could not submit for approval">{submitError}</Alert>}
+            {submitSuccess && <Alert tone="success" title="Schedule request submitted">The server accepted the post with its selected publication time.</Alert>}
+            {submitError && <Alert tone="danger" title="Could not schedule post">{submitError}</Alert>}
             <div className="flex gap-2">
-              {postId && gen.request?.publishMode === 'later' && scheduledAt && !submitSuccess && (
-                <Button onClick={() => setConfirmSchedule(true)}>Submit for approval</Button>
+              {!generatedCaptionError && postId && gen.request?.publishMode === 'later' && scheduledAt && !submitSuccess && (
+                <Button onClick={() => setConfirmSchedule(true)}>Schedule post</Button>
               )}
-              {postId && gen.request?.publishMode !== 'later' && <Button onClick={() => navigate(`/publish/${postId}/confirm`, { state: { returnToDrafts: true } })}>Publish now</Button>}
-              {postId && <Button onClick={() => navigate(`/posts/${postId}/edit`)}>Edit generated post</Button>}
+              {!generatedCaptionError && postId && gen.request?.publishMode !== 'later' && <Button onClick={() => navigate(`/publish/${postId}/confirm`, { state: { returnToDrafts: true } })}>Publish now</Button>}
+              {postId && <Button onClick={() => navigate(`/posts/${postId}/edit`, {
+                state: { generatedCaption: generatedCaption ?? undefined, aiGenerated: true },
+              })}>Edit generated post</Button>}
+              {generatedCaptionError && <Button variant="ghost" onClick={() => navigate(PATHS.createPost)}>Retry generation</Button>}
               <Button variant="ghost" onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}>Back to Drafts</Button>
             </div>
-            {scheduledAt && gen.request?.publishMode === 'later' && <p className="text-xs text-slate-500">Selected time ({gen.request.timezone || 'device timezone'}): {new Date(scheduledAt).toLocaleString()}</p>}
+            {scheduledAt && gen.request?.publishMode === 'later' && <p className="text-xs text-slate-500">Selected time ({gen.request.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'device timezone'}): {fmtLocal(scheduledAt)}</p>}
           </div>
         </Card>
       )}
       <Modal
         open={confirmSchedule}
         onClose={() => !isSubmitting && setConfirmSchedule(false)}
-        title="Submit this post for approval?"
+        title="Confirm this schedule?"
         footer={(
           <>
             <Button variant="ghost" disabled={isSubmitting} onClick={() => setConfirmSchedule(false)}>Cancel</Button>
-            <Button disabled={isSubmitting} onClick={handleScheduleSubmit}>{isSubmitting ? 'Submitting…' : 'Confirm submission'}</Button>
+            <Button disabled={isSubmitting} onClick={handleScheduleSubmit}>{isSubmitting ? 'Scheduling…' : 'Confirm schedule'}</Button>
           </>
         )}
       >
-        <p className="text-sm text-slate-600">The post will be sent to the approval workflow for {scheduledAt ? new Date(scheduledAt).toLocaleString() : 'the selected time'}. Cancel keeps it in Drafts.</p>
+        <p className="text-sm text-slate-600">Confirm to submit this post with the selected publication time: {scheduledAt ? fmtLocal(scheduledAt) : 'the selected time'}. Cancel leaves it as a draft.</p>
       </Modal>
     </>
   );

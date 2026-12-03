@@ -10,6 +10,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Input } from '../../../components/ui/Input/Input.jsx';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function AdminPendingTable() {
   const { data, isLoading, isError, error, refetch } =
@@ -110,7 +111,7 @@ export function AdminPendingTable() {
       render: (r) => (
         <span className="text-xs text-slate-500">
           {r.scheduled_at
-            ? new Date(r.scheduled_at).toLocaleString()
+            ? fmtLocal(r.scheduled_at)
             : '—'}
         </span>
       ),

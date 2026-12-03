@@ -5,6 +5,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { ActivityTimeline } from '../components/ActivityTimeline.jsx';
 import { useGetPostQuery } from '../../posts/api.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function ActivityDetailPage() {
   const { postId } = useParams();
@@ -18,8 +19,14 @@ export function ActivityDetailPage() {
       <Card title="Publication details">
         <div className="space-y-3 text-sm">
           <p><span className="font-medium">Status:</span> {post.status || 'Not provided'}</p>
-          <p><span className="font-medium">Scheduled:</span> {post.scheduled_at ? new Date(post.scheduled_at).toLocaleString() : 'No schedule returned'}</p>
+          <p><span className="font-medium">Scheduled:</span> {post.scheduled_at ? fmtLocal(post.scheduled_at) : 'No schedule returned'}</p>
           <p><span className="font-medium">Destinations:</span> {platforms.length ? platforms.join(', ') : 'No platforms returned'}</p>
+          <div>
+            <h3 className="font-medium">Caption</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words text-slate-700">
+              {post.content_text || post.caption || 'No caption returned for this post.'}
+            </p>
+          </div>
           {post.destination_results && <pre className="overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify(post.destination_results, null, 2)}</pre>}
         </div>
       </Card>

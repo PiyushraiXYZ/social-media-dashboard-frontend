@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
+import { fmtLocal } from '../../../utils/date.js';
 
 const localKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -124,9 +126,27 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
           {periodPosts.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No posts match this date filter.</p>}
           {periodPosts.map((post) => {
             const date = scheduledDate(post);
+            const platforms = [...new Set(
+              (Array.isArray(post.platforms) ? post.platforms : [post.platform])
+                .flat(Infinity)
+                .filter((platform) => typeof platform === 'string' && platform.trim())
+                .map((platform) => platform.trim().toLowerCase())
+            )];
             return <button type="button" key={post.id} onClick={() => onSelectDate(startOfDay(date))} className={`flex w-full items-center justify-between gap-4 rounded-lg border p-3 text-left hover:bg-slate-50 ${localKey(date) === localKey(selectedDate) ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'}`}>
-              <span className="min-w-0 truncate text-sm font-medium text-slate-800">{post.title || post.content_text || `Post #${post.id}`}</span>
-              <span className="shrink-0 text-xs text-slate-500">{date.toLocaleString()}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-slate-800">{post.title || post.content_text || `Post #${post.id}`}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  {platforms.length > 0
+                    ? platforms.map((platform) => (
+                      <span key={platform} className="inline-flex items-center gap-1">
+                        <PlatformIcon platform={platform} />
+                        <span>{platform[0].toUpperCase() + platform.slice(1)}</span>
+                      </span>
+                    ))
+                    : 'No platform information'}
+                </span>
+              </span>
+              <span className="shrink-0 text-xs text-slate-500">{fmtLocal(date)}</span>
             </button>;
           })}
         </div>

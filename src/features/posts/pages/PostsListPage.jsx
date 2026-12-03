@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { format } from 'date-fns';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -15,7 +16,7 @@ import { fmtLocal } from '../../../utils/date.js';
 const FILTERS = [
   { value: '', label: 'All posts' },
   { value: 'scheduled', label: 'Scheduled' },
-  { value: 'awaiting_hr_approval', label: 'HR Approval' },
+  { value: 'awaiting_hr_approval', label: 'User Approval' },
   { value: 'awaiting_admin_approval', label: 'Admin' },
   { value: 'posted', label: 'Published' },
   { value: 'failed', label: 'Failed' },
@@ -47,6 +48,18 @@ function normalizeStatus(status) {
   return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
+function formatStatusLabel(status) {
+  const normalized = normalizeStatus(status);
+  if (FILTER_STATUSES.awaiting_hr_approval.has(normalized)) return 'User review';
+  if (FILTER_STATUSES.awaiting_admin_approval.has(normalized)) return 'Admin review';
+  if (FILTER_STATUSES.posted.has(normalized)) return 'Published';
+  if (FILTER_STATUSES.failed.has(normalized)) return 'Failed';
+  if (FILTER_STATUSES.expired.has(normalized)) return 'Expired';
+  if (FILTER_STATUSES.scheduled.has(normalized)) return 'Scheduled';
+  if (normalized === 'draft') return 'Draft';
+  return String(status || 'Unknown').replace(/[_-]+/g, ' ');
+}
+
 function getExpirationTime(post) {
   return post.expires_at
     || post.expired_at
@@ -58,6 +71,11 @@ function getExpirationTime(post) {
     || (normalizeStatus(post.status) === 'expired' ? post.scheduled_at : null);
 }
 
+function formatPostTime(value, pattern = 'dd MMM, h:mm a') {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : format(date, pattern);
+}
+
 export function PostsListPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -67,7 +85,17 @@ export function PostsListPage() {
   });
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation();
 
-  const allPosts = data?.posts || [];
+  const allPosts = [...(data?.posts || [])].sort((a, b) => {
+    const createdA = Date.parse(a.created_at || '');
+    const createdB = Date.parse(b.created_at || '');
+    const hasCreatedA = Number.isFinite(createdA);
+    const hasCreatedB = Number.isFinite(createdB);
+
+    if (hasCreatedA && hasCreatedB) return createdB - createdA;
+    if (hasCreatedA) return -1;
+    if (hasCreatedB) return 1;
+    return 0;
+  });
   const acceptedStatuses = FILTER_STATUSES[filter];
   const posts = acceptedStatuses
     ? allPosts.filter((post) => {
@@ -84,9 +112,11 @@ export function PostsListPage() {
     {
       key: 'title',
       title: 'Post / Content',
+      width: '28%',
+      minWidth: '260px',
       render: (r) => (
         <div>
-          <div className="font-medium text-slate-800 line-clamp-1">
+          <div className="truncate font-medium text-slate-800" title={r.content_text || 'Untitled'}>
             {r.content_text || 'Untitled'}
           </div>
           <div className="text-xs text-slate-500">
@@ -98,15 +128,32 @@ export function PostsListPage() {
     {
       key: 'status',
       title: 'Status',
-      render: (r) => <StatusBadge status={r.status} />,
+      width: '12%',
+      minWidth: '100px',
+      render: (r) => <StatusBadge status={r.status} label={formatStatusLabel(r.status)} />,
+    },
+    {
+      key: 'created_at',
+      title: 'Created',
+      width: '15%',
+      minWidth: '150px',
+      render: (r) => (
+        <span className="whitespace-nowrap text-xs text-slate-500" title={r.created_at ? fmtLocal(r.created_at, 'dd MMM yyyy, h:mm:ss a') : undefined}>
+          {r.created_at
+            ? formatPostTime(r.created_at)
+            : 'Creation time unavailable'}
+        </span>
+      ),
     },
     {
       key: 'scheduled_at',
       title: 'Scheduled',
+      width: '14%',
+      minWidth: '145px',
       render: (r) => (
-        <span className="text-xs text-slate-500">
+        <span className="whitespace-nowrap text-xs text-slate-500" title={r.scheduled_at ? fmtLocal(r.scheduled_at) : undefined}>
           {r.scheduled_at
-            ? fmtLocal(r.scheduled_at)
+            ? formatPostTime(r.scheduled_at)
             : String(r.status || '').toLowerCase() === 'draft'
               ? 'Not scheduled'
               : '—'}
@@ -116,14 +163,16 @@ export function PostsListPage() {
     {
       key: 'expires_at',
       title: 'Expires',
+      width: '11%',
+      minWidth: '125px',
       render: (r) => {
         const expiresAt = getExpirationTime(r);
         const isExpired = normalizeStatus(r.status) === 'expired';
 
         return (
-          <span className="text-xs text-slate-500" title={expiresAt ? `${isExpired ? 'Expired at' : 'Expires at'} ${fmtLocal(expiresAt, 'dd MMM yyyy · h:mm:ss a')}` : undefined}>
+          <span className="block max-w-full truncate text-xs text-slate-500" title={expiresAt ? `${isExpired ? 'Expired at' : 'Expires at'} ${fmtLocal(expiresAt, 'dd MMM yyyy, h:mm:ss a')}` : undefined}>
             {expiresAt
-              ? `${isExpired ? 'Expired · ' : ''}${fmtLocal(expiresAt, isExpired ? 'dd MMM yyyy · h:mm:ss a' : undefined)}`
+              ? formatPostTime(expiresAt)
               : 'No expiry'}
           </span>
         );
@@ -132,11 +181,14 @@ export function PostsListPage() {
     {
       key: 'action',
       title: 'Action',
+      width: '20%',
+      minWidth: '190px',
       render: (r) => (
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             variant="ghost"
             size="sm"
+            className="shrink-0"
             onClick={() => navigate(PATHS.postEditor(r.id))}
           >
             View →
@@ -144,6 +196,7 @@ export function PostsListPage() {
           <Button
             variant="danger"
             size="sm"
+            className="shrink-0"
             disabled={isDeleting}
             onClick={async () => {
               if (!window.confirm(`Delete post #${r.id}? This action cannot be undone.`)) return;
@@ -198,6 +251,7 @@ export function PostsListPage() {
           <Table
             columns={columns}
             rows={posts}
+            tableClassName="w-full min-w-[1040px] table-fixed"
             empty={filter
               ? `No ${activeFilter?.label.toLowerCase() || 'matching'} posts yet.`
               : 'No posts yet. Create your first draft.'}
