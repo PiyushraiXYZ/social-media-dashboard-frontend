@@ -111,7 +111,10 @@ function pillClass(active) {
    Section — better styling
    ═══════════════════════════════════════════════════════ */
 
-function Section({ title, emoji, count, isOpen, onToggle, children }) {
+function Section({ title, emoji, count, summary, isOpen, onToggle, children }) {
+  const summaryItems = Array.isArray(summary) ? summary.filter(Boolean) : summary ? [summary] : [];
+  const visibleSummary = summaryItems.slice(0, 2);
+  const extraSummaryCount = Math.max(0, summaryItems.length - visibleSummary.length);
   return (
     <div
       className={`overflow-hidden rounded-xl border transition ${
@@ -131,12 +134,26 @@ function Section({ title, emoji, count, isOpen, onToggle, children }) {
         </span>
 
         {/* Title */}
-        <span className="flex-1 text-sm font-medium text-slate-700">
-          {title}
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-slate-800">{title}</span>
+          {summaryItems.length > 0 && (
+            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+              {visibleSummary.map((item) => (
+                <span key={item} className="max-w-full truncate rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-medium text-brand-700">
+                  {item}
+                </span>
+              ))}
+              {extraSummaryCount > 0 && (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  +{extraSummaryCount} more
+                </span>
+              )}
+            </span>
+          )}
         </span>
 
-        {/* Count badge */}
-        {count > 0 && (
+        {/* Keep count for sections where it adds information beyond the selected-value chips. */}
+        {count > 0 && summaryItems.length === 0 && (
           <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold text-brand-700">
             {count}
           </span>
@@ -224,6 +241,8 @@ export function CompanyProfileForm() {
   const industryCount = parseList(profile.industry).length;
   const toneCount = parseList(profile.tone).length;
   const audienceCount = parseList(profile.audience).length;
+  const countryCode = profile.country_code || 'IN';
+  const countryLabel = COUNTRIES.find((country) => country.value === countryCode)?.label.replace(/^\S+\s/, '') || countryCode;
 
   return (
     <Card title="Your Profile">
@@ -232,6 +251,7 @@ export function CompanyProfileForm() {
         {/* ─── 1. PERSONA ─── */}
         <Section
           title="Who best describes you?"
+          summary={parseList(profile.persona)}
           emoji="🎭"
           count={personaCount}
           isOpen={openSection === 'persona'}
@@ -267,6 +287,7 @@ export function CompanyProfileForm() {
         {/* ─── 2. INDUSTRY ─── */}
         <Section
           title="What's your industry?"
+          summary={parseList(profile.industry)}
           emoji="🏭"
           count={industryCount}
           isOpen={openSection === 'industry'}
@@ -297,6 +318,7 @@ export function CompanyProfileForm() {
         {/* ─── 3. BRAND NAME ─── */}
         <Section
           title="Brand / Name"
+          summary={profile.brand_name ? [profile.brand_name] : []}
           emoji="🏢"
           count={profile.brand_name ? 1 : 0}
           isOpen={openSection === 'brand'}
@@ -314,6 +336,7 @@ export function CompanyProfileForm() {
         {/* ─── 4. TONE ─── */}
         <Section
           title="How should posts sound?"
+          summary={parseList(profile.tone)}
           emoji="🎨"
           count={toneCount}
           isOpen={openSection === 'tone'}
@@ -349,6 +372,7 @@ export function CompanyProfileForm() {
         {/* ─── 5. AUDIENCE ─── */}
         <Section
           title="Target audience"
+          summary={parseList(profile.audience)}
           emoji="👥"
           count={audienceCount}
           isOpen={openSection === 'audience'}
@@ -377,6 +401,7 @@ export function CompanyProfileForm() {
         {/* ─── 6. LOCATION ─── */}
         <Section
           title="Location & language"
+          summary={[countryLabel, profile.language || 'English']}
           emoji="🌍"
           count={1}
           isOpen={openSection === 'geo'}
@@ -421,6 +446,7 @@ export function CompanyProfileForm() {
         {/* ─── 7. POSTS PER WEEK ─── */}
         <Section
           title="Posts per week"
+          summary={[`${profile.posts_per_week || 3} posts per week`]}
           emoji="📅"
           count={profile.posts_per_week || 3}
           isOpen={openSection === 'posts'}
