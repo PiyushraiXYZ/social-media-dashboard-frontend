@@ -15,6 +15,8 @@ import {
 } from '../authSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 
+const BROWSER_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
 export function RegisterPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
@@ -32,7 +34,7 @@ export function RegisterPage() {
       email: '',
       password: '',
       confirmPassword: '',
-      timezone: 'UTC',
+      timezone: BROWSER_TIMEZONE,
       inviteCode: '',
       keepSignedIn: true,
     },
@@ -125,6 +127,7 @@ export function RegisterPage() {
             Timezone
           </label>
           <select className="input" {...register('timezone')}>
+            {!['UTC', 'Asia/Kolkata', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'].includes(BROWSER_TIMEZONE) && <option value={BROWSER_TIMEZONE}>{BROWSER_TIMEZONE}</option>}
             <option value="UTC">UTC</option>
             <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
             <option value="America/New_York">America/New_York (EST)</option>

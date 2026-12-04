@@ -195,6 +195,7 @@ export function CreatePostPage() {
 
   const scheduledAtISO = useMemo(() => {
     if (publishMode === 'now') {
+      // Keep a 1-minute offset for the immediate publish flow; the post still requires approval.
       return new Date(Date.now() + 60 * 1000).toISOString();
     }
 
@@ -364,6 +365,9 @@ export function CreatePostPage() {
       );
 
       navigate(PATHS.generation(response.task_id));
+      setTimeout(() => {
+         navigate(PATHS.overview);
+      },30000)
     } catch (error) {
       console.error('[generate] error:', error);
 

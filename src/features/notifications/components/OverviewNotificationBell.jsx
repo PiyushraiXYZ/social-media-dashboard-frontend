@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react';
 import { useDeleteNotificationMutation, useListNotificationsQuery, useReadAllNotificationsMutation, useReadNotificationMutation } from '../api.js';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { parseServerDate } from '../../../utils/date.js';
 
 function getNotifications(response) {
   if (Array.isArray(response)) return response;
@@ -21,7 +22,7 @@ function isUnread(item) {
 
 function formatTimestamp(value) {
   if (!value) return '';
-  const date = new Date(value);
+  const date = parseServerDate(value);
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
 }
 
@@ -38,7 +39,7 @@ export function OverviewNotificationBell() {
   const [deleteNotification, { isLoading: isDeleting }] = useDeleteNotificationMutation();
   const notifications = useMemo(() => getNotifications(data)
     .filter((item) => item && typeof item === 'object')
-    .sort((a, b) => new Date(b.created_at || b.at || b.timestamp || 0) - new Date(a.created_at || a.at || a.timestamp || 0)), [data]);
+    .sort((a, b) => parseServerDate(b.created_at || b.at || b.timestamp || 0) - parseServerDate(a.created_at || a.at || a.timestamp || 0)), [data]);
   const payload = data?.data && !Array.isArray(data.data) ? data.data : data;
   const unreadCount = Number(payload?.unread_count ?? payload?.unreadCount ?? notifications.filter(isUnread).length);
   const recent = notifications.slice(0, 5);

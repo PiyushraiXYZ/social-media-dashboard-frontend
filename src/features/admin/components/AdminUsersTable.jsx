@@ -5,6 +5,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { EmptyState } from '../../../components/ui/EmptyState/EmptyState.jsx';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function AdminUsersTable({ onCreateClick }) {
   const { data, isLoading, isError, error, refetch } =
@@ -78,7 +79,7 @@ export function AdminUsersTable({ onCreateClick }) {
       render: (r) => (
         <span className="text-xs text-slate-500">
           {r.last_login
-            ? new Date(r.last_login).toLocaleString()
+            ? fmtLocal(r.last_login, 'dd MMM yyyy, h:mm a')
             : 'Never'}
         </span>
       ),

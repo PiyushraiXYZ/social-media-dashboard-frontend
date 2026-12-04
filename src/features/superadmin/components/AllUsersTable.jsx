@@ -4,6 +4,7 @@ import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { fmtLocal } from '../../../utils/date.js';
 
 export function AllUsersTable() {
   const { data, isLoading, isError, error, refetch } = useListAllUsersQuery();
@@ -61,7 +62,7 @@ export function AllUsersTable() {
       render: (r) => (
         <span className="text-xs text-slate-500">
           {r.last_login
-            ? new Date(r.last_login).toLocaleString()
+            ? fmtLocal(r.last_login, 'dd MMM yyyy, h:mm a')
             : 'Never'}
         </span>
       ),

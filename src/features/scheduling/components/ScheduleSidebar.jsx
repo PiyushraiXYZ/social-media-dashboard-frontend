@@ -4,6 +4,7 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { PATHS } from '../../../routes/routePaths.js';
+import { parseServerDate } from '../../../utils/date.js';
 
 export function ScheduleSidebar({ date, posts = [], timezone }) {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ export function ScheduleSidebar({ date, posts = [], timezone }) {
         <div className="space-y-4">
           {posts.map((post) => {
             const platforms = (Array.isArray(post.platforms) ? post.platforms : [post.platform]).flat(Infinity).filter(Boolean);
-            const postDate = new Date(post.scheduled_at);
+            const postDate = parseServerDate(post.scheduled_at);
             return <article key={post.id} className="border-t border-slate-100 pt-3 first:border-0 first:pt-0">
               <Badge tone="info">{postDate.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</Badge>
               <div className="mt-2 text-sm font-semibold text-slate-800">{post.title || post.content_text || `Post #${post.id}`}</div>

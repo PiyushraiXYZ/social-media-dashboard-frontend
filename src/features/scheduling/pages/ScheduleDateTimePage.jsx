@@ -7,6 +7,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { useGetPostQuery, useSubmitPostForApprovalMutation, useUpdatePostMutation } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { parseServerDate } from '../../../utils/date.js';
 
 function defaultScheduleValue() {
   const value = new Date(Date.now() + 60 * 60 * 1000);
@@ -14,9 +15,17 @@ function defaultScheduleValue() {
   return value.toISOString().slice(0, 16);
 }
 
+function minScheduleValue() {
+  const value = new Date();
+  value.setSeconds(0, 0);
+  value.setMinutes(value.getMinutes() + 1);
+  value.setMinutes(value.getMinutes() - value.getTimezoneOffset());
+  return value.toISOString().slice(0, 16);
+}
+
 function toLocalDateTimeValue(value) {
   if (!value) return '';
-  const date = new Date(value);
+  const date = parseServerDate(value);
   if (Number.isNaN(date.getTime())) return '';
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   return date.toISOString().slice(0, 16);
@@ -83,7 +92,7 @@ export function ScheduleDateTimePage() {
           className="input"
           type="datetime-local"
           value={scheduledAt}
-          min={defaultScheduleValue()}
+          min={minScheduleValue()}
           onChange={(event) => setScheduledAt(event.target.value)}
         />
       </label>

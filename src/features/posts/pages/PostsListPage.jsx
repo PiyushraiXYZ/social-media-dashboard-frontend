@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { format } from 'date-fns';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -11,7 +10,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Tabs } from '../../../components/ui/Tabs/Tabs.jsx';
 import { useDeletePostMutation, useListPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtLocal } from '../../../utils/date.js';
+import { fmtLocal, parseServerDate } from '../../../utils/date.js';
 
 const FILTERS = [
   { value: '', label: 'All posts' },
@@ -79,8 +78,8 @@ function getExpirationTime(post) {
 }
 
 function formatPostTime(value, pattern = 'dd MMM, h:mm a') {
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Time unavailable' : format(date, pattern);
+  const date = parseServerDate(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : fmtLocal(date, pattern);
 }
 
 export function PostsListPage() {
@@ -94,8 +93,8 @@ export function PostsListPage() {
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation();
 
   const allPosts = [...(data?.posts || [])].sort((a, b) => {
-    const createdA = Date.parse(a.created_at || '');
-    const createdB = Date.parse(b.created_at || '');
+    const createdA = parseServerDate(a.created_at || '').getTime();
+    const createdB = parseServerDate(b.created_at || '').getTime();
     const hasCreatedA = Number.isFinite(createdA);
     const hasCreatedB = Number.isFinite(createdB);
 
@@ -158,7 +157,7 @@ export function PostsListPage() {
       width: '15%',
       minWidth: '150px',
       render: (r) => (
-        <span className="whitespace-nowrap text-xs text-slate-500" title={r.created_at ? fmtLocal(r.created_at, 'dd MMM yyyy, h:mm:ss a') : undefined}>
+        <span className="whitespace-nowrap text-xs text-slate-500" title={r.created_at ? formatPostTime(r.created_at, 'dd MMM yyyy, h:mm:ss a') : undefined}>
           {r.created_at
             ? formatPostTime(r.created_at)
             : 'Creation time unavailable'}
@@ -171,7 +170,7 @@ export function PostsListPage() {
       width: '14%',
       minWidth: '145px',
       render: (r) => (
-        <span className="whitespace-nowrap text-xs text-slate-500" title={r.scheduled_at ? fmtLocal(r.scheduled_at) : undefined}>
+        <span className="whitespace-nowrap text-xs text-slate-500" title={r.scheduled_at ? formatPostTime(r.scheduled_at) : undefined}>
           {r.scheduled_at
             ? formatPostTime(r.scheduled_at)
             : String(r.status || '').toLowerCase() === 'draft'

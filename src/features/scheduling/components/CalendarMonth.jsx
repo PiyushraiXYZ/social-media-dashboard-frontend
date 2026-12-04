@@ -2,13 +2,14 @@ import { useMemo } from 'react';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { fmtLocal } from '../../../utils/date.js';
+import { parseServerDate } from '../../../utils/date.js';
 
 const localKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 function scheduledDate(post) {
   if (!post?.scheduled_at || String(post.status || '').toLowerCase() === 'draft') return null;
-  const date = new Date(post.scheduled_at);
+  const date = parseServerDate(post.scheduled_at);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 

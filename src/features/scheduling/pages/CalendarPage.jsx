@@ -5,6 +5,7 @@ import { ScheduleSidebar } from '../components/ScheduleSidebar.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { useListPostsQuery } from '../../posts/api.js';
+import { parseServerDate } from '../../../utils/date.js';
 
 export function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
@@ -17,9 +18,9 @@ export function CalendarPage() {
   const scheduledPosts = allPosts.filter(isCalendarPost);
   const selectedKey = `${selectedDate.getFullYear()}-${selectedDate.getMonth()}-${selectedDate.getDate()}`;
   const selectedPosts = scheduledPosts.filter((post) => {
-    const date = new Date(post.scheduled_at);
+    const date = parseServerDate(post.scheduled_at);
     return !Number.isNaN(date.getTime()) && `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}` === selectedKey;
-  }).sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+  }).sort((a, b) => parseServerDate(a.scheduled_at) - parseServerDate(b.scheduled_at));
 
   const selectDate = (date) => {
     setSelectedDate(date);
