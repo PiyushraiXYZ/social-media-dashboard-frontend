@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import postsReducer, { setGeneration } from '../postsSlice.js';
 import { apiClient } from '../../../lib/apiClient.js';
 
-const mocks = vi.hoisted(() => ({ statusResponse: null, post: null, fetchStatus: vi.fn(), updatePost: vi.fn(), generatePost: vi.fn() }));
+const mocks = vi.hoisted(() => ({ statusResponse: null, post: null, fetchStatus: vi.fn(), updatePost: vi.fn(), generatePost: vi.fn(), publishPost: vi.fn() }));
 
 vi.mock('../api.js', () => ({
   useLazyGetGenerateStatusQuery: () => [mocks.fetchStatus],
@@ -19,7 +19,7 @@ vi.mock('../api.js', () => ({
 }));
 
 vi.mock('../../publication/api.js', () => ({
-  usePublishPostMutation: () => [vi.fn(), { isLoading: false }],
+  usePublishPostMutation: () => [mocks.publishPost, { isLoading: false }],
 }));
 
 import { GenerationStatusPage } from './GenerationStatusPage.jsx';
@@ -70,14 +70,20 @@ const formattedCaption = () => [
 
 describe('generated caption handoff', () => {
   beforeEach(() => {
+    localStorage.clear();
     mocks.statusResponse = null;
     mocks.post = null;
     mocks.fetchStatus.mockReset();
     mocks.fetchStatus.mockImplementation(() => ({ unwrap: () => Promise.resolve(mocks.statusResponse) }));
     mocks.updatePost.mockReset();
-    mocks.updatePost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
+    mocks.updatePost.mockImplementation((values) => ({ unwrap: () => {
+      mocks.post = { ...(mocks.post || {}), ...values, media_url: values.image_url || values.media_url || mocks.post?.media_url };
+      return Promise.resolve({});
+    } }));
     mocks.generatePost.mockReset();
     mocks.generatePost.mockImplementation(() => ({ unwrap: () => Promise.resolve({ task_id: 'task-retry' }) }));
+    mocks.publishPost.mockReset();
+    mocks.publishPost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
@@ -88,6 +94,7 @@ describe('generated caption handoff', () => {
 
   it('preserves a formatted successful caption through editor, save, and post details', async () => {
     const caption = formattedCaption();
+    mocks.post = { id: 86, title: 'Generated post', content_text: caption, media_url: 'https://example.com/image.png', platforms: ['linkedin'], status: 'draft' };
     mocks.statusResponse = {
       status: 'SUCCESS',
       result: { post_id: 86, caption, posts: [{ id: 86, caption: 'stale short caption' }] },
@@ -103,7 +110,7 @@ describe('generated caption handoff', () => {
     fireEvent.change(editor, { target: { value: editedCaption } });
     expect(editor).toHaveValue(editedCaption);
     fireEvent.click(screen.getByRole('button', { name: 'Save caption' }));
-    await waitFor(() => expect(mocks.updatePost).toHaveBeenCalledWith({ id: '86', content_text: editedCaption }));
+    await waitFor(() => expect(mocks.updatePost).toHaveBeenCalledWith({ id: '86', content_text: editedCaption, image_url: 'https://example.com/image.png' }));
 
     mocks.post = { id: 86, title: 'Generated post', content_text: editedCaption, platforms: ['linkedin'], status: 'draft' };
     fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
@@ -194,10 +201,11 @@ describe('generated caption handoff', () => {
     mocks.statusResponse = { status: 'PENDING' };
     mocks.post = {
       id: 86,
-      title: 'Regenerate topic',
+      generation_title: 'Regenerate topic',
       content_text: caption,
       media_url: 'https://example.com/image.png',
-      platforms: ['linkedin'],
+      platforms: [],
+      status: 'draft',
     };
 
     setup('/posts/86/edit');
@@ -205,13 +213,105 @@ describe('generated caption handoff', () => {
 
     await screen.findByText('Generation activity');
     expect(mocks.generatePost).toHaveBeenCalledWith({
-      title: 'Regenerate topic',
-      platforms: ['linkedin'],
+      post_id: 86,
       generate_image: true,
+    });
+    await waitFor(() => expect(mocks.fetchStatus).toHaveBeenCalledWith('task-retry'));
+  });
+
+  it('polls regeneration to success, returns to the editor with both values, and saves them before publishing', async () => {
+    const caption = formattedCaption();
+    const regeneratedCaption = `${formattedCaption()}Regenerated details.`;
+    mocks.statusResponse = {
+      status: 'SUCCESS',
+      result: { post_id: 86, caption: regeneratedCaption, image_url: 'https://example.com/new-image.png' },
+    };
+    mocks.post = {
+      id: 86,
+      generation_title: 'Original launch topic',
+      content_text: caption,
+      media_url: 'https://example.com/old-image.png',
+      platforms: ['linkedin'],
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+    const editorBeforeRegeneration = await screen.findByRole('textbox');
+    await waitFor(() => expect(localStorage.getItem('post-generation-title:86')).toBe('Original launch topic'));
+    fireEvent.change(editorBeforeRegeneration, { target: { value: 'User edited caption before regeneration' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate post' }));
+
+    await screen.findByText('Generation activity');
+    expect(mocks.generatePost).toHaveBeenCalledWith({
+      post_id: 86,
+      generate_image: true,
+    });
+    expect(await screen.findByText('Regeneration complete')).toBeInTheDocument();
+    const editor = await screen.findByRole('textbox');
+    expect(editor).toHaveValue(regeneratedCaption);
+    fireEvent.click(screen.getByRole('button', { name: 'Save caption' }));
+    await waitFor(() => expect(mocks.updatePost).toHaveBeenCalledWith({
+      id: '86',
+      content_text: regeneratedCaption,
+      image_url: 'https://example.com/new-image.png',
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
+    await waitFor(() => expect(document.querySelector('p.whitespace-pre-wrap')?.textContent).toBe(regeneratedCaption));
+    expect(screen.getByRole('img', { name: 'Publication media' })).toHaveAttribute('src', 'https://example.com/new-image.png');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish to 1 destination' }));
+    await waitFor(() => expect(mocks.publishPost).toHaveBeenCalledWith('86'));
+    expect(mocks.generatePost).toHaveBeenCalledTimes(1);
+    expect(mocks.updatePost).toHaveBeenCalledTimes(2);
+    expect(mocks.updatePost).toHaveBeenLastCalledWith({
+      id: '86',
+      content_text: regeneratedCaption,
+      image_url: 'https://example.com/new-image.png',
     });
   });
 
-  it('keeps regeneration titles within the API limit when the post has only a long caption', async () => {
+  it('asks once for a missing original title and shows the backend error clearly', async () => {
+    mocks.post = {
+      id: 86,
+      content_text: formattedCaption(),
+      media_url: 'https://example.com/image.png',
+      platforms: ['linkedin'],
+      status: 'draft',
+    };
+    mocks.generatePost.mockImplementation(() => ({ unwrap: () => Promise.reject({
+      data: { detail: 'The supplied original title is invalid.' },
+    }) }));
+
+    setup('/posts/86/edit');
+    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
+    const titleInput = await screen.findByRole('textbox', { name: 'Original title or topic' });
+    fireEvent.change(titleInput, { target: { value: 'Original saved topic' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
+
+    expect(await screen.findAllByText('The supplied original title is invalid.')).toHaveLength(2);
+    expect(mocks.generatePost).toHaveBeenCalledWith({
+      post_id: 86,
+      generate_image: true,
+      title: 'Original saved topic',
+    });
+  });
+
+  it('rejects regeneration for expired or non-draft posts without sending a request', async () => {
+    mocks.post = {
+      id: 86,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      platforms: ['linkedin'],
+      status: 'expired',
+    };
+
+    setup('/posts/86/edit');
+    fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
+
+    expect(await screen.findByText(/Only draft posts can be regenerated/)).toBeInTheDocument();
+    expect(mocks.generatePost).not.toHaveBeenCalled();
+  });
+
+  it('asks for the original topic instead of using a caption when the title is unavailable', async () => {
     const caption = formattedCaption();
     mocks.statusResponse = { status: 'PENDING' };
     mocks.post = {
@@ -219,35 +319,35 @@ describe('generated caption handoff', () => {
       content_text: caption,
       media_url: 'https://example.com/image.png',
       platforms: ['linkedin'],
+      status: 'draft',
     };
 
     setup('/posts/86/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
 
-    await screen.findByText('Generation activity');
-    const request = mocks.generatePost.mock.calls[0][0];
-    expect(Array.from(request.title)).toHaveLength(500);
-    expect(request.title).toBe(Array.from(caption.trim()).slice(0, 500).join(''));
-    expect(request.generate_image).toBe(true);
+    expect(await screen.findByText(/Enter the topic used for its first generation/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Original title or topic' })).toBeInTheDocument();
+    expect(mocks.generatePost).not.toHaveBeenCalled();
   });
 
-  it('keeps the editor visible and shows validation errors when regeneration cannot start', async () => {
+  it('keeps the editor visible and shows the backend error when generation cannot start', async () => {
     mocks.post = {
       id: 86,
       title: 'Regenerate topic',
       content_text: formattedCaption(),
       platforms: ['linkedin'],
+      status: 'draft',
     };
     mocks.generatePost.mockImplementation(() => ({
       unwrap: () => Promise.reject({
-        data: { detail: [{ loc: ['body', 'platforms'], msg: 'Select a supported platform.' }] },
+        data: { detail: 'The post cannot be regenerated.' },
       }),
     }));
 
     setup('/posts/86/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
 
-    expect(await screen.findByText('body.platforms: Select a supported platform.')).toBeInTheDocument();
+    expect(await screen.findByText('The post cannot be regenerated.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Give your idea its final shape.' })).toBeInTheDocument();
   });
 });

@@ -1,5 +1,15 @@
 import { apiClient } from '../../lib/apiClient.js';
 
+export function buildGeneratePostPayload(body) {
+  return {
+    ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+    ...(body.post_id !== undefined && body.post_id !== null ? { post_id: body.post_id } : {}),
+    ...(Array.isArray(body.platforms) && body.platforms.length ? { platforms: body.platforms } : {}),
+    generate_image: Boolean(body.generate_image),
+    ...(body.scheduled_at ? { scheduled_at: body.scheduled_at } : {}),
+  };
+}
+
 export const postsApi = apiClient.injectEndpoints({
   endpoints: (b) => ({
 
@@ -111,20 +121,7 @@ export const postsApi = apiClient.injectEndpoints({
         url: '/posts/generate',
         method: 'POST',
 
-        body: {
-          title: body.title,
-
-          // IMPORTANT:
-          // Backend expects "platforms", not "platform"
-          platforms: body.platforms,
-
-          generate_image: Boolean(
-            body.generate_image
-          ),
-
-          scheduled_at:
-            body.scheduled_at,
-        },
+        body: buildGeneratePostPayload(body),
       }),
     }),
 

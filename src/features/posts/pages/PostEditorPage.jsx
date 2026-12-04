@@ -8,6 +8,8 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
+import { Modal } from '../../../components/ui/Modal/Modal.jsx';
+import { Input } from '../../../components/ui/Input/Input.jsx';
 
 import { useGetPostQuery, useGeneratePostMutation, useUpdatePostMutation } from '../api.js';
 import { setGeneration } from '../postsSlice.js';
@@ -48,6 +50,10 @@ export function PostEditorPage() {
   const [tab, setTab] = useState('');
   const [caption, setCaption] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [titlePromptOpen, setTitlePromptOpen] = useState(false);
+  const [regenerationTitle, setRegenerationTitle] = useState('');
+  const [titlePromptError, setTitlePromptError] = useState('');
+  const [pendingGenerateImage, setPendingGenerateImage] = useState(true);
   const initializedCaptionLocation = useRef(null);
   const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
   const [generatePost, { isLoading: isRegenerating }] = useGeneratePostMutation();
@@ -206,12 +212,21 @@ export function PostEditorPage() {
     );
   }, [post, postId, location.key, generatedCaption]);
 
+  useEffect(() => {
+    if (!postId || !post || localStorage.getItem(`post-generation-title:${postId}`)) return;
+    const title = getPostGenerationTitle(post);
+    if (title) localStorage.setItem(`post-generation-title:${postId}`, title);
+  }, [post, postId]);
+
 
   // ─────────────────────────────────────────────
   // IMAGE URL
   // ─────────────────────────────────────────────
 
   const imageUrl = useMemo(() => {
+    if (typeof location.state?.generatedImageUrl === 'string' && location.state.generatedImageUrl.trim()) {
+      return location.state.generatedImageUrl.trim();
+    }
     if (!post) {
       return null;
     }
@@ -233,7 +248,7 @@ export function PostEditorPage() {
     );
 
     return validUrl || null;
-  }, [post]);
+    }, [post, location.state?.generatedImageUrl]);
 
 
   const isValidImageUrl =
@@ -375,7 +390,7 @@ export function PostEditorPage() {
       return false;
     }
     try {
-      await updatePost({ id: postId, content_text: caption }).unwrap();
+      await updatePost({ id: postId, content_text: caption, ...(imageUrl ? { image_url: imageUrl } : {}) }).unwrap();
       return true;
     } catch (saveFailure) {
       setSaveError(getActionErrorMessage(saveFailure, 'Could not save your caption. Please try again.'));
@@ -387,19 +402,14 @@ export function PostEditorPage() {
     if (await saveCaption()) navigate(path);
   };
 
-  const regeneratePost = async () => {
+  const startRegeneration = async (generateImage, suppliedTitle = '') => {
     setSaveError('');
-    const title = getPostGenerationTitle(post);
-    if (!title?.trim() || platforms.length === 0) {
-      setSaveError('This post is missing a title or platform selection, so it cannot be regenerated.');
-      return;
-    }
-
+    setTitlePromptError('');
     try {
       const request = {
-        title: title.trim(),
-        platforms,
-        generate_image: Boolean(imageUrl),
+        post_id: Number(post?.id || postId),
+        generate_image: Boolean(generateImage),
+        ...(suppliedTitle.trim() ? { title: suppliedTitle.trim() } : {}),
       };
       const response = await generatePost(request).unwrap();
       if (!response?.task_id) {
@@ -416,6 +426,9 @@ export function PostEditorPage() {
         ],
         request: {
           ...request,
+          existingPostId: Number(post?.id || postId),
+          originalTitle: suppliedTitle.trim() || getOriginalGenerationTitle(postId, post),
+          returnToEditor: true,
           publishMode: 'now',
           scheduledAt: null,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
@@ -423,55 +436,54 @@ export function PostEditorPage() {
         result: null,
         error: null,
       }));
+      if (suppliedTitle.trim()) {
+        localStorage.setItem(`post-generation-title:${post?.id || postId}`, suppliedTitle.trim());
+      }
+      setTitlePromptOpen(false);
       navigate(PATHS.generation(response.task_id));
     } catch (error) {
-      setSaveError(getActionErrorMessage(error, 'Could not regenerate this post.'));
+      const message = getActionErrorMessage(error, 'Could not regenerate this post.');
+      setSaveError(message);
+      if (titlePromptOpen) setTitlePromptError(message);
     }
   };
 
-  const regenerateCaption = async () => {
+  const prepareRegeneration = (generateImage) => {
     setSaveError('');
-    const title = getPostGenerationTitle(post);
-    if (!title?.trim() || platforms.length === 0) {
-      setSaveError('This post is missing a title or platform selection, so its caption cannot be regenerated.');
+    setTitlePromptError('');
+    const status = String(post?.status || '').trim().toLowerCase();
+    if (status !== 'draft') {
+      setSaveError(`Only draft posts can be regenerated. This post has status “${post?.status || 'unknown'}”.`);
       return;
     }
-
-    try {
-      const request = {
-        title: title.trim(),
-        platforms,
-        generate_image: false,
-      };
-      const response = await generatePost(request).unwrap();
-      if (!response?.task_id) {
-        throw new Error('The generation API did not return a task ID.');
-      }
-
-      dispatch(setGeneration({
-        status: 'queued',
-        taskId: response.task_id,
-        stages: [
-          { label: 'Caption generation', state: 'running' },
-          { label: 'Image generation', state: 'done' },
-          { label: 'Branding processing', state: 'queued' },
-        ],
-        request: {
-          ...request,
-          captionOnly: true,
-          preservedImageUrl: imageUrl,
-          publishMode: 'now',
-          scheduledAt: null,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-        },
-        result: null,
-        error: null,
-      }));
-      navigate(PATHS.generation(response.task_id));
-    } catch (error) {
-      setSaveError(getActionErrorMessage(error, 'Could not regenerate this caption.'));
+    const title = getOriginalGenerationTitle(postId, post);
+    if (!title) {
+      setPendingGenerateImage(generateImage);
+      setRegenerationTitle('');
+      setTitlePromptOpen(true);
+      return;
     }
+    const titleStoredOnPost = typeof post?.generation_title === 'string' && post.generation_title.trim();
+    startRegeneration(generateImage, titleStoredOnPost ? '' : title);
   };
+
+  const regeneratePost = () => prepareRegeneration(true);
+  const regenerateCaption = () => prepareRegeneration(false);
+
+  function getOriginalGenerationTitle(id, currentPost) {
+    const savedTitle = localStorage.getItem(`post-generation-title:${id}`);
+    if (savedTitle?.trim()) return savedTitle.trim();
+    const taskTitle = localStorage.getItem(`post-generation-title:${location.state?.taskId}`);
+    if (taskTitle?.trim()) {
+      localStorage.setItem(`post-generation-title:${id}`, taskTitle.trim());
+      return taskTitle.trim();
+    }
+    const title = getPostGenerationTitle(currentPost);
+    if (title?.trim() && title.trim() !== currentPost?.content_text?.trim()) {
+      localStorage.setItem(`post-generation-title:${id}`, title.trim());
+    }
+    return title;
+  }
 
 
   // ─────────────────────────────────────────────
@@ -501,7 +513,7 @@ export function PostEditorPage() {
         }
         actions={
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={regeneratePost} disabled={isRegenerating}>
+            <Button variant="ghost" onClick={regeneratePost} disabled={isRegenerating || isLoading}>
               {isRegenerating ? 'Regenerating…' : 'Regenerate post'}
             </Button>
             <Button onClick={openBrandingEditor}>
@@ -511,6 +523,11 @@ export function PostEditorPage() {
         }
       />
 
+      {location.state?.regenerationComplete && (
+        <div className="mb-4">
+          <Alert tone="success" title="Regeneration complete">The existing draft now has the regenerated caption and image. Review or edit them before publishing.</Alert>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
 
@@ -757,6 +774,30 @@ export function PostEditorPage() {
         </div>
 
       </div>
+      <Modal
+        open={titlePromptOpen}
+        onClose={() => !isRegenerating && setTitlePromptOpen(false)}
+        title="Enter the original generation title"
+        footer={(
+          <>
+            <Button variant="ghost" disabled={isRegenerating} onClick={() => setTitlePromptOpen(false)}>Cancel</Button>
+            <Button disabled={isRegenerating || !regenerationTitle.trim()} onClick={() => startRegeneration(pendingGenerateImage, regenerationTitle)}>
+              {isRegenerating ? 'Starting…' : 'Regenerate'}
+            </Button>
+          </>
+        )}
+      >
+        <p className="mb-3 text-sm text-slate-600">This older draft has no saved original title. Enter the topic used for its first generation. The caption will not be used as a substitute.</p>
+        {titlePromptError && <Alert tone="danger" title="Could not regenerate post">{titlePromptError}</Alert>}
+        <Input
+          autoFocus
+          aria-label="Original title or topic"
+          label="Original title or topic"
+          value={regenerationTitle}
+          maxLength={500}
+          onChange={(event) => setRegenerationTitle(event.target.value)}
+        />
+      </Modal>
     </>
   );
 }

@@ -195,8 +195,7 @@ export function CreatePostPage() {
 
   const scheduledAtISO = useMemo(() => {
     if (publishMode === 'now') {
-      // Keep a 1-minute offset for the immediate publish flow; the post still requires approval.
-      return new Date(Date.now() + 60 * 1000).toISOString();
+      return new Date().toISOString();
     }
 
     if (!scheduledDate || !scheduledTime) return null;
@@ -332,6 +331,7 @@ export function CreatePostPage() {
     };
     const generationRequest = {
       ...requestBody,
+      direction: direction.trim(),
       publishMode,
       scheduledAt: publishMode === 'later' ? scheduledAtISO : null,
       timezone: DEVICE_TIMEZONE,
@@ -351,6 +351,8 @@ export function CreatePostPage() {
         throw new Error('Backend did not return a task_id.');
       }
 
+      localStorage.setItem(`post-generation-title:${response.task_id}`, title.trim());
+
       dispatch(
         setGeneration({
           status: 'queued',
@@ -365,9 +367,6 @@ export function CreatePostPage() {
       );
 
       navigate(PATHS.generation(response.task_id));
-      setTimeout(() => {
-         navigate(PATHS.overview);
-      },30000)
     } catch (error) {
       console.error('[generate] error:', error);
 
@@ -723,7 +722,7 @@ export function CreatePostPage() {
                       {mode === 'ai' ? 'Publish now after generation' : 'Publish now'}
                     </div>
                     <div className="text-xs text-slate-500">
-                      Approximately 1 minute from now
+                      Immediately
                     </div>
                   </div>
                 </label>
