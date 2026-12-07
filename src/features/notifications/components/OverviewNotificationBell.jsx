@@ -23,7 +23,9 @@ function isUnread(item) {
 function formatTimestamp(value) {
   if (!value) return '';
   const date = parseServerDate(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+  return Number.isNaN(date.getTime())
+    ? ''
+    : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 export function OverviewNotificationBell() {
@@ -108,7 +110,7 @@ export function OverviewNotificationBell() {
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        className="relative grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+        className="relative grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-expanded={open}
         aria-controls="overview-notifications-panel"
@@ -119,39 +121,42 @@ export function OverviewNotificationBell() {
       </button>
 
       {open && (
-        <section id="overview-notifications-panel" aria-label="Recent notifications" className="absolute right-0 z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-          <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+        <section id="overview-notifications-panel" role="dialog" aria-label="Notifications" className="absolute right-0 z-40 mt-3 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-black/5">
+          <header className="flex items-center justify-between gap-4 border-b border-slate-100 bg-white px-5 py-4">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
-              <p className="text-xs text-slate-500">Latest workspace updates</p>
+              <h2 className="text-base font-semibold tracking-tight text-slate-900">Notifications</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Updates about your posts and workspace</p>
             </div>
-            {unreadCount > 0 && <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50" disabled={isMarkingRead || isReading || isDeleting} onClick={handleMarkRead}>
-              <CheckCheck size={14} aria-hidden="true" />{isMarkingRead ? 'Marking…' : 'Mark read'}
-            </button>}
+            <div className="flex shrink-0 items-center gap-2">
+              {unreadCount > 0 && <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">{unreadCount} unread</span>}
+              {unreadCount > 0 && <button type="button" className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:opacity-50" disabled={isMarkingRead || isReading || isDeleting} onClick={handleMarkRead}>
+                <CheckCheck size={14} aria-hidden="true" />{isMarkingRead ? 'Marking…' : 'Mark all read'}
+              </button>}
+            </div>
           </header>
 
-          {isLoading && <p className="px-4 py-5 text-sm text-slate-500">Loading notifications…</p>}
+          {isLoading && <div className="space-y-3 p-5" aria-label="Loading notifications"><div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" /><div className="h-3 w-full animate-pulse rounded bg-slate-100" /><div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" /></div>}
           {isError && <div className="p-3"><Alert tone="danger" title="Could not load notifications">{error?.data?.detail || error?.error || 'Network error'}</Alert></div>}
-          {actionError && <div className="px-3 pt-3"><Alert tone="danger">{actionError}</Alert></div>}
-          {!isLoading && !isError && recent.length === 0 && <p className="px-4 py-5 text-sm text-slate-500">No notifications yet.</p>}
-          {!isLoading && !isError && recent.length > 0 && <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+          {actionError && <div className="px-4 pt-3"><Alert tone="danger">{actionError}</Alert></div>}
+          {!isLoading && !isError && recent.length === 0 && <div className="px-5 py-10 text-center"><span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-500"><Bell size={19} aria-hidden="true" /></span><p className="mt-3 text-sm font-semibold text-slate-800">You’re all caught up</p><p className="mt-1 text-xs text-slate-500">New workspace updates will appear here.</p></div>}
+          {!isLoading && !isError && recent.length > 0 && <ul className="max-h-[min(28rem,65vh)] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
             {recent.map((item, index) => {
               const title = item.title || item.subject || item.message || 'Workspace update';
               const detail = item.body || item.description || (item.message !== title ? item.message : '') || '';
               const timestamp = formatTimestamp(item.created_at || item.at || item.timestamp);
               const unread = isUnread(item);
               const notificationId = item.id ?? item.notification_id;
-              return <li key={item.id ?? item.notification_id ?? `${title}-${index}`} className="px-4 py-3">
-                <div className="flex items-start gap-2">
-                  <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${unread ? 'bg-indigo-600' : 'bg-transparent'}`} aria-label={unread ? 'Unread' : undefined} />
+              return <li key={item.id ?? item.notification_id ?? `${title}-${index}`} className={`border-l-2 px-4 py-4 transition-colors ${unread ? 'border-indigo-500 bg-indigo-50/40' : 'border-transparent bg-white hover:bg-slate-50/80'}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${unread ? 'bg-indigo-600 ring-4 ring-indigo-100' : 'bg-slate-200'}`} aria-label={unread ? 'Unread' : 'Read'} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-slate-800">{title}</p>
-                    {detail && <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">{detail}</p>}
-                    {timestamp && <time dateTime={item.created_at || item.at || item.timestamp} className="mt-1 block text-[11px] text-slate-400">{timestamp}</time>}
+                    <p className={`text-sm leading-5 ${unread ? 'font-semibold text-slate-900' : 'font-medium text-slate-700'}`}>{title}</p>
+                    {detail && <p className="mt-1 line-clamp-3 text-[13px] leading-5 text-slate-600">{detail}</p>}
+                    {timestamp && <time dateTime={item.created_at || item.at || item.timestamp} className="mt-2 block text-xs text-slate-400">{timestamp}</time>}
                   </div>
                   {notificationId !== undefined && notificationId !== null && <div className="flex shrink-0 items-center gap-1">
-                    {unread && <button type="button" className="rounded p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50" aria-label={`Mark ${title} as read`} title="Mark as read" disabled={isReading || isMarkingRead || isDeleting} onClick={() => handleReadOne(notificationId)}><Check size={15} /></button>}
-                    <button type="button" className="rounded p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-50" aria-label={`Delete notification: ${title}`} title="Delete notification" disabled={isReading || isMarkingRead || isDeleting} onClick={() => handleDelete(notificationId)}><Trash2 size={15} /></button>
+                    {unread && <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-indigo-100 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:opacity-50" aria-label={`Mark ${title} as read`} title="Mark as read" disabled={isReading || isMarkingRead || isDeleting} onClick={() => handleReadOne(notificationId)}><Check size={16} /></button>}
+                    <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-50" aria-label={`Delete notification: ${title}`} title="Delete notification" disabled={isReading || isMarkingRead || isDeleting} onClick={() => handleDelete(notificationId)}><Trash2 size={16} /></button>
                   </div>}
                 </div>
               </li>;

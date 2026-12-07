@@ -24,10 +24,25 @@ import {
 } from 'lucide-react';
 
 const STAGE_LABELS = [
-  { key: 'content', label: 'Content generation' },
-  { key: 'image', label: 'Image generation' },
-  { key: 'branding', label: 'Branding processing' },
+  { key: 'content', label: 'Writing your post' },
+  { key: 'image', label: 'Creating your image' },
+  { key: 'branding', label: 'Applying your brand style' },
 ];
+
+function progressLabel(state) {
+  const labels = {
+    done: 'Complete',
+    running: 'In progress',
+    queued: 'Up next',
+    failed: 'Needs attention',
+  };
+  return labels[state] || 'Up next';
+}
+
+function platformLabel(platform) {
+  const labels = { linkedin: 'LinkedIn', facebook: 'Facebook', instagram: 'Instagram' };
+  return labels[String(platform || '').toLowerCase()] || String(platform || '');
+}
 
 const IMAGE_FIELDS = ['generated_image_url', 'image_url', 'media_url', 'image', 'media'];
 
@@ -62,7 +77,6 @@ export function GenerationStatusPage() {
   const pollRef = useRef(null);
   const attemptsRef = useRef(0);
   const returnedTaskRef = useRef(null);
-  const [localStatus, setLocalStatus] = useState('PENDING');
   const [confirmSchedule, setConfirmSchedule] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -93,7 +107,6 @@ export function GenerationStatusPage() {
         console.log('[poll]', res);
 
         const taskStatus = String(res.status || res.state || 'PENDING').toUpperCase();
-        setLocalStatus(taskStatus);
 
         if (['SUCCESS', 'COMPLETED', 'DONE'].includes(taskStatus)) {
           clearInterval(pollRef.current);
@@ -222,9 +235,9 @@ export function GenerationStatusPage() {
   return (
     <>
       <PageHeader
-        eyebrow="03 / Content creation · Async generation"
-        title={gen.status === 'generated' ? 'Your generated post' : 'AI generation'}
-        subtitle={gen.status === 'generated' ? 'Review the AI response below, then edit it or return to your posts.' : 'Watch the generation status here. Your original inputs are preserved.'}
+        eyebrow="03 / Content creation"
+        title={gen.status === 'generated' ? 'Your post is ready' : isFailed ? 'We couldn’t finish your post' : 'We’re creating your post'}
+        subtitle={gen.status === 'generated' ? 'Review your draft, then edit or publish when you’re ready.' : isFailed ? 'Please try again. Your original choices are still available.' : 'We’re preparing your content now. This page will update as each step finishes.'}
       />
 
       {isFailed && (
@@ -245,7 +258,7 @@ export function GenerationStatusPage() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <Card title="Generation activity" subtitle={`Task ${taskId}`}>
+          <Card title="Creation progress" subtitle="We’ll keep you updated while we prepare your post.">
             <ul className="space-y-3">
               {stages.map((s, i) => (
                 <li
@@ -267,7 +280,7 @@ export function GenerationStatusPage() {
                           : 'text-slate-500'
                       }`}
                     >
-                      {s.state}
+                      {progressLabel(s.state)}
                     </span>
                   </div>
                   {s.state === 'running' && (
@@ -284,14 +297,14 @@ export function GenerationStatusPage() {
                 variant="ghost"
                 onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}
               >
-                Back to Drafts
+                Back to drafts
               </Button>
               {!isFailed && (
                 <Button
                   variant="ghost"
                   onClick={() => window.location.reload()}
                 >
-                  Refresh status
+                  Check progress
                 </Button>
               )}
               {isFailed && (
@@ -301,41 +314,39 @@ export function GenerationStatusPage() {
               )}
             </div>
 
-            <div className="mt-3 text-xs text-slate-500">
-              Current Celery status: <strong>{localStatus}</strong> ·
-              Polling every 3s
-            </div>
+            {!isFailed && gen.status !== 'generated' && <p className="mt-3 text-xs text-slate-500">Progress updates automatically. You can leave this page open while we work.</p>}
           </Card>
         </div>
 
-        <Card title="Preserved request">
-          <div className="text-sm font-medium text-slate-700">
-            {gen.request?.title || '—'}
+        <Card title="Your post settings" subtitle="The choices you made for this post.">
+          <div className="text-base font-semibold text-slate-900">
+            {gen.request?.title || 'Untitled post'}
           </div>
-          <ul className="mt-3 space-y-1 text-xs text-slate-500">
-            <li>
-              <strong>Platforms:</strong>{' '}
-              {Array.isArray(gen.request?.platforms)
-                ? gen.request.platforms.join(', ')
-                : gen.request?.platform || '—'}
-            </li>
-            <li>
-              <strong>Image:</strong>{' '}
-              {gen.request?.generateImage ? 'Yes' : 'No'}
-            </li>
-            <li>
-              <strong>Direction:</strong>{' '}
-              {gen.request?.direction || '—'}
-            </li>
-            <li>
-              <strong>Task ID:</strong> {taskId}
-            </li>
-          </ul>
+          <dl className="mt-4 space-y-3 text-sm">
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Posting to</dt>
+              <dd className="mt-1 text-slate-700">
+                {Array.isArray(gen.request?.platforms) && gen.request.platforms.length
+                  ? gen.request.platforms.map(platformLabel).join(', ')
+                  : platformLabel(gen.request?.platform) || 'No platform selected'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Image</dt>
+              <dd className="mt-1 text-slate-700">{gen.request?.generateImage ? 'Include an AI-created image' : 'Text only'}</dd>
+            </div>
+            {gen.request?.direction && (
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">Creative guidance</dt>
+                <dd className="mt-1 whitespace-pre-wrap text-slate-700">{gen.request.direction}</dd>
+              </div>
+            )}
+          </dl>
         </Card>
       </div>
 
       {gen.status === 'generated' && (
-        <Card title="AI response" subtitle={hasOutput ? 'Generated content returned by the AI' : 'Generation finished. The server did not include a caption in its response.'} className="mt-4">
+        <Card title="Draft preview" subtitle={hasOutput ? 'Review the content created for your post.' : 'No caption was created this time. You can try again or return to your drafts.'} className="mt-4">
           <div className="space-y-4">
             {scheduledAt ? (
               <Alert tone={submitSuccess ? 'success' : 'info'} title={submitSuccess ? 'Schedule submitted' : 'Review your scheduled post'}>

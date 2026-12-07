@@ -16,6 +16,8 @@ import {
   useClearRagHistoryMutation,
 } from '../api.js';
 
+const MAX_CHAT_MESSAGE_LENGTH = 600;
+
 export function AIChatWidget() {
   const dispatch = useDispatch();
   const { messages, isOpen, isTyping, error } = useSelector((s) => s.ai);
@@ -190,6 +192,8 @@ export function AIChatWidget() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Ask me anything…"
+                maxLength={MAX_CHAT_MESSAGE_LENGTH}
+                aria-label="Message to AI assistant"
                 disabled={isTyping}
                 className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50"
               />
@@ -206,7 +210,9 @@ export function AIChatWidget() {
               </button>
             </div>
             <div className="mt-2 text-[10px] text-slate-400">
-              Press Enter to send · Shift+Enter for new line
+              <span>{input.length} / {MAX_CHAT_MESSAGE_LENGTH} characters</span>
+              <span className="mx-1">·</span>
+              <span>Press Enter to send · Shift+Enter for new line</span>
             </div>
           </footer>
         </div>
@@ -233,7 +239,7 @@ function ChatBubble({ message }) {
       <div
         className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
           isUser
-            ? 'rounded-tr-sm bg-brand-600 text-white'
+          ? 'rounded-tr-sm bg-brand-600 text-white break-words'
             : isError
             ? 'rounded-tl-sm border border-red-200 bg-red-50 text-red-800'
             : 'rounded-tl-sm bg-white text-slate-800'
@@ -241,7 +247,7 @@ function ChatBubble({ message }) {
       >
         {/* User message — plain text */}
         {isUser ? (
-          <div className="whitespace-pre-wrap">{message.text}</div>
+            <div className="whitespace-pre-wrap break-words">{message.text}</div>
         ) : (
           /* AI message — Markdown rendered */
           <div className="ai-markdown">

@@ -1,7 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { Sparkles, Upload, X, Check } from 'lucide-react';
+import { Sparkles, Upload, X, Check, CalendarClock, CalendarDays, Zap } from 'lucide-react';
+import { format } from 'date-fns';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -37,6 +38,21 @@ function todayISO() {
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatIndianDate(isoDate) {
+  if (!isoDate) return '';
+  const [year, month, day] = isoDate.split('-');
+  return `${day}/${month}/${year}`;
+}
+
+function parseIndianDate(value) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (!match) return '';
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getFullYear() !== Number(year) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return '';
   return `${year}-${month}-${day}`;
 }
 
@@ -84,7 +100,15 @@ export function CreatePostPage() {
 
   const [publishMode, setPublishMode] = useState('now');
   const [scheduledDate, setScheduledDate] = useState(todayISO());
+  const [scheduledDateText, setScheduledDateText] = useState(() => formatIndianDate(todayISO()));
   const [scheduledTime, setScheduledTime] = useState(defaultTime());
+  const datePickerRef = useRef(null);
+  const [recurrenceType, setRecurrenceType] = useState('ONE_TIME');
+  const [intervalDays, setIntervalDays] = useState('1');
+  const [cronExpression, setCronExpression] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [maxOccurrences, setMaxOccurrences] = useState('');
+  const [createSuccess, setCreateSuccess] = useState('');
 
   // =========================================================
   // MANUAL POST
@@ -393,6 +417,7 @@ export function CreatePostPage() {
 
   const handleCreateManualPost = async () => {
     setServerError('');
+    setCreateSuccess('');
 
     if (!uploadedMedia?.url) {
       setServerError('Please upload an image or video first.');
@@ -418,18 +443,42 @@ export function CreatePostPage() {
       return;
     }
 
+    if (!caption.trim()) {
+      setServerError('Please enter post content.');
+      return;
+    }
+    if (recurrenceType === 'EVERY_X_DAYS' && (!Number.isInteger(Number(intervalDays)) || Number(intervalDays) < 1)) {
+      setServerError('Interval must be a whole number of at least 1 day.');
+      return;
+    }
+    if (recurrenceType === 'CRON' && !cronExpression.trim()) {
+      setServerError('Enter a CRON expression for this schedule.');
+      return;
+    }
+    if (recurrenceType !== 'ONE_TIME' && endDate && endDate < scheduledDate) {
+      setServerError('End date must be on or after the start date.');
+      return;
+    }
+    if (recurrenceType !== 'ONE_TIME' && maxOccurrences && (!Number.isInteger(Number(maxOccurrences)) || Number(maxOccurrences) < 1)) {
+      setServerError('Maximum occurrences must be a whole number of at least 1.');
+      return;
+    }
+
     const payload = {
       content_text: caption.trim(),
       media_url: uploadedMedia.url,
       platforms: [...selectedPlatforms],
       start_date: scheduledAtISO,
-      end_date: null,
-      recurrence_type: 'ONE_TIME',
+      end_date: recurrenceType !== 'ONE_TIME' && endDate ? new Date(`${endDate}T23:59:59`).toISOString() : null,
+      recurrence_type: recurrenceType,
       timezone: DEVICE_TIMEZONE,
 
       // ⭐ Brand context
       brand_id: activeBrand.id,
       social_account_ids: selectedAccountIds,
+      ...(recurrenceType === 'EVERY_X_DAYS' ? { interval_days: Number(intervalDays) } : {}),
+      ...(recurrenceType === 'CRON' ? { cron_expression: cronExpression.trim() } : {}),
+      ...(recurrenceType !== 'ONE_TIME' && maxOccurrences ? { max_occurrences: Number(maxOccurrences) } : {}),
     };
 
     console.log(
@@ -444,7 +493,9 @@ export function CreatePostPage() {
 
       const firstPostId = response?.upcoming_posts?.[0]?.post_id;
 
-      if (firstPostId) {
+      if (recurrenceType !== 'ONE_TIME') {
+        setCreateSuccess('Recurring post automation created successfully.');
+      } else if (firstPostId) {
         navigate(`/posts/${firstPostId}/edit`, { replace: true });
       } else {
         navigate(PATHS.posts, { replace: true });
@@ -491,6 +542,7 @@ export function CreatePostPage() {
           </Alert>
         </div>
       )}
+      {createSuccess && <div className="mb-4"><Alert tone="success" title="Automation created">{createSuccess}</Alert></div>}
 
       <div className="grid gap-4 lg:grid-cols-3">
 
@@ -701,18 +753,19 @@ export function CreatePostPage() {
           {/* SCHEDULING */}
 
           <Card
-            title="When to publish?"
+            title={mode === 'ai' ? 'Publishing time' : 'Schedule your post'}
             subtitle={mode === 'ai'
-              ? 'Choose what you want to do after AI finishes generating the draft.'
-              : 'Choose now or pick a future time.'}
+              ? 'Choose when your AI-generated post should be published.'
+              : 'Publish once or set a recurring schedule for this post.'}
           >
             <div className="space-y-4">
-              <div className="flex gap-3">
+              <fieldset className="grid gap-3 sm:grid-cols-2">
+                <legend className="sr-only">Choose when to publish</legend>
                 <label
-                  className={`flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition ${
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-4 transition ${
                     publishMode === 'now'
-                      ? 'border-brand-500 bg-brand-50'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-100'
+                      : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
                   }`}
                 >
                   <input
@@ -720,23 +773,27 @@ export function CreatePostPage() {
                     name="publishMode"
                     value="now"
                     checked={publishMode === 'now'}
+                    className="h-4 w-4 shrink-0 accent-indigo-600"
                     onChange={() => setPublishMode('now')}
                   />
-                  <div>
-                    <div className="text-sm font-medium text-slate-800">
-                      {mode === 'ai' ? 'Publish now after generation' : 'Publish now'}
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm">
+                    <Zap size={19} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900">
+                      {mode === 'ai' ? 'As soon as it’s ready' : 'Publish now'}
                     </div>
-                    <div className="text-xs text-slate-500">
-                      Immediately
+                    <div className="mt-0.5 text-xs leading-5 text-slate-500">
+                      {mode === 'ai' ? 'Publish after generation finishes' : 'Start publishing immediately'}
                     </div>
                   </div>
                 </label>
 
                 <label
-                  className={`flex flex-1 cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 transition ${
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-4 transition ${
                     publishMode === 'later'
-                      ? 'border-brand-500 bg-brand-50'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-100'
+                      : 'border-slate-200 bg-white hover:border-indigo-200 hover:bg-slate-50'
                   }`}
                 >
                   <input
@@ -744,39 +801,87 @@ export function CreatePostPage() {
                     name="publishMode"
                     value="later"
                     checked={publishMode === 'later'}
+                    className="h-4 w-4 shrink-0 accent-indigo-600"
                     onChange={() => setPublishMode('later')}
                   />
-                  <div>
-                    <div className="text-sm font-medium text-slate-800">
-                      Schedule for later
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-600 shadow-sm">
+                    <CalendarClock size={19} aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-900">
+                      Choose a date and time
                     </div>
-                    <div className="text-xs text-slate-500">
-                      Pick a specific date and time
+                    <div className="mt-0.5 text-xs leading-5 text-slate-500">
+                      Set a future time to publish
                     </div>
                   </div>
                 </label>
-              </div>
+              </fieldset>
 
               {publishMode === 'later' && (
-                <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-semibold text-slate-800">Schedule details</h4>
+                      <p className="mt-0.5 text-xs text-slate-500">Times are shown in your local timezone.</p>
+                    </div>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600">{DEVICE_TIMEZONE}</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-slate-700">
+                    <label htmlFor="publish-date" className="block text-sm font-medium text-slate-700">
                       Date
                     </label>
-                    <input
-                      type="date"
-                      className="input"
-                      min={todayISO()}
-                      value={scheduledDate}
-                      onChange={(event) => setScheduledDate(event.target.value)}
-                    />
+                    <div className="relative">
+                      <input
+                        id="publish-date"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="DD/MM/YYYY"
+                        aria-describedby="publish-date-format"
+                        className="input pr-12"
+                        value={scheduledDateText}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setScheduledDateText(value);
+                          setScheduledDate(parseIndianDate(value));
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                        aria-label="Choose date from calendar"
+                        onClick={() => {
+                          if (datePickerRef.current?.showPicker) datePickerRef.current.showPicker();
+                          else datePickerRef.current?.click();
+                        }}
+                      >
+                        <CalendarDays size={17} aria-hidden="true" />
+                      </button>
+                      <input
+                        ref={datePickerRef}
+                        type="date"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute h-px w-px opacity-0"
+                        min={todayISO()}
+                        value={scheduledDate}
+                        onChange={(event) => {
+                          setScheduledDate(event.target.value);
+                          setScheduledDateText(formatIndianDate(event.target.value));
+                        }}
+                      />
+                    </div>
+                    <p id="publish-date-format" className="text-xs text-slate-500">Enter date as DD/MM/YYYY</p>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-sm font-medium text-slate-700">
-                      Time (24h)
+                    <label htmlFor="publish-time" className="block text-sm font-medium text-slate-700">
+                      Time
                     </label>
                     <input
+                      id="publish-time"
                       type="time"
                       className="input"
                       value={scheduledTime}
@@ -784,29 +889,64 @@ export function CreatePostPage() {
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <span className="block text-sm font-medium text-slate-700">
-                      Device timezone
-                    </span>
-                    <div className="input flex items-center text-slate-600" aria-live="polite">
-                      {DEVICE_TIMEZONE}
-                    </div>
-                  </div>
-
                   {isPastDate && (
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-2">
                       <Alert tone="warning">
                         Selected time is in the past. Pick a future date/time.
                       </Alert>
                     </div>
                   )}
+                  </div>
                 </div>
               )}
 
-              {scheduledAtISO && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                  <strong>Will be sent as:</strong>{' '}
-                  <code className="text-[11px]">{scheduledAtISO}</code>
+              {mode === 'manual' && (
+                <div className="space-y-4 rounded-lg border border-slate-200 p-4">
+                  <div className="space-y-1">
+                    <label htmlFor="recurrence-type" className="block text-sm font-medium text-slate-700">Recurrence</label>
+                    <select id="recurrence-type" className="input" value={recurrenceType} onChange={(event) => setRecurrenceType(event.target.value)}>
+                      <option value="ONE_TIME">One time</option>
+                      <option value="EVERY_X_DAYS">Every X days</option>
+                      <option value="WEEKLY">Weekly</option>
+                      <option value="MONTHLY">Monthly</option>
+                      <option value="CRON">Custom CRON schedule</option>
+                    </select>
+                  </div>
+                  {recurrenceType === 'EVERY_X_DAYS' && (
+                    <div className="space-y-1">
+                      <label htmlFor="interval-days" className="block text-sm font-medium text-slate-700">Interval (days)</label>
+                      <input id="interval-days" type="number" min="1" step="1" className="input" value={intervalDays} onChange={(event) => setIntervalDays(event.target.value)} />
+                    </div>
+                  )}
+                  {recurrenceType === 'CRON' && (
+                    <div className="space-y-1">
+                      <label htmlFor="cron-expression" className="block text-sm font-medium text-slate-700">CRON expression</label>
+                      <input id="cron-expression" type="text" className="input" value={cronExpression} onChange={(event) => setCronExpression(event.target.value)} placeholder="0 9 * * 1" />
+                      <p className="text-xs text-slate-500">Use the backend's supported CRON syntax.</p>
+                    </div>
+                  )}
+                  {recurrenceType !== 'ONE_TIME' && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label htmlFor="recurrence-end-date" className="block text-sm font-medium text-slate-700">End date (optional)</label>
+                        <input id="recurrence-end-date" type="date" min={scheduledDate} className="input" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+                      </div>
+                      <div className="space-y-1">
+                        <label htmlFor="max-occurrences" className="block text-sm font-medium text-slate-700">Maximum occurrences (optional)</label>
+                        <input id="max-occurrences" type="number" min="1" step="1" className="input" value={maxOccurrences} onChange={(event) => setMaxOccurrences(event.target.value)} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {publishMode === 'later' && scheduledAtISO && !isPastDate && (
+                <div className="flex items-start gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
+                  <CalendarClock size={18} className="mt-0.5 shrink-0 text-indigo-600" aria-hidden="true" />
+                  <div className="text-sm">
+                    <p className="font-semibold text-indigo-950">Scheduled for {format(new Date(scheduledAtISO), 'EEEE, d MMMM yyyy')}</p>
+                    <p className="mt-0.5 text-indigo-800">{format(new Date(scheduledAtISO), 'h:mm a')} <span className="text-indigo-600">· {DEVICE_TIMEZONE}</span></p>
+                  </div>
                 </div>
               )}
             </div>

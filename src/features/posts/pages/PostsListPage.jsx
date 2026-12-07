@@ -8,7 +8,7 @@ import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Tabs } from '../../../components/ui/Tabs/Tabs.jsx';
-import { useDeletePostMutation, useListPostsQuery } from '../api.js';
+import { useDeletePostMutation, useListPostsQuery, usePauseTemplateMutation, useResumeTemplateMutation } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal, parseServerDate } from '../../../utils/date.js';
 
@@ -54,6 +54,15 @@ function normalizeStatus(status) {
   return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 }
 
+function getTemplateId(post) {
+  return post.template_id || post.template?.id;
+}
+
+function isTemplatePaused(post) {
+  return post.is_paused ?? post.paused ?? post.template?.is_paused ?? post.template?.paused
+    ?? normalizeStatus(post.template_status || post.template?.status) === 'paused';
+}
+
 function formatStatusLabel(status) {
   const normalized = normalizeStatus(status);
   if (FILTER_STATUSES.awaiting_hr_approval.has(normalized)) return 'User review';
@@ -91,6 +100,10 @@ export function PostsListPage() {
     refetchOnMountOrArgChange: true,
   });
   const [deletePost, { isLoading: isDeleting }] = useDeletePostMutation();
+  const [pauseTemplate, { isLoading: isPausing }] = usePauseTemplateMutation();
+  const [resumeTemplate, { isLoading: isResuming }] = useResumeTemplateMutation();
+  const [automationMessage, setAutomationMessage] = useState('');
+  const [automationError, setAutomationError] = useState('');
 
   const allPosts = [...(data?.posts || [])].sort((a, b) => {
     const createdA = parseServerDate(a.created_at || '').getTime();
@@ -212,6 +225,35 @@ export function PostsListPage() {
           >
             View →
           </Button>
+          {getTemplateId(r) && normalizeStatus(r.recurrence_type) !== 'one_time' && (
+            <>
+              <span className="text-xs text-slate-500" aria-label="Automation state">
+                {isTemplatePaused(r) ? 'Automation paused' : 'Automation active'}
+              </span>
+              <Button
+                variant="subtle"
+                size="sm"
+                className="shrink-0"
+                disabled={isPausing || isResuming}
+                onClick={async () => {
+                  const templateId = getTemplateId(r);
+                  const isPaused = isTemplatePaused(r);
+                  setAutomationError('');
+                  setAutomationMessage('');
+                  try {
+                    if (isPaused) await resumeTemplate(templateId).unwrap();
+                    else await pauseTemplate(templateId).unwrap();
+                    await refetch();
+                    setAutomationMessage(`Automation ${isPaused ? 'resumed' : 'paused'} successfully.`);
+                  } catch (actionError) {
+                    setAutomationError(actionError?.data?.detail || actionError?.error || 'Could not update automation.');
+                  }
+                }}
+              >
+                {isPausing || isResuming ? 'Updating…' : (isTemplatePaused(r) ? 'Resume' : 'Pause')}
+              </Button>
+            </>
+          )}
           <Button
             variant="danger"
             size="sm"
@@ -272,6 +314,9 @@ export function PostsListPage() {
             {error?.data?.detail || error?.error || 'Network error'}
           </Alert>
         )}
+
+        {automationError && <Alert tone="danger" title="Could not update automation">{automationError}</Alert>}
+        {automationMessage && <div className="mb-3"><Alert tone="success">{automationMessage}</Alert></div>}
 
         {!isLoading && !isError && (
           <Table

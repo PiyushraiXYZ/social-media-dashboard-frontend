@@ -1,8 +1,18 @@
+import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
 import { Card } from '../../../components/ui/Card/Card.jsx';
+import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetRecentPostsQuery } from '../api.js';
+import { PATHS } from '../../../routes/routePaths.js';
+import { parseServerDate } from '../../../utils/date.js';
+
+function formatActivityTime(value) {
+  const date = parseServerDate(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : format(date, 'dd MMM · h:mm a');
+}
 
 // ⭐ Pretty label + tone for raw backend status
 function prettifyStatus(rawStatus) {
@@ -22,6 +32,7 @@ function prettifyStatus(rawStatus) {
 }
 
 export function RecentActivity() {
+  const navigate = useNavigate();
   const { data, isLoading, isError, error } = useGetRecentPostsQuery();
   const posts = data?.posts || [];
 
@@ -35,7 +46,11 @@ export function RecentActivity() {
     .slice(0, 5);
 
   return (
-    <Card title="Recent platform activity">
+    <Card
+      title="Recent platform activity"
+      subtitle="Recent updates from your connected channels."
+      actions={<Button variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => navigate(PATHS.posts)}>View all posts</Button>}
+    >
       {isLoading && <div className="text-sm text-slate-500">Loading…</div>}
 
       {isError && <Alert tone="danger" title="Could not load activity">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
@@ -45,19 +60,22 @@ export function RecentActivity() {
       )}
 
       {!isError && recent.length > 0 && (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-slate-100">
           {recent.map((post) => {
             const platform = post.platforms?.flat?.(Infinity)?.[0] || post.platform;
             const { label, tone } = prettifyStatus(post.status);
 
             return (
-              <li key={post.id} className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2 text-sm text-slate-700">
-                  {platform && <PlatformIcon platform={platform} />}
-                  <span className="truncate">
-                    {(post.content_text || 'Untitled').slice(0, 55)}
-                    {(post.content_text || '').length > 55 ? '…' : ''}
-                  </span>
+              <li key={post.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {platform && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50"><PlatformIcon platform={platform} /></span>}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-800">
+                      {(post.content_text || 'Untitled').slice(0, 68)}
+                      {(post.content_text || '').length > 68 ? '…' : ''}
+                    </p>
+                    {(post.updated_at || post.created_at) && <time dateTime={post.updated_at || post.created_at} className="mt-1 block text-xs text-slate-500">{formatActivityTime(post.updated_at || post.created_at)}</time>}
+                  </div>
                 </div>
                 <Badge tone={tone}>{label}</Badge>
               </li>
