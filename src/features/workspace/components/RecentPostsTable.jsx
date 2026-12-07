@@ -1,4 +1,6 @@
 import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
+import { CalendarClock, Clock3 } from 'lucide-react';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
@@ -7,7 +9,33 @@ import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIc
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetRecentPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtLocal } from '../../../utils/date.js';
+import { parseServerDate } from '../../../utils/date.js';
+
+function normalizeStatus(status) {
+  return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+}
+
+function formatStatus(status) {
+  const normalized = normalizeStatus(status);
+  const labels = {
+    awaiting_hr_approval: 'User review',
+    pending_hr_approval: 'User review',
+    awaiting_admin_approval: 'Admin review',
+    pending_admin_approval: 'Admin review',
+    posted: 'Published',
+    publication_success: 'Published',
+    failed: 'Failed',
+    publication_failed: 'Failed',
+    scheduled: 'Scheduled',
+    draft: 'Draft',
+  };
+  return labels[normalized] || normalized.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) || 'Unknown';
+}
+
+function formatTime(value) {
+  const date = parseServerDate(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : format(date, 'dd MMM · h:mm a');
+}
 
 export function RecentPostsTable() {
   const navigate = useNavigate();
@@ -27,14 +55,12 @@ export function RecentPostsTable() {
       key: 'title',
       title: 'Post / Content',
       render: (r) => (
-        <div className="max-w-xs">
-          <div className="truncate text-sm font-medium text-slate-800">
-            {r.content_text || r.title || 'Untitled'}
+        <div className="min-w-0 max-w-md">
+          <div className="truncate text-sm font-semibold text-slate-800" title={r.content_text || r.title || undefined}>
+            {r.content_text || r.title || 'Untitled post'}
           </div>
           <div className="text-xs text-slate-500">
             Post #{r.id}
-            {r.platforms?.length > 0 &&
-              ` · ${r.platforms.join(', ')}`}
           </div>
         </div>
       ),
@@ -42,30 +68,40 @@ export function RecentPostsTable() {
     {
       key: 'dest',
       title: 'Destinations',
-      render: (r) => (
-        <div className="flex items-center gap-1">
-          {(Array.isArray(r.platforms) ? r.platforms.flat(Infinity) : []).map((p) => (
-            <PlatformIcon key={p} platform={p} size={12} />
-          ))}
-        </div>
-      ),
+      render: (r) => {
+        const platforms = (Array.isArray(r.platforms) ? r.platforms.flat(Infinity) : [r.platform]).filter(Boolean);
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {platforms.map((platform) => (
+              <span key={platform} title={platform} aria-label={platform} className="grid h-8 w-8 place-items-center rounded-lg bg-slate-50 text-slate-600">
+                <PlatformIcon platform={platform} size={15} />
+              </span>
+            ))}
+            {platforms.length === 0 && <span className="text-xs text-slate-400">No destination</span>}
+          </div>
+        );
+      },
     },
     {
       key: 'status',
       title: 'Status',
-      render: (r) => <StatusBadge status={r.status || 'Status unavailable'} />,
+      render: (r) => <StatusBadge status={r.status || 'unknown'} label={formatStatus(r.status)} />,
     },
     {
       key: 'when',
       title: 'Activity / Schedule',
       render: (r) => (
-        <span className="text-xs text-slate-500">
-          {r.scheduled_at
-            ? fmtLocal(r.scheduled_at)
-            : r.updated_at
-            ? fmtLocal(r.updated_at)
-            : '—'}
-        </span>
+        r.scheduled_at ? (
+          <div className="flex items-start gap-2 text-xs text-slate-600">
+            <CalendarClock size={15} className="mt-0.5 shrink-0 text-indigo-500" aria-hidden="true" />
+            <div><div className="font-medium text-slate-700">Scheduled</div><time dateTime={r.scheduled_at}>{formatTime(r.scheduled_at)}</time></div>
+          </div>
+        ) : r.updated_at ? (
+          <div className="flex items-start gap-2 text-xs text-slate-500">
+            <Clock3 size={15} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <div><div>Updated</div><time dateTime={r.updated_at}>{formatTime(r.updated_at)}</time></div>
+          </div>
+        ) : <span className="text-xs text-slate-400">Not scheduled</span>
       ),
     },
     {
@@ -86,14 +122,14 @@ export function RecentPostsTable() {
   return (
     <Card
       title="Recent posts"
-      subtitle="Operational status, not engagement analytics."
+      subtitle="A quick look at your latest content and publishing status."
       actions={
         <Button
           variant="ghost"
           size="sm"
           onClick={() => navigate(PATHS.posts)}
         >
-          View all posts
+          View all
         </Button>
       }
     >
@@ -110,7 +146,7 @@ export function RecentPostsTable() {
       )}
 
       {!isError && recent.length > 0 && (
-        <Table columns={columns} rows={recent} />
+        <Table columns={columns} rows={recent} tableClassName="w-full min-w-[820px] table-fixed" />
       )}
     </Card>
   );
