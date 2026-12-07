@@ -14,7 +14,13 @@ export function RecentPostsTable() {
   const { data, isLoading, isError, error } = useGetRecentPostsQuery();
   const posts = data?.posts || [];
 
-  const recent = posts.slice(0, 5);
+  const recent = [...posts]
+    .sort((a, b) => {
+      const dateA = Date.parse(a.updated_at || a.created_at || '') || 0;
+      const dateB = Date.parse(b.updated_at || b.created_at || '') || 0;
+      return dateB - dateA;
+    })
+    .slice(0, 5);
 
   const columns = [
     {

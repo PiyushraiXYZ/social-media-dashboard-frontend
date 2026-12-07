@@ -25,8 +25,14 @@ export function RecentActivity() {
   const { data, isLoading, isError, error } = useGetRecentPostsQuery();
   const posts = data?.posts || [];
 
-  // Take most recent 5 posts
-  const recent = posts.slice(0, 5);
+  // The API does not guarantee ordering; sort by the latest activity first.
+  const recent = [...posts]
+    .sort((a, b) => {
+      const dateA = Date.parse(a.updated_at || a.created_at || '') || 0;
+      const dateB = Date.parse(b.updated_at || b.created_at || '') || 0;
+      return dateB - dateA;
+    })
+    .slice(0, 5);
 
   return (
     <Card title="Recent platform activity">
