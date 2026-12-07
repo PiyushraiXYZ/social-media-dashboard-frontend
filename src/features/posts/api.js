@@ -3,6 +3,9 @@ import { apiClient } from '../../lib/apiClient.js';
 export function buildGeneratePostPayload(body) {
   return {
     ...(body.title?.trim() ? { title: body.title.trim() } : {}),
+    ...(body.creative_direction?.trim()
+      ? { creative_direction: body.creative_direction.trim() }
+      : {}),
     ...(body.post_id !== undefined && body.post_id !== null ? { post_id: body.post_id } : {}),
     ...(Array.isArray(body.platforms) && body.platforms.length ? { platforms: body.platforms } : {}),
     generate_image: Boolean(body.generate_image),

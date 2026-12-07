@@ -326,6 +326,7 @@ export function CreatePostPage() {
 
     const requestBody = {
       title: title.trim(),
+      creative_direction: direction,
       platforms: [...selectedPlatforms],
       generate_image: Boolean(generateImage),
     };
@@ -595,9 +596,13 @@ export function CreatePostPage() {
                     rows={3}
                     className="input"
                     placeholder="Make AI approachable for curious professionals…"
+                    maxLength={1000}
                     value={direction}
                     onChange={(event) => setDirection(event.target.value)}
                   />
+                  <p className="text-xs text-slate-500" aria-live="polite">
+                    {direction.length} / 1000 characters
+                  </p>
                 </div>
 
                 <label className="flex items-center gap-2 text-sm text-slate-700">

@@ -16,4 +16,28 @@ describe('generate post request payload', () => {
       generate_image: false,
     });
   });
+
+  it('sends a non-empty creative direction and preserves generation fields', () => {
+    expect(buildGeneratePostPayload({
+      title: 'AI for teams',
+      creative_direction: '  Clear and practical  ',
+      platforms: ['linkedin'],
+      generate_image: true,
+      scheduled_at: '2026-12-08T10:00:00.000Z',
+    })).toEqual({
+      title: 'AI for teams',
+      creative_direction: 'Clear and practical',
+      platforms: ['linkedin'],
+      generate_image: true,
+      scheduled_at: '2026-12-08T10:00:00.000Z',
+    });
+  });
+
+  it('omits an empty creative direction', () => {
+    expect(buildGeneratePostPayload({
+      creative_direction: '  ',
+      platforms: ['linkedin'],
+      generate_image: false,
+    })).toEqual({ platforms: ['linkedin'], generate_image: false });
+  });
 });
