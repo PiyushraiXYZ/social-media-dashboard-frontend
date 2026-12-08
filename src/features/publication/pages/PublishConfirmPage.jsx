@@ -7,11 +7,52 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
-import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 import { useGetPostQuery } from '../../posts/api.js';
 import { usePublishPostMutation } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
-import { fmtLocal } from '../../../utils/date.js';
+import { parseServerDate } from '../../../utils/date.js';
+import { getPostGenerationTitle } from '../../posts/generationUtils.js';
+
+function getDisplayTitle(post, postId) {
+  const title = [post?.title, post?.generation_title, post?.original_title, post?.topic]
+    .find((value) => typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'untitled');
+  if (title) return title.trim();
+
+  try {
+    const savedTitle = localStorage.getItem(`post-generation-title:${postId}`);
+    if (savedTitle?.trim()) return savedTitle.trim();
+  } catch {
+    // Continue with title fields returned by the API when storage is unavailable.
+  }
+
+  const generatedTitle = getPostGenerationTitle(post);
+  return generatedTitle && generatedTitle.toLowerCase() !== 'untitled' ? generatedTitle : 'Your post';
+}
+
+function getFriendlyStatus(status) {
+  const value = String(status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  if (['failed', 'failure'].includes(value)) return 'Previous attempt failed';
+  if (['posted', 'published'].includes(value)) return 'Published';
+  if (['posting', 'publishing', 'in_progress'].includes(value)) return 'Publishing';
+  if (value.includes('approval')) return 'Waiting for approval';
+  if (value === 'draft') return 'Draft';
+  if (value === 'scheduled') return 'Scheduled';
+  return 'Ready to publish';
+}
+
+function formatSchedule(value) {
+  const date = parseServerDate(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+  }).format(date);
+}
+
+function platformName(platform) {
+  const names = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook' };
+  const value = String(platform || '').toLowerCase();
+  return names[value] || (value ? value.charAt(0).toUpperCase() + value.slice(1) : 'Social channel');
+}
 
 export function PublishConfirmPage() {
   const { postId } = useParams();
@@ -82,13 +123,15 @@ export function PublishConfirmPage() {
   }
 
   const platforms = post?.platforms || [];
+  const displayTitle = getDisplayTitle(post, postId);
+  const failedPreviously = ['failed', 'failure'].includes(String(post?.status || '').toLowerCase());
 
   return (
     <>
       <PageHeader
         eyebrow="06 / Publication · Final confirmation"
-        title="Ready when you are."
-        subtitle={`Post #${postId} · ${post?.title || 'Publication'}`}
+        title={displayTitle}
+        subtitle="Review your content and destination before publishing."
       />
 
       {serverError && (
@@ -105,9 +148,9 @@ export function PublishConfirmPage() {
           <Card title="Final publication review">
             <div className="flex items-start justify-between">
               <div className="text-sm font-medium text-slate-800">
-                {post?.title || 'Untitled'}
+                {displayTitle}
               </div>
-              <StatusBadge status={post?.status || 'Status unavailable'} />
+              <Badge tone={failedPreviously ? 'danger' : 'info'}>{getFriendlyStatus(post?.status)}</Badge>
             </div>
 
             {post?.media_url && (
@@ -127,7 +170,7 @@ export function PublishConfirmPage() {
         {/* ─── RIGHT: Confirm panel ─── */}
         <Card title="Confirm publishing intent">
           <div className="text-xs text-slate-500">
-            Selected destinations ({platforms.length})
+            Publishing to {platforms.length === 1 ? '1 channel' : `${platforms.length} channels`}
           </div>
 
           <ul className="mt-3 space-y-2">
@@ -139,21 +182,24 @@ export function PublishConfirmPage() {
                 <div className="flex items-center gap-2">
                   <PlatformIcon platform={p} />
                   <span className="text-sm capitalize text-slate-800">
-                    {p}
+                    {platformName(p)}
                   </span>
                 </div>
-                <Badge tone="success">Selected</Badge>
               </li>
             ))}
           </ul>
 
-          <div className="mt-4 space-y-2 text-xs text-slate-500">
-            <div>
-              Status: <strong>{post?.status || '—'}</strong>
+          <div className="mt-4 space-y-3 text-xs text-slate-500">
+            <div className="flex items-center justify-between gap-3">
+              <span>Post status</span>
+              <Badge tone={failedPreviously ? 'danger' : 'info'}>{getFriendlyStatus(post?.status)}</Badge>
             </div>
             {post?.scheduled_at && (
-              <div>
-                Scheduled: {fmtLocal(post.scheduled_at)}
+              <div className="flex items-start justify-between gap-3">
+                <span>{failedPreviously ? 'Last scheduled' : 'Scheduled for'}</span>
+                <time dateTime={post.scheduled_at} className="text-right font-medium text-slate-700">
+                  {formatSchedule(post.scheduled_at)}
+                </time>
               </div>
             )}
           </div>
@@ -165,12 +211,12 @@ export function PublishConfirmPage() {
             >
               {publishing
                 ? 'Starting…'
-                : `Publish to ${platforms.length} destination${
-                    platforms.length !== 1 ? 's' : ''
-                  }`}
+                : failedPreviously
+                  ? 'Try publishing again'
+                  : `Publish to ${platforms.length} channel${platforms.length !== 1 ? 's' : ''}`}
             </Button>
             <Button variant="ghost" onClick={cancelPublishing}>
-              Cancel
+              Back to posts
             </Button>
           </div>
         </Card>

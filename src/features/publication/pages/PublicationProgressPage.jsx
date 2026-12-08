@@ -9,12 +9,15 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { useGetPostQuery } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { getPostGenerationTitle } from '../../posts/generationUtils.js';
 
 function deriveDestinationStatus(post) {
   if (!post) return 'Queued';
-  if (post.status === 'posted') return 'Published';
-  if (post.status === 'failed') return 'Failed';
-  if (post.status === 'posting') return 'Publishing';
+  const status = String(post.status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  if (['posted', 'published'].includes(status)) return 'Published';
+  if (['failed', 'failure'].includes(status)) return 'Failed';
+  if (['posting', 'publishing', 'in_progress'].includes(status)) return 'Publishing';
+  if (status.includes('approval')) return 'Awaiting approval';
   return 'Queued';
 }
 
@@ -26,9 +29,35 @@ function statusTone(status) {
       return 'danger';
     case 'Publishing':
       return 'progress';
+    case 'Awaiting approval':
+      return 'warning';
     default:
       return 'info';
   }
+}
+
+function getDisplayTitle(post, postId) {
+  const title = [post?.title, post?.generation_title, post?.original_title, post?.topic]
+    .find((value) => typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'untitled');
+  if (title) return title.trim();
+  try {
+    const savedTitle = localStorage.getItem(`post-generation-title:${postId}`);
+    if (savedTitle?.trim()) return savedTitle.trim();
+  } catch {
+    // Fall back to the title fields returned by the API.
+  }
+  const generatedTitle = getPostGenerationTitle(post);
+  return generatedTitle && generatedTitle.toLowerCase() !== 'untitled' ? generatedTitle : 'Your post';
+}
+
+function friendlyOverallStatus(status) {
+  const value = String(status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  if (['posted', 'published'].includes(value)) return 'Published';
+  if (['failed', 'failure'].includes(value)) return 'Could not publish';
+  if (['posting', 'publishing', 'in_progress'].includes(value)) return 'Publishing';
+  if (value.includes('approval')) return 'Waiting for approval';
+  if (['queued', 'pending'].includes(value)) return 'Queued';
+  return 'Preparing your post';
 }
 
 export function PublicationProgressPage() {
@@ -51,6 +80,7 @@ export function PublicationProgressPage() {
     post?.status === 'cancelled';
 
   const platforms = post?.platforms || [];
+  const displayTitle = getDisplayTitle(post, postId);
 
   const redirected = useRef(false);
   useEffect(() => {
@@ -66,8 +96,8 @@ export function PublicationProgressPage() {
     return (
       <>
         <PageHeader
-          eyebrow="06 / Publication · Async progress"
-          title="Publishing, destination by destination."
+          eyebrow="PUBLISHING"
+          title="Preparing your post"
         />
         <Card>
           <Skeleton rows={4} />
@@ -80,8 +110,8 @@ export function PublicationProgressPage() {
     return (
       <>
         <PageHeader
-          eyebrow="06 / Publication · Async progress"
-          title="Publishing, destination by destination."
+          eyebrow="PUBLISHING"
+          title="Publishing your post"
         />
         <Alert tone="danger" title="Could not load publication">
           {error?.data?.detail || error?.error || 'Network error'}
@@ -98,9 +128,9 @@ export function PublicationProgressPage() {
   return (
     <>
       <PageHeader
-        eyebrow="06 / Publication · Async progress"
-        title="Publishing, destination by destination."
-        subtitle={`Post #${postId} · ${post?.title || 'Publication'}`}
+        eyebrow="PUBLISHING"
+        title="Publishing your post"
+        subtitle={displayTitle}
         actions={
           <Button variant="ghost" onClick={() => refetch()}>
             Refresh
@@ -111,8 +141,8 @@ export function PublicationProgressPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Card
-            title="Destination jobs"
-            subtitle={`Operation pub_${postId} · Live from backend`}
+            title="Publishing progress"
+            subtitle="Track the status of each selected channel."
           >
             {platforms.length === 0 ? (
               <Alert tone="info">No destinations selected.</Alert>
@@ -123,6 +153,7 @@ export function PublicationProgressPage() {
                   const isPublished = status === 'Published';
                   const isFailed = status === 'Failed';
                   const isPublishing = status === 'Publishing';
+                  const isAwaitingApproval = status === 'Awaiting approval';
 
                   return (
                     <li
@@ -139,12 +170,14 @@ export function PublicationProgressPage() {
                           </div>
                           <div className="text-xs text-slate-500">
                             {isPublished && 'Post published successfully'}
-                            {isPublishing && 'Publishing to platform…'}
+                            {isPublishing && 'Publishing to this channel'}
+                            {isAwaitingApproval && 'Waiting for approval before publishing'}
                             {isFailed && 'Failed to publish'}
                             {!isPublished &&
                               !isPublishing &&
+                              !isAwaitingApproval &&
                               !isFailed &&
-                              'Waiting for previous step'}
+                              'Ready to publish'}
                           </div>
                         </div>
                       </div>
@@ -157,13 +190,13 @@ export function PublicationProgressPage() {
             )}
 
             <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-              <strong>Overall status:</strong>{' '}
-              <span className="font-medium text-slate-800">
-                {post?.status || '—'}
-              </span>
-              {!isDone && (
-                <span className="ml-2 text-slate-400">· Polling every 2s</span>
-              )}
+              <strong>Overall status</strong>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge tone={statusTone(deriveDestinationStatus(post))}>
+                  {friendlyOverallStatus(post?.status)}
+                </Badge>
+                {!isDone && <span>Updates automatically</span>}
+              </div>
             </div>
 
             <div className="mt-4 flex gap-2">
@@ -181,22 +214,21 @@ export function PublicationProgressPage() {
           </Card>
         </div>
 
-        <Card title="Content being published">
+        <Card title="Post preview">
           <div className="text-sm font-medium text-slate-800">
-            {post?.title || 'Untitled'}
+            {displayTitle}
           </div>
-          <div className="mt-1 text-xs text-slate-500">Post #{postId}</div>
 
-          {post?.media_url && (
+          {(post?.media_url || post?.image_url || post?.generated_image_url) && (
             <img
-              src={post.media_url}
+              src={post.media_url || post.image_url || post.generated_image_url}
               alt="Publication media"
               className="mt-3 w-full rounded-lg border border-slate-200"
             />
           )}
 
           <p className="mt-3 line-clamp-4 text-xs text-slate-600">
-            {post?.content_text || '—'}
+            {post?.content_text || post?.caption || 'Your post content will appear here.'}
           </p>
         </Card>
       </div>

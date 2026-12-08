@@ -6,12 +6,12 @@ export function ApprovalCenterPage() {
   return (
     <>
       <PageHeader
-        eyebrow="04 / Administration · Approvals"
-        title="Approval Center"
-        subtitle="Review live posts awaiting admin approval and record an approval decision."
+        eyebrow="ADMIN · APPROVALS"
+        title="Approval center"
+        subtitle="Review posts as they move from HR approval to final admin review."
       />
       <div className="mt-6">
-        <Card title="Pending approval requests">
+        <Card title="Posts in the approval workflow">
           <AdminPendingTable />
         </Card>
       </div>

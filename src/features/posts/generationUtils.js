@@ -11,3 +11,29 @@ export function getPostGenerationTitle(post) {
   );
   return shortTitle || '';
 }
+
+export function getPostDisplayTitle(post) {
+  const candidates = [post, post?.post].filter(Boolean);
+  for (const candidate of candidates) {
+    const title = getPostGenerationTitle(candidate);
+    if (title) return title.replace(/\s+/g, ' ');
+  }
+
+  try {
+    for (const candidate of candidates) {
+      if (!candidate?.id) continue;
+      const cachedTitle = window.localStorage.getItem(`post-generation-title:${candidate.id}`)?.trim();
+      if (cachedTitle) return cachedTitle.replace(/\s+/g, ' ');
+    }
+  } catch {
+    // Storage may be unavailable; use the post content as a fallback.
+  }
+
+  for (const candidate of candidates) {
+    const content = [candidate?.content_text, candidate?.caption, candidate?.text, candidate?.content]
+      .find((value) => typeof value === 'string' && value.trim());
+    if (content) return content.trim().replace(/\s+/g, ' ');
+  }
+
+  return 'Untitled post';
+}

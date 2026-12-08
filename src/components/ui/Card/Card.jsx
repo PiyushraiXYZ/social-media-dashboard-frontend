@@ -1,6 +1,10 @@
-export function Card({ title, subtitle, actions, children, className = '' }) {
+export function Card({ title, subtitle, actions, children, className = '', onClick, ariaLabel }) {
+  const Container = onClick ? 'button' : 'section';
   return (
-    <section className={`card ${className}`}>
+    <Container
+      {...(onClick ? { type: 'button', onClick, 'aria-label': ariaLabel } : {})}
+      className={`card ${onClick ? 'w-full text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300' : ''} ${className}`}
+    >
       {(title || actions) && (
         <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div>
@@ -11,6 +15,6 @@ export function Card({ title, subtitle, actions, children, className = '' }) {
         </header>
       )}
       <div className="p-5">{children}</div>
-    </section>
+    </Container>
   );
 }

@@ -28,6 +28,26 @@ function formatTimestamp(value) {
     : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
+function formatNotificationDetail(value) {
+  if (!value || typeof value !== 'string') return '';
+  const withoutDuplicateUtc = value.replace(/\s*\([^)]*\bUTC\b[^)]*\)/gi, '');
+  return withoutDuplicateUtc.replace(
+    /\b([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+at\s+(\d{1,2}:\d{2}\s*[AP]M)(?:\s+(?:IST|UTC))?/gi,
+    (match, month, day, year, time) => {
+      const monthIndex = new Date(`${month} 1, ${year}`).getMonth();
+      if (Number.isNaN(monthIndex)) return match.replace(/\s+(?:IST|UTC)$/i, '');
+      const date = new Date(Date.UTC(Number(year), monthIndex, Number(day)));
+      const shortDate = new Intl.DateTimeFormat(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(date);
+      return `${shortDate} at ${time}`;
+    }
+  ).replace(/\s+(?:IST|UTC)\b/gi, '');
+}
+
 export function OverviewNotificationBell() {
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState('');
@@ -142,17 +162,17 @@ export function OverviewNotificationBell() {
           {!isLoading && !isError && recent.length > 0 && <ul className="max-h-[min(28rem,65vh)] divide-y divide-slate-100 overflow-y-auto overscroll-contain">
             {recent.map((item, index) => {
               const title = item.title || item.subject || item.message || 'Workspace update';
-              const detail = item.body || item.description || (item.message !== title ? item.message : '') || '';
+              const detail = formatNotificationDetail(item.body || item.description || (item.message !== title ? item.message : '') || '');
               const timestamp = formatTimestamp(item.created_at || item.at || item.timestamp);
               const unread = isUnread(item);
               const notificationId = item.id ?? item.notification_id;
-              return <li key={item.id ?? item.notification_id ?? `${title}-${index}`} className={`border-l-2 px-4 py-4 transition-colors ${unread ? 'border-indigo-500 bg-indigo-50/40' : 'border-transparent bg-white hover:bg-slate-50/80'}`}>
+              return <li key={item.id ?? item.notification_id ?? `${title}-${index}`} className={`border-l-2 px-4 py-3 transition-colors ${unread ? 'border-indigo-500 bg-indigo-50/40' : 'border-transparent bg-white hover:bg-slate-50/80'}`}>
                 <div className="flex items-start gap-3">
                   <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${unread ? 'bg-indigo-600 ring-4 ring-indigo-100' : 'bg-slate-200'}`} aria-label={unread ? 'Unread' : 'Read'} />
                   <div className="min-w-0 flex-1">
                     <p className={`text-sm leading-5 ${unread ? 'font-semibold text-slate-900' : 'font-medium text-slate-700'}`}>{title}</p>
                     {detail && <p className="mt-1 line-clamp-3 text-[13px] leading-5 text-slate-600">{detail}</p>}
-                    {timestamp && <time dateTime={item.created_at || item.at || item.timestamp} className="mt-2 block text-xs text-slate-400">{timestamp}</time>}
+                    {timestamp && <time dateTime={item.created_at || item.at || item.timestamp} className="mt-1.5 block text-xs text-slate-400">{timestamp}</time>}
                   </div>
                   {notificationId !== undefined && notificationId !== null && <div className="flex shrink-0 items-center gap-1">
                     {unread && <button type="button" className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 transition hover:bg-indigo-100 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-300 disabled:opacity-50" aria-label={`Mark ${title} as read`} title="Mark as read" disabled={isReading || isMarkingRead || isDeleting} onClick={() => handleReadOne(notificationId)}><Check size={16} /></button>}

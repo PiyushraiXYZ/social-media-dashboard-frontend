@@ -95,7 +95,7 @@ export function BrandsListPage() {
     <>
       <PageHeader
         eyebrow="Brands"
-        title="Your brands."
+        title="Your brands"
         subtitle="Manage multiple brands. Each brand has its own workspace, accounts, and content."
         actions={
           <Button onClick={() => setCreateOpen(true)}>
@@ -141,52 +141,50 @@ export function BrandsListPage() {
       )}
 
       {brands.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2">
           {brands.map((brand) => {
             const isActive = activeBrand?.id === brand.id;
             return (
-              <Card key={brand.id}>
-                <div className="flex items-start justify-between">
+              <Card key={brand.id} className={`border transition-shadow hover:shadow-md ${isActive ? 'border-indigo-200 shadow-sm' : 'border-slate-200'}`}>
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-slate-100 text-slate-600">
-                      <Building2 size={18} />
+                    <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+                      <Building2 size={20} />
                     </div>
-                    <div>
-                      <div className="text-sm font-semibold text-slate-800">
+                    <div className="min-w-0">
+                      <div className="truncate text-base font-semibold text-slate-900">
                         {brand.name}
-                      </div>
-                      <div className="text-xs text-slate-500">
-                        {brand.slug}
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                     {brand.is_default && <Badge tone="info">Default</Badge>}
-                    {isActive && <Badge tone="success">Active</Badge>}
+                    {isActive && <Badge tone="success">Current</Badge>}
                   </div>
                 </div>
 
                 {brand.description && (
-                  <p className="mt-3 line-clamp-2 text-xs text-slate-500">
+                  <p className="mt-4 min-h-10 line-clamp-2 text-sm leading-5 text-slate-600">
                     {brand.description}
                   </p>
                 )}
 
-                <div className="mt-4 flex gap-2">
+                <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
                   {!brand.is_default && (
                     <Button
-                      variant="ghost"
+                      variant="subtle"
                       size="sm"
                       onClick={() => handleSetDefault(brand.id)}
                     >
-                      <Star size={14} />
-                      Set default
+                      <Star size={14} className="text-indigo-600" />
+                      Make default
                     </Button>
                   )}
                   {String(brand.role || '').toLowerCase() === 'owner' ? (
                     <Button
-                      variant="danger"
+                      variant="ghost"
                       size="sm"
+                      className="ml-auto text-red-600 hover:bg-red-50 hover:text-red-700"
                       disabled={isDeleting}
                       aria-label={`Delete brand ${brand.name}`}
                       onClick={() => { setFeedback(null); setDeleteTarget(brand); }}

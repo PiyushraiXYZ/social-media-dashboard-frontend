@@ -94,8 +94,13 @@ export function GenerationStatusPage() {
   const postId = result.post_id || result.data?.post_id || generatedPosts[0]?.post_id || generatedPosts[0]?.id || result.id;
   const editorPostId = postId || gen.request?.existingPostId;
   const scheduledAt = gen.request?.publishMode === 'later' ? gen.request?.scheduledAt : null;
-  const { data: savedPostResponse } = useGetPostQuery(postId, {
-    skip: gen.status !== 'generated' || !postId,
+  const {
+    data: savedPostResponse,
+    isLoading: isLoadingSavedPost,
+    isFetching: isRefreshingSavedPost,
+  } = useGetPostQuery(editorPostId, {
+    skip: gen.status !== 'generated' || !editorPostId,
+    refetchOnMountOrArgChange: true,
   });
 
   useEffect(() => {
@@ -176,6 +181,7 @@ export function GenerationStatusPage() {
   const savedPost = savedPostResponse?.post || savedPostResponse?.data || savedPostResponse;
   useEffect(() => {
     if (gen.status !== 'generated' || !gen.request?.returnToEditor || !editorPostId || returnedTaskRef.current === taskId) return;
+    if (gen.request?.existingPostId && (isLoadingSavedPost || isRefreshingSavedPost)) return;
     returnedTaskRef.current = taskId;
     navigate(`/posts/${editorPostId}/edit`, {
       replace: true,
@@ -187,18 +193,29 @@ export function GenerationStatusPage() {
         taskId,
       },
     });
-  }, [gen.status, gen.request?.returnToEditor, editorPostId, taskId, navigate, result]);
+  }, [gen.status, gen.request?.returnToEditor, gen.request?.existingPostId, editorPostId, taskId, navigate, result, savedPost, isLoadingSavedPost, isRefreshingSavedPost]);
   useEffect(() => {
     const title = gen.request?.originalTitle || gen.request?.title;
     if (postId && title?.trim()) {
       localStorage.setItem(`post-generation-title:${postId}`, title.trim());
     }
-  }, [postId, gen.request?.originalTitle, gen.request?.title]);
+    if (postId && gen.status === 'generated') {
+      localStorage.setItem(`post-creation-source:${postId}`, 'ai');
+    }
+  }, [postId, gen.status, gen.request?.originalTitle, gen.request?.title]);
+  useEffect(() => {
+    if (gen.status !== 'generated' || !gen.request?.existingPostId) return;
+    try {
+      localStorage.removeItem(`post-regeneration-feedback:${gen.request.existingPostId}`);
+    } catch {
+      // Feedback persistence is optional; the regenerated post remains available.
+    }
+  }, [gen.status, gen.request?.existingPostId]);
   const responsePosts = generatedPosts.map((post, index) =>
     index === 0 && savedPost && typeof savedPost === 'object'
       ? {
-          ...savedPost,
           ...post,
+          ...savedPost,
           ...(typeof result.image_url === 'string' ? { image_url: result.image_url, generated_image_url: result.image_url } : {}),
         }
       : post

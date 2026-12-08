@@ -1,12 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   User,
-  Settings,
   LogOut,
   ChevronDown,
-  Building2,
 } from 'lucide-react';
 import { logout, selectUser } from '../../../features/auth/authSlice.js';
 import { initials } from '../../../utils/format.js';
@@ -15,8 +13,13 @@ import { BrandSwitcher } from '../../../features/brands/components/BrandSwitcher
 
 export function Topbar() {
   const navigate = useNavigate();
+  const location = useLocation();
   const dispatch = useDispatch();
   const user = useSelector(selectUser);
+  const normalizedRole = String(user?.role || 'user').toLowerCase().replaceAll('_', ' ');
+  const roleLabel = normalizedRole === 'superadmin' || normalizedRole === 'super admin'
+    ? 'Super admin'
+    : normalizedRole.replace(/\b\w/g, (letter) => letter.toUpperCase());
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -58,7 +61,7 @@ export function Topbar() {
     <header className="relative z-30 flex items-center justify-between border-b border-slate-200/80 bg-white px-4 py-3 sm:px-6">
       {/* ═══ LEFT: Brand Switcher ═══ */}
       <div className="flex items-center gap-4">
-        <BrandSwitcher />
+        {location.pathname !== PATHS.overview && <BrandSwitcher />}
       </div>
 
       {/* ═══ RIGHT: User Menu ═══ */}
@@ -73,8 +76,9 @@ export function Topbar() {
           aria-label={`Account menu for ${user?.name || user?.email || 'User'}`}
         >
           <div className="hidden text-right sm:block">
-            <div className="text-sm font-medium text-slate-800">
-              {user?.name || 'User'}
+            <div className="flex items-center justify-end gap-2 text-sm font-medium text-slate-800">
+              <span>{user?.name || 'User'}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{roleLabel}</span>
             </div>
             <div className="text-xs text-slate-500">
               {user?.email || 'Email unavailable'}
@@ -114,11 +118,9 @@ export function Topbar() {
                   </div>
                 </div>
               </div>
-              {user?.role && user.role !== 'user' && (
-                <div className="mt-3 inline-flex items-center rounded-full border border-indigo-100 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
-                  {String(user.role).replaceAll('_', ' ')} account
-                </div>
-              )}
+              <div className="mt-3 inline-flex items-center rounded-full border border-indigo-100 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                {roleLabel} account
+              </div>
             </div>
 
             {/* Menu items */}
@@ -133,25 +135,6 @@ export function Topbar() {
                 <span><span className="block font-medium">Profile</span><span className="mt-0.5 block text-xs text-slate-400">Manage your account details</span></span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleNavigate(PATHS.brandSettings)}
-                className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-indigo-50/70 hover:text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-                role="menuitem"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-50 text-slate-500 transition group-hover:bg-white group-hover:text-indigo-600"><Settings size={17} /></span>
-                <span><span className="block font-medium">Brand settings</span><span className="mt-0.5 block text-xs text-slate-400">Customize your brand profile</span></span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleNavigate(PATHS.brands)}
-                className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-700 transition hover:bg-indigo-50/70 hover:text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-                role="menuitem"
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-slate-50 text-slate-500 transition group-hover:bg-white group-hover:text-indigo-600"><Building2 size={17} /></span>
-                <span><span className="block font-medium">Manage brands</span><span className="mt-0.5 block text-xs text-slate-400">Switch or add a workspace brand</span></span>
-              </button>
             </div>
 
             {/* Logout */}

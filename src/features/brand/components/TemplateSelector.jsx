@@ -396,26 +396,25 @@ export function TemplateSelector() {
     <div className="space-y-3">
 
       {/* CATEGORY TABS */}
-      <div className="flex flex-wrap gap-1.5">
+      <div aria-label="Template categories" className="flex gap-1.5 overflow-x-auto pb-1">
         {CATEGORIES.map((cat) => (
           <button
             key={cat.id}
             type="button"
             onClick={() => setActiveCategory(cat.id)}
-            className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+            className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
               activeCategory === cat.id
                 ? 'border-brand-500 bg-brand-50 text-brand-700'
                 : 'border-slate-200 bg-white text-slate-600 hover:border-brand-300'
             }`}
           >
-            <span className="mr-1">{cat.emoji}</span>
             {cat.label}
           </button>
         ))}
       </div>
 
       {/* TEMPLATE GRID — shows bgImage thumbnail */}
-      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+      <div aria-label="Available templates" className="flex gap-2 overflow-x-auto pb-1">
         {filteredTemplates.map((t) => {
           const isSelected = appliedId === t.id;
 
@@ -424,7 +423,7 @@ export function TemplateSelector() {
               key={t.id}
               type="button"
               onClick={() => applyTemplate(t)}
-              className={`group relative aspect-square overflow-hidden rounded-lg border-2 transition ${
+              className={`group relative aspect-square w-16 shrink-0 overflow-hidden rounded-lg border-2 transition ${
                 isSelected
                   ? 'border-brand-500 ring-2 ring-brand-200'
                   : 'border-slate-200 hover:border-brand-400'
@@ -445,17 +444,6 @@ export function TemplateSelector() {
               ) : (
                 <div className={`absolute inset-0 bg-gradient-to-br ${t.bg}`} />
               )}
-
-              {/* Emoji + Aa preview */}
-              <div className="relative flex h-full flex-col items-center justify-center gap-0.5 bg-black/30">
-                {t.emoji && <span className="text-sm">{t.emoji}</span>}
-                <span
-                  className="text-[9px] font-bold"
-                  style={{ color: t.overlayColor }}
-                >
-                  Aa
-                </span>
-              </div>
 
               {/* Selected check */}
               {isSelected && (

@@ -103,7 +103,7 @@ describe('generated caption handoff', () => {
     setup();
     await waitFor(() => expect(document.querySelector('.whitespace-pre-wrap')?.textContent).toBe(caption));
     fireEvent.click(screen.getByRole('button', { name: 'Edit generated post' }));
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     expect(editor).toHaveValue(caption);
 
     const editedCaption = `${caption}\n\n\u{1F9E0} One more formatted paragraph.`;
@@ -123,7 +123,7 @@ describe('generated caption handoff', () => {
     setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit generated post' }));
 
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     fireEvent.change(editor, { target: { value: '\u{1F680}'.repeat(1000) } });
     expect(screen.getByText('1000 / 2000 characters (required range: 1001-2000)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save caption' })).toBeDisabled();
@@ -137,7 +137,7 @@ describe('generated caption handoff', () => {
     setup();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit generated post' }));
 
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     fireEvent.change(editor, { target: { value: '' } });
     expect(screen.getByText('0 / 2000 characters (optional; otherwise 1001-2000)')).toBeInTheDocument();
     expect(screen.queryByText(/AI-generated captions must contain at least 1001 characters/)).not.toBeInTheDocument();
@@ -158,7 +158,7 @@ describe('generated caption handoff', () => {
     expect(screen.queryByRole('button', { name: 'Publish now' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit generated post' }));
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     expect(editor).toHaveValue(caption);
     expect(screen.getByText('2001 / 2000 characters (required range: 1001-2000)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save caption' })).toBeDisabled();
@@ -201,6 +201,8 @@ describe('generated caption handoff', () => {
     mocks.statusResponse = { status: 'PENDING' };
     mocks.post = {
       id: 86,
+      regeneration_count: 0,
+      ai_generated: true,
       generation_title: 'Regenerate topic',
       content_text: caption,
       media_url: 'https://example.com/image.png',
@@ -211,12 +213,163 @@ describe('generated caption handoff', () => {
     setup('/posts/86/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
 
-    await screen.findByText('Generation activity');
+    await screen.findByRole('heading', { name: /creating your post/i });
     expect(mocks.generatePost).toHaveBeenCalledWith({
       post_id: 86,
       generate_image: true,
     });
     await waitFor(() => expect(mocks.fetchStatus).toHaveBeenCalledWith('task-retry'));
+  });
+
+  it('requires non-empty feedback for the second and later regeneration and sends it trimmed', async () => {
+    mocks.statusResponse = { status: 'PENDING' };
+    mocks.post = {
+      id: 86,
+      regeneration_count: 1,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+
+    const feedback = screen.getByRole('textbox', { name: 'Regeneration feedback' });
+    const regenerate = screen.getByRole('button', { name: 'Regenerate post' });
+    expect(regenerate).toBeDisabled();
+    expect(screen.getByText('0 / 1000')).toBeInTheDocument();
+
+    fireEvent.change(feedback, { target: { value: '   ' } });
+    expect(regenerate).toBeDisabled();
+    fireEvent.change(feedback, { target: { value: '  Make the opening shorter.  ' } });
+    expect(regenerate).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save feedback' }));
+    expect(localStorage.getItem('post-regeneration-feedback:86')).toBe('Make the opening shorter.');
+    expect(screen.getByRole('button', { name: 'Saved' })).toBeDisabled();
+    fireEvent.click(regenerate);
+
+    await screen.findByRole('heading', { name: /creating your post/i });
+    expect(mocks.generatePost).toHaveBeenCalledWith({
+      post_id: 86,
+      generate_image: true,
+      regeneration_feedback: 'Make the opening shorter.',
+    });
+  });
+
+  it('offers optional feedback for the first regeneration and sends it only after saving', async () => {
+    mocks.statusResponse = { status: 'PENDING' };
+    mocks.post = {
+      id: 86,
+      ai_generated: true,
+      regeneration_count: 0,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+
+    const feedback = screen.getByRole('textbox', { name: 'Regeneration feedback' });
+    expect(screen.getByText(/Optional feedback for your first refinement/)).toBeInTheDocument();
+    fireEvent.change(feedback, { target: { value: '  Use a warmer tone.  ' } });
+    expect(screen.getByRole('button', { name: 'Regenerate post' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save feedback' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate post' }));
+
+    await screen.findByRole('heading', { name: /creating your post/i });
+    expect(mocks.generatePost).toHaveBeenCalledWith({
+      post_id: 86,
+      generate_image: true,
+      regeneration_feedback: 'Use a warmer tone.',
+    });
+  });
+
+  it('enforces the 1000 character feedback limit', async () => {
+    mocks.post = {
+      id: 86,
+      regeneration_count: 2,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+    const feedback = screen.getByRole('textbox', { name: 'Regeneration feedback' });
+    fireEvent.change(feedback, { target: { value: 'x'.repeat(1001) } });
+    expect(screen.getByRole('button', { name: 'Regenerate post' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save feedback' })).toBeDisabled();
+    expect(screen.getByText('1001 / 1000')).toBeInTheDocument();
+    expect(mocks.generatePost).not.toHaveBeenCalled();
+  });
+
+  it('closes the feedback form on cancel without calling the API', async () => {
+    mocks.post = {
+      id: 86,
+      regeneration_count: 1,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+    await screen.findByRole('textbox', { name: 'Regeneration feedback' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'Regeneration feedback' })).not.toBeInTheDocument();
+    expect(mocks.generatePost).not.toHaveBeenCalled();
+  });
+
+  it('keeps feedback available and shows API errors while regeneration is pending or rejected', async () => {
+    let rejectGeneration;
+    mocks.generatePost.mockImplementation(() => ({
+      unwrap: () => new Promise((resolve, reject) => { rejectGeneration = reject; }),
+    }));
+    mocks.post = {
+      id: 86,
+      regeneration_count: 1,
+      generation_title: 'Original topic',
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+    const feedback = await screen.findByRole('textbox', { name: 'Regeneration feedback' });
+    fireEvent.change(feedback, { target: { value: '  Add a clear call to action.  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save feedback' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate post' }));
+
+    expect(screen.getByRole('button', { name: 'Regenerating…' })).toBeDisabled();
+    expect(mocks.generatePost).toHaveBeenCalledTimes(1);
+
+    rejectGeneration({ status: 422, data: { detail: 'Please provide valid regeneration feedback.' } });
+    expect(await screen.findAllByText('Please provide valid regeneration feedback.')).not.toHaveLength(0);
+    expect(feedback).toHaveValue('Add a clear call to action.');
+  });
+
+  it('refreshes the post after regeneration before deciding whether the next attempt needs feedback', async () => {
+    mocks.statusResponse = {
+      status: 'SUCCESS',
+      result: { post_id: 86, caption: formattedCaption(), image_url: 'https://example.com/new-image.png' },
+    };
+    mocks.fetchStatus.mockImplementation(() => ({
+      unwrap: async () => {
+        mocks.post = { ...mocks.post, regeneration_count: 2 };
+        return mocks.statusResponse;
+      },
+    }));
+    mocks.post = {
+      id: 86,
+      title: 'Regeneration test',
+      generation_title: 'Original topic',
+      regeneration_count: 1,
+      content_text: formattedCaption(),
+      status: 'draft',
+    };
+    setup('/posts/86/edit');
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Regeneration feedback' }), {
+      target: { value: 'Make the draft more concise.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save feedback' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Regenerate post' }));
+
+    await screen.findByRole('heading', { name: 'Regeneration test' });
+    expect(await screen.findByRole('textbox', { name: 'Regeneration feedback' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate post' })).toBeDisabled();
+    expect(mocks.generatePost).toHaveBeenCalledTimes(1);
   });
 
   it('polls regeneration to success, returns to the editor with both values, and saves them before publishing', async () => {
@@ -235,18 +388,18 @@ describe('generated caption handoff', () => {
       status: 'draft',
     };
     setup('/posts/86/edit');
-    const editorBeforeRegeneration = await screen.findByRole('textbox');
+    const editorBeforeRegeneration = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     await waitFor(() => expect(localStorage.getItem('post-generation-title:86')).toBe('Original launch topic'));
     fireEvent.change(editorBeforeRegeneration, { target: { value: 'User edited caption before regeneration' } });
     fireEvent.click(screen.getByRole('button', { name: 'Regenerate post' }));
 
-    await screen.findByText('Generation activity');
+    await screen.findByRole('heading', { name: /creating your post/i });
     expect(mocks.generatePost).toHaveBeenCalledWith({
       post_id: 86,
       generate_image: true,
     });
     expect(await screen.findByText('Regeneration complete')).toBeInTheDocument();
-    const editor = await screen.findByRole('textbox');
+    const editor = await screen.findByRole('textbox', { name: 'LinkedIn caption' });
     expect(editor).toHaveValue(regeneratedCaption);
     fireEvent.click(screen.getByRole('button', { name: 'Save caption' }));
     await waitFor(() => expect(mocks.updatePost).toHaveBeenCalledWith({
@@ -258,7 +411,7 @@ describe('generated caption handoff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     await waitFor(() => expect(document.querySelector('p.whitespace-pre-wrap')?.textContent).toBe(regeneratedCaption));
     expect(screen.getByRole('img', { name: 'Publication media' })).toHaveAttribute('src', 'https://example.com/new-image.png');
-    fireEvent.click(screen.getByRole('button', { name: 'Publish to 1 destination' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish to 1 channel' }));
     await waitFor(() => expect(mocks.publishPost).toHaveBeenCalledWith('86'));
     expect(mocks.generatePost).toHaveBeenCalledTimes(1);
     expect(mocks.updatePost).toHaveBeenCalledTimes(2);
@@ -348,6 +501,6 @@ describe('generated caption handoff', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Regenerate post' }));
 
     expect(await screen.findByText('The post cannot be regenerated.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Give your idea its final shape.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Regenerate post' })).toBeInTheDocument();
   });
 });

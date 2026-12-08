@@ -31,7 +31,7 @@ export const adminApi = apiClient.injectEndpoints({
         url: `/admin/posts/${postId}/approve`,
         method: 'POST',
       }),
-      invalidatesTags: ['AdminPost', 'Post'],
+      invalidatesTags: ['AdminPost', 'HRApproval', 'Post', 'Analytics', 'Schedule'],
     }),
 
     adminRejectPost: b.mutation({
@@ -40,7 +40,7 @@ export const adminApi = apiClient.injectEndpoints({
         method: 'POST',
         body: { reason },
       }),
-      invalidatesTags: ['AdminPost', 'Post'],
+      invalidatesTags: ['AdminPost', 'HRApproval', 'Post', 'Analytics', 'Schedule'],
     }),
   }),
 });

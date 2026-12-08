@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
+import { format } from 'date-fns';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
-import { fmtLocal } from '../../../utils/date.js';
 import { parseServerDate } from '../../../utils/date.js';
+import { getPostDisplayTitle } from '../../posts/generationUtils.js';
 
 const localKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -74,8 +75,8 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
     <div className="rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div>
-          <h2 className="font-semibold text-slate-900">{visibleTitle}</h2>
-          <p className="text-xs text-slate-500">{periodPosts.length} {dateFilter === 'today' ? 'today' : dateFilter === 'week' ? 'this week' : dateFilter === 'month' ? 'this month' : 'scheduled total'}</p>
+          <h2 className="font-semibold text-slate-900">Schedule</h2>
+          <p className="text-xs text-slate-500">{periodPosts.length} {dateFilter === 'today' ? 'scheduled today' : dateFilter === 'week' ? 'scheduled this week' : dateFilter === 'month' ? 'scheduled this month' : 'scheduled posts'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[
@@ -95,13 +96,13 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
 
       <div className="flex items-center justify-between px-4 pt-4">
         <Button variant="ghost" size="sm" aria-label="Previous period" onClick={() => movePeriod(-1)}>‹</Button>
-        <div className="text-sm font-medium text-slate-700">{view === 'week' ? 'Week view' : monthTitle}</div>
+        <div className="text-sm font-semibold text-slate-800">{visibleTitle}</div>
         <Button variant="ghost" size="sm" aria-label="Next period" onClick={() => movePeriod(1)}>›</Button>
       </div>
 
       {view !== 'list' ? (
-        <div className="grid grid-cols-7 gap-1 p-4">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="py-2 text-center text-xs font-semibold text-slate-500">{day}</div>)}
+        <div className="grid grid-cols-7 gap-1 p-3">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="rounded-md bg-slate-50 py-1.5 text-center text-xs font-semibold text-slate-500">{day}</div>)}
           {visibleDates.map((date) => {
             const key = localKey(date);
             const count = byDate.get(key)?.length || 0;
@@ -114,10 +115,10 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
                 onClick={() => onSelectDate(startOfDay(date))}
                 aria-label={`${date.toLocaleDateString()}${count ? `, ${count} scheduled ${count === 1 ? 'post' : 'posts'}` : ', no scheduled posts'}`}
                 aria-pressed={selected}
-                className={`min-h-20 rounded-lg border p-2 text-left transition hover:border-indigo-300 hover:bg-indigo-50 ${selected ? 'border-indigo-500 bg-indigo-50' : 'border-transparent'} ${key === todayKey ? 'ring-1 ring-indigo-300' : ''} ${inCurrentMonth ? 'text-slate-800' : 'text-slate-400'}`}
+                className={`min-h-14 rounded-lg border p-1.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 ${selected ? 'border-indigo-500 bg-indigo-50 shadow-sm' : 'border-transparent'} ${key === todayKey ? 'ring-1 ring-indigo-300' : ''} ${inCurrentMonth ? 'text-slate-800' : 'text-slate-400'}`}
               >
-                <span className="text-sm">{date.getDate()}</span>
-                {count > 0 && <span className="mt-1 block rounded-full bg-indigo-100 px-2 py-0.5 text-center text-xs font-medium text-indigo-700">{count} {count === 1 ? 'post' : 'posts'}</span>}
+                <span className={`text-sm ${key === todayKey ? 'font-semibold text-indigo-700' : ''}`}>{date.getDate()}</span>
+                {count > 0 && <span className={`mt-1 block rounded-full px-1.5 py-0.5 text-center text-xs font-medium ${selected ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-50 text-indigo-700'}`}>{count} {count === 1 ? 'post' : 'posts'}</span>}
               </button>
             );
           })}
@@ -135,19 +136,21 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
             )];
             return <button type="button" key={post.id} onClick={() => onSelectDate(startOfDay(date))} className={`flex w-full items-center justify-between gap-4 rounded-lg border p-3 text-left hover:bg-slate-50 ${localKey(date) === localKey(selectedDate) ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200'}`}>
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-slate-800">{post.title || post.content_text || `Post #${post.id}`}</span>
+                <span className="block truncate text-sm font-medium text-slate-800">{getPostDisplayTitle(post)}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
                   {platforms.length > 0
                     ? platforms.map((platform) => (
                       <span key={platform} className="inline-flex items-center gap-1">
                         <PlatformIcon platform={platform} />
-                        <span>{platform[0].toUpperCase() + platform.slice(1)}</span>
+                        <span>{platform.toLowerCase() === 'linkedin' ? 'LinkedIn' : platform[0].toUpperCase() + platform.slice(1)}</span>
                       </span>
                     ))
                     : 'No platform information'}
                 </span>
               </span>
-              <span className="shrink-0 text-xs text-slate-500">{fmtLocal(date)}</span>
+              <time dateTime={post.scheduled_at} className="shrink-0 text-xs text-slate-500">
+                {format(date, 'EEE, d MMM · h:mm a')}
+              </time>
             </button>;
           })}
         </div>

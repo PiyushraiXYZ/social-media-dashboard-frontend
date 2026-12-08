@@ -53,7 +53,7 @@ export function BrandSettingsPage() {
   if (isLoading) {
     return (
       <>
-        <PageHeader eyebrow="Brand" title="A consistent signature." />
+        <PageHeader eyebrow="Brand settings" title="Shape your brand presence" />
         <Card><Skeleton rows={6} /></Card>
       </>
     );
@@ -62,7 +62,7 @@ export function BrandSettingsPage() {
   if (isError && error?.status !== 404) {
     return (
       <>
-        <PageHeader eyebrow="Brand" title="A consistent signature." />
+        <PageHeader eyebrow="Brand settings" title="Shape your brand presence" />
         <Alert tone="danger" title="Could not load brand profile">
           {error?.data?.detail || 'Network error'}
         </Alert>
@@ -74,22 +74,22 @@ export function BrandSettingsPage() {
     <div className="max-w-[1400px] mx-auto px-4">
       {/* Page header */}
       <PageHeader
-        eyebrow="03 / Content creation"
-        title="A consistent signature."
-        subtitle="Design your brand. Preview how AI posts will look."
+        eyebrow="Brand settings"
+        title="Shape your brand presence"
+        subtitle="Set your visual style and content preferences in one place."
       />
 
       {/* 2-column layout: Preview | Controls */}
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
 
         {/* ─── LEFT: Preview + Upload ─── */}
-        <div className="space-y-5">
+        <div className="space-y-4">
           <BrandPreview />
           <AssetUploader />
         </div>
 
         {/* ─── RIGHT: Overlay + Profile ─── */}
-        <div className="space-y-5">
+        <div className="space-y-4">
           <BrandingControls />
           <CompanyProfileForm />
         </div>

@@ -47,6 +47,7 @@ import { BrandsListPage } from '../features/brands/pages/BrandsListPage.jsx';
 
 // ⭐ Admin
 import { AdminDashboardPage } from '../features/admin/pages/AdminDashboardPage.jsx';
+import { AdminPostViewPage } from '../features/admin/pages/AdminPostViewPage.jsx';
 
 // ⭐ SuperAdmin
 import { SuperAdminDashboardPage } from '../features/superadmin/pages/SuperAdminDashboardPage.jsx';
@@ -155,7 +156,8 @@ export function AppRoutes() {
         <Route path={PATHS.brandSettings} element={<BrandSettingsPage />} />
 
         {/* ⭐ Admin */}
-        <Route path={PATHS.admin} element={<AdminDashboardPage />} />
+        <Route path={PATHS.admin} element={<AdminOnlyRoute><AdminDashboardPage /></AdminOnlyRoute>} />
+        <Route path={PATHS.adminPostView()} element={<AdminOnlyRoute><AdminPostViewPage /></AdminOnlyRoute>} />
 
         {/* ⭐ SuperAdmin */}
         <Route

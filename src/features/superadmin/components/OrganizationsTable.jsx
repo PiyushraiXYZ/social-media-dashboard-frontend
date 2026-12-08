@@ -11,8 +11,12 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 
 export function OrganizationsTable() {
-  const { data, isLoading, isError, error, refetch } =
-    useListOrganizationsQuery();
+  const { data, isLoading, isFetching, isError, error, refetch } =
+    useListOrganizationsQuery(undefined, {
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+      pollingInterval: 30_000,
+    });
 
   const [detailId, setDetailId] = useState(null);
 
@@ -26,8 +30,15 @@ export function OrganizationsTable() {
     );
   }
 
-  const orgs = data?.organizations || [];
-  const socialTotals = data?.social_totals || {};
+  const orgs = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.organizations)
+      ? data.organizations
+      : Array.isArray(data?.data?.organizations)
+        ? data.data.organizations
+        : [];
+  const totalOrganizations = data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? orgs.length;
+  const socialTotals = data?.social_totals || data?.data?.social_totals || {};
 
   const columns = [
     {
@@ -93,15 +104,15 @@ export function OrganizationsTable() {
     <div>
       <div className="mb-3 flex items-center justify-between text-xs text-slate-500">
         <span>
-          Total: {orgs.length} organizations · Platform totals:{' '}
+          Total: {totalOrganizations} organizations · Platform totals:{' '}
           {Object.entries(socialTotals).length > 0
             ? Object.entries(socialTotals)
                 .map(([k, v]) => `${k}: ${v}`)
                 .join(' · ')
             : '—'}
         </span>
-        <Button variant="ghost" size="sm" onClick={refetch}>
-          Refresh
+        <Button variant="ghost" size="sm" onClick={refetch} disabled={isFetching}>
+          {isFetching ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
 

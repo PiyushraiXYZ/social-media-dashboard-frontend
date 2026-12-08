@@ -8,6 +8,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetRecentPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
+import { getPostDisplayTitle } from '../../posts/generationUtils.js';
 
 function formatActivityTime(value) {
   const date = parseServerDate(value);
@@ -70,9 +71,8 @@ export function RecentActivity() {
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   {platform && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50"><PlatformIcon platform={platform} /></span>}
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-800">
-                      {(post.content_text || 'Untitled').slice(0, 68)}
-                      {(post.content_text || '').length > 68 ? '…' : ''}
+                    <p className="truncate text-sm font-medium text-slate-800" title={getPostDisplayTitle(post)}>
+                      {getPostDisplayTitle(post)}
                     </p>
                     {(post.updated_at || post.created_at) && <time dateTime={post.updated_at || post.created_at} className="mt-1 block text-xs text-slate-500">{formatActivityTime(post.updated_at || post.created_at)}</time>}
                   </div>

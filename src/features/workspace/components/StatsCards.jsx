@@ -1,12 +1,16 @@
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { CalendarClock, CircleCheck, CircleAlert, Clock3, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { PATHS } from '../../../routes/routePaths.js';
 
 export function StatsCards({ stats }) {
+  const navigate = useNavigate();
 
   const items = [
     {
       label: 'Scheduled',
       value: stats?.scheduled,
+      filter: 'scheduled',
       hint: 'Upcoming posts',
       color: 'text-indigo-600',
       icon: CalendarClock,
@@ -16,6 +20,7 @@ export function StatsCards({ stats }) {
     {
       label: 'Published',
       value: stats?.posted,
+      filter: 'posted',
       hint: 'Successfully live',
       color: 'text-emerald-600',
       icon: CircleCheck,
@@ -25,6 +30,7 @@ export function StatsCards({ stats }) {
     {
       label: 'Failed',
       value: stats?.failed,
+      filter: 'failed',
       hint: 'Needs attention',
       color: 'text-red-600',
       icon: CircleAlert,
@@ -34,6 +40,7 @@ export function StatsCards({ stats }) {
     {
       label: 'Expired posts',
       value: stats?.expired,
+      filter: 'expired',
       hint: 'Past their scheduled time',
       color: 'text-orange-600',
       icon: Clock3,
@@ -43,9 +50,10 @@ export function StatsCards({ stats }) {
     {
       label: 'Awaiting Approval',
       value:
-        stats?.awaiting_hr_approval != null && stats?.awaiting_admin_approval != null
-          ? stats.awaiting_hr_approval + stats.awaiting_admin_approval
+        stats?.awaiting_hr_approval != null || stats?.awaiting_admin_approval != null
+          ? Number(stats?.awaiting_hr_approval || 0) + Number(stats?.awaiting_admin_approval || 0)
           : undefined,
+      filter: 'approval',
       hint: 'Pending review',
       color: 'text-amber-600',
       icon: ShieldCheck,
@@ -57,7 +65,12 @@ export function StatsCards({ stats }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       {items.map((i) => (
-      <Card key={i.label} className={`border-t-2 ${i.accent} transition duration-200 hover:-translate-y-0.5 hover:shadow-md`}>
+      <Card
+        key={i.label}
+        onClick={() => navigate(PATHS.posts, { state: { filter: i.filter } })}
+        ariaLabel={`View ${i.label.toLowerCase()} posts`}
+        className={`border-t-2 ${i.accent}`}
+      >
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="text-sm font-medium text-slate-600">{i.label}</div>
@@ -69,7 +82,10 @@ export function StatsCards({ stats }) {
               <i.icon size={19} aria-hidden="true" />
             </span>
           </div>
-          <div className="mt-2 text-xs text-slate-500">{i.hint}</div>
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>{i.hint}</span>
+            <span className="font-semibold text-indigo-600">View posts →</span>
+          </div>
         </Card>
       ))}
     </div>

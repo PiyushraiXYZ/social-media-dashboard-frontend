@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
-import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
@@ -21,6 +20,18 @@ const POSITIONS = [
   'bottom-center',
   'bottom-right',
 ];
+
+const POSITION_LABELS = {
+  'top-left': 'Top left',
+  'top-center': 'Top center',
+  'top-right': 'Top right',
+  'center-left': 'Middle left',
+  center: 'Center',
+  'center-right': 'Middle right',
+  'bottom-left': 'Bottom left',
+  'bottom-center': 'Bottom center',
+  'bottom-right': 'Bottom right',
+};
 
 const POSITION_CLASSES = {
   'top-left': 'items-start justify-start',
@@ -97,12 +108,12 @@ export function BrandingEditorPage() {
 
       setFeedback({
         tone: 'success',
-        message: 'Overlay settings saved ✅',
+        message: 'Your changes have been saved.',
       });
-    } catch (err) {
+    } catch {
       setFeedback({
         tone: 'danger',
-        message: err?.data?.detail || 'Save failed',
+        message: 'We couldn’t save your changes. Please try again.',
       });
     }
   };
@@ -116,16 +127,16 @@ export function BrandingEditorPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="03 / Content creation · Image branding"
-        title="Make it unmistakably yours."
-        subtitle={`Post #${postId} · Customize the text overlay on your final media.`}
-        actions={
-          <Button variant="ghost" onClick={() => navigate(`/posts/${postId}/edit`)}>
-            Back to editor
-          </Button>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Post design</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Customize your post image</h1>
+          <p className="mt-1 text-sm text-slate-500">Add a message to your image and choose where it appears.</p>
+        </div>
+        <Button variant="ghost" onClick={() => navigate(`/posts/${postId}/edit`)}>
+          Back to editor
+        </Button>
+      </div>
 
       {feedback && (
         <div className="mb-4">
@@ -133,12 +144,13 @@ export function BrandingEditorPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
         {/* ─── LEFT: Live Preview ─── */}
         <div className="lg:col-span-2">
           <Card
-            title="Final media"
-            subtitle="Layered preview · Custom text overlay"
+            title="Live preview"
+            subtitle="See how your image will look with your changes."
+            className="border-indigo-100"
           >
             {isLoading && (
               <div className="text-sm text-slate-500">Loading…</div>
@@ -154,11 +166,12 @@ export function BrandingEditorPage() {
             {postMediaUrl && (
               <div className="space-y-4">
                 {/* Live preview canvas */}
-                <div className="relative w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+                <div className="rounded-xl bg-gradient-to-br from-indigo-100 via-slate-100 to-violet-100 p-1">
+                <div className="relative w-full overflow-hidden rounded-lg border border-white bg-slate-900">
                   {/* Base image */}
                   <img
                     src={postMediaUrl}
-                    alt="post media"
+                    alt="Post image preview"
                     className="block w-full"
                   />
 
@@ -205,94 +218,46 @@ export function BrandingEditorPage() {
                     </div>
                   )}
                 </div>
+                </div>
 
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    variant="ghost"
+                    variant="subtle"
                     size="sm"
                     onClick={handleReset}
                   >
                     Reset changes
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => navigate(`/posts/${postId}/edit`)}
-                  >
-                    Back to editor
                   </Button>
                 </div>
               </div>
             )}
           </Card>
 
-          {/* Media layers info */}
-          {postMediaUrl && (
-            <Card title="Media layers" className="mt-4">
-              <ul className="space-y-2 text-sm">
-                <li className="flex justify-between">
-                  <span className="text-slate-700">
-                    Custom text · {overlayText || '—'}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {overlayPosition} · {overlaySize} px
-                  </span>
-                </li>
-                <li className="flex justify-between">
-                  <span className="text-slate-700">
-                    Logo · {profile.brand_name || 'Brand logo'}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {logoUrl ? 'Applied' : 'Not set'}
-                  </span>
-                </li>
-                <li className="flex justify-between">
-                  <span className="text-slate-700">
-                    Footer · Brand footer
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {footerUrl ? 'Applied' : 'Not set'}
-                  </span>
-                </li>
-              </ul>
-
-              <div className="mt-4 rounded-lg border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-800">
-                💡 <strong>Logo & footer settings</strong> are managed in{' '}
-                <button
-                  className="font-medium underline"
-                  onClick={() => navigate(PATHS.brandSettings)}
-                >
-                  Brand Settings
-                </button>
-                . Changes there apply to all your posts.
-              </div>
-            </Card>
-          )}
         </div>
 
         {/* ─── RIGHT: Overlay Controls Only ─── */}
-        <div>
-          <Card title="Text overlay" subtitle="Customize text on this post only.">
-            <div className="space-y-4">
+        <div className="space-y-3 self-start lg:sticky lg:top-4">
+          <Card title="Image text" subtitle="Add a short message to your image." className="border-indigo-100">
+            <div className="space-y-3">
               {/* Text input */}
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  Custom text
+                  Message
                 </label>
                 <input
                   type="text"
                   className="input"
                   value={overlayText}
                   onChange={(e) => setOverlayText(e.target.value)}
-                  placeholder="Build. Learn. Grow."
+                  placeholder="e.g. Build. Learn. Grow."
                 />
               </div>
 
               {/* Position */}
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  Text position
+                  Placement
                 </label>
                 <select
                   className="input"
@@ -301,22 +266,23 @@ export function BrandingEditorPage() {
                 >
                   {POSITIONS.map((p) => (
                     <option key={p} value={p}>
-                      {p}
+                      {POSITION_LABELS[p]}
                     </option>
                   ))}
                 </select>
               </div>
 
-              {/* Text size */}
+              {/* Message size */}
               <div>
                 <label className="mb-1 block text-sm font-medium text-slate-700">
-                  Text size · text_size
+                  Message size (px)
                 </label>
                 <input
                   type="number"
                   className="input"
                   min={10}
                   max={120}
+                  aria-label="Message size in pixels"
                   value={overlaySize}
                   onChange={(e) => setOverlaySize(e.target.value)}
                 />
@@ -329,36 +295,21 @@ export function BrandingEditorPage() {
                   disabled={savingOverlay}
                   className="flex-1 justify-center"
                 >
-                  {savingOverlay ? 'Saving…' : 'Save overlay'}
+                  {savingOverlay ? 'Saving…' : 'Save changes'}
                 </Button>
                 <Button variant="ghost" onClick={handleReset}>
                   Reset
                 </Button>
               </div>
 
-              <div className="text-xs text-slate-500">
-                Overlay text is <strong>post-specific</strong>. It doesn't
-                affect other posts.
-              </div>
             </div>
           </Card>
-
-          {/* Info card: Where to change logo/footer */}
-          <Card title="Want to change logo or footer?" className="mt-4">
-            <p className="text-xs text-slate-600">
-              Logo and footer are managed globally in{' '}
-              <strong>Brand Settings</strong>. Update them once and they
-              apply to all your posts.
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-3"
-              onClick={() => navigate(PATHS.brandSettings)}
-            >
-              Open Brand Settings →
-            </Button>
-          </Card>
+          <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2.5 text-sm text-indigo-900">
+            Your logo and footer are managed in{' '}
+            <button className="font-semibold underline underline-offset-2" onClick={() => navigate(PATHS.brandSettings)}>
+              Brand settings
+            </button>.
+          </div>
         </div>
       </div>
     </>

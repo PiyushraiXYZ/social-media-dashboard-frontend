@@ -40,4 +40,30 @@ describe('generate post request payload', () => {
       generate_image: false,
     })).toEqual({ platforms: ['linkedin'], generate_image: false });
   });
+
+  it('trims and includes regeneration feedback without mixing it with creative direction', () => {
+    expect(buildGeneratePostPayload({
+      post_id: 63,
+      generate_image: false,
+      creative_direction: 'Keep the original tone',
+      regeneration_feedback: '  Make the opening shorter.  ',
+    })).toEqual({
+      creative_direction: 'Keep the original tone',
+      regeneration_feedback: 'Make the opening shorter.',
+      post_id: 63,
+      generate_image: false,
+    });
+  });
+
+  it('omits blank regeneration feedback for initial generation and first regeneration', () => {
+    expect(buildGeneratePostPayload({
+      post_id: 63,
+      generate_image: true,
+      regeneration_feedback: '  ',
+    })).toEqual({ post_id: 63, generate_image: true });
+    expect(buildGeneratePostPayload({
+      title: 'First draft',
+      generate_image: true,
+    })).toEqual({ title: 'First draft', generate_image: true });
+  });
 });

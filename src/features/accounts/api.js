@@ -31,6 +31,14 @@ export const accountsApi = apiClient.injectEndpoints({
       ],
     }),
 
+    disconnectPlatformAccount: b.mutation({
+      query: (accountId) => ({
+        url: `/platforms/accounts/${accountId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Account'],
+    }),
+
     // ─── OAUTH CONNECT ───
     // If brandId provided → brand-scoped OAuth
     // Otherwise → user-scoped (legacy fallback)
@@ -59,7 +67,8 @@ export const accountsApi = apiClient.injectEndpoints({
 export const {
   useGetPlatformStatusQuery,
   useGetPlatformAccountsQuery,
-  useGetBrandSocialAccountsQuery,        // ⭐ NEW
+  useGetBrandSocialAccountsQuery,
+  useDisconnectPlatformAccountMutation,
   useLazyConnectFacebookQuery,
   useLazyConnectLinkedInQuery,
 } = accountsApi;

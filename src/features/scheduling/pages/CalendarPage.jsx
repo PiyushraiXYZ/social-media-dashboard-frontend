@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { CalendarMonth } from '../components/CalendarMonth.jsx';
 import { ScheduleSidebar } from '../components/ScheduleSidebar.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
@@ -33,17 +32,17 @@ export function CalendarPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="05 / Scheduling · Calendar"
-        title="Give your content a place in the week."
-        subtitle="Plan publication times, then check each destination's readiness."
-      />
+      <div className="mb-4">
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-600">Calendar</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">Content calendar</h1>
+        <p className="mt-1 text-sm text-slate-500">Plan and review your scheduled posts.</p>
+      </div>
       {isError && <Alert tone="danger" title="Could not load calendar posts">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
-      {isLoading ? <Skeleton rows={6} /> : <div className="grid gap-4 lg:grid-cols-4">
+      {isLoading ? <Skeleton rows={6} /> : <div className="-mt-1 grid items-start gap-3 lg:grid-cols-4">
         <div className="lg:col-span-3">
           <CalendarMonth posts={scheduledPosts} selectedDate={selectedDate} onSelectDate={selectDate} month={month} onMonthChange={setMonth} view={view} onViewChange={setView} dateFilter={dateFilter} onDateFilterChange={setDateFilter} onToday={goToToday} />
         </div>
-        <ScheduleSidebar date={selectedDate} posts={selectedPosts} timezone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'} />
+        <ScheduleSidebar date={selectedDate} posts={selectedPosts} />
       </div>}
     </>
   );

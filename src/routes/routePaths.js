@@ -51,6 +51,7 @@ export const PATHS = {
 
   // ─── Admin ───
   admin: '/admin',
+  adminPostView: (id = ':postId') => `/admin/posts/${id}/view`,
 
   // ─── SuperAdmin ───
   superadmin: '/superadmin',

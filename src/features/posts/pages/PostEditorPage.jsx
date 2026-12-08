@@ -24,6 +24,16 @@ import {
 } from '../captionUtils.js';
 import { getPostGenerationTitle } from '../generationUtils.js';
 
+const MAX_REGENERATION_FEEDBACK_LENGTH = 1000;
+
+function getSavedRegenerationFeedback(postId) {
+  try {
+    return localStorage.getItem(`post-regeneration-feedback:${postId}`) || '';
+  } catch {
+    return '';
+  }
+}
+
 function getActionErrorMessage(error, fallback) {
   const detail = error?.data?.detail;
   if (Array.isArray(detail)) {
@@ -52,8 +62,14 @@ export function PostEditorPage() {
   const [saveError, setSaveError] = useState('');
   const [titlePromptOpen, setTitlePromptOpen] = useState(false);
   const [regenerationTitle, setRegenerationTitle] = useState('');
+  const [regenerationFeedback, setRegenerationFeedback] = useState(() => getSavedRegenerationFeedback(postId));
+  const [savedRegenerationFeedback, setSavedRegenerationFeedback] = useState(() => getSavedRegenerationFeedback(postId));
+  const [regenerationFeedbackError, setRegenerationFeedbackError] = useState('');
+  const [showRegenerationFeedbackForm, setShowRegenerationFeedbackForm] = useState(true);
+  const [showOriginalTitleInput, setShowOriginalTitleInput] = useState(false);
   const [titlePromptError, setTitlePromptError] = useState('');
   const [pendingGenerateImage, setPendingGenerateImage] = useState(true);
+  const [isStartingRegeneration, setIsStartingRegeneration] = useState(false);
   const initializedCaptionLocation = useRef(null);
   const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
   const [generatePost, { isLoading: isRegenerating }] = useGeneratePostMutation();
@@ -65,6 +81,7 @@ export function PostEditorPage() {
     error,
   } = useGetPostQuery(postId, {
     skip: !postId,
+    refetchOnMountOrArgChange: true,
   });
 
 
@@ -95,6 +112,16 @@ export function PostEditorPage() {
 
     return response;
   }, [response]);
+  const isAiGeneratedPost = post?.ai_generated === true
+    || location.state?.aiGenerated === true
+    || ['ai', 'ai_generated'].includes(String(post?.trigger_type || post?.creation_source || '').toLowerCase())
+    || (() => {
+      try {
+        return localStorage.getItem(`post-creation-source:${postId}`) === 'ai';
+      } catch {
+        return false;
+      }
+    })();
   const generatedCaption = typeof location.state?.generatedCaption === 'string'
     ? location.state.generatedCaption
     : null;
@@ -364,6 +391,13 @@ export function PostEditorPage() {
       ? post.status
       : 'Draft';
 
+  const normalizedPostStatus = String(postStatus).trim().toLowerCase().replaceAll('_', ' ');
+  const friendlyPostStatus = normalizedPostStatus.startsWith('awaiting ')
+    ? normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR')
+    : normalizedPostStatus.startsWith('pending ')
+      ? normalizedPostStatus.replace(/^pending/, 'awaiting').replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR')
+      : normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR');
+
   const scheduledAt =
     post.scheduled_at ||
     post.schedule_at ||
@@ -402,14 +436,27 @@ export function PostEditorPage() {
     if (await saveCaption()) navigate(path);
   };
 
-  const startRegeneration = async (generateImage, suppliedTitle = '') => {
+  const startRegeneration = async (generateImage, suppliedTitle = '', suppliedFeedback = '') => {
     setSaveError('');
     setTitlePromptError('');
+    const requiresFeedback = Number(post?.regeneration_count || 0) >= 1;
+    const trimmedFeedback = suppliedFeedback.trim();
+    if ((requiresFeedback && !trimmedFeedback) || (trimmedFeedback && savedRegenerationFeedback !== trimmedFeedback)) {
+      setTitlePromptError('Save your feedback before regenerating the draft.');
+      return;
+    }
+    if (countCaptionCharacters(trimmedFeedback) > MAX_REGENERATION_FEEDBACK_LENGTH) {
+      setTitlePromptError(`Feedback must be ${MAX_REGENERATION_FEEDBACK_LENGTH} characters or fewer.`);
+      return;
+    }
+
+    setIsStartingRegeneration(true);
     try {
       const request = {
         post_id: Number(post?.id || postId),
         generate_image: Boolean(generateImage),
         ...(suppliedTitle.trim() ? { title: suppliedTitle.trim() } : {}),
+        ...(trimmedFeedback ? { regeneration_feedback: savedRegenerationFeedback } : {}),
       };
       const response = await generatePost(request).unwrap();
       if (!response?.task_id) {
@@ -445,30 +492,63 @@ export function PostEditorPage() {
       const message = getActionErrorMessage(error, 'Could not regenerate this post.');
       setSaveError(message);
       if (titlePromptOpen) setTitlePromptError(message);
+    } finally {
+      setIsStartingRegeneration(false);
     }
   };
 
   const prepareRegeneration = (generateImage) => {
     setSaveError('');
     setTitlePromptError('');
+    setRegenerationFeedbackError('');
     const status = String(post?.status || '').trim().toLowerCase();
     if (status !== 'draft') {
       setSaveError(`Only draft posts can be regenerated. This post has status “${post?.status || 'unknown'}”.`);
       return;
     }
     const title = getOriginalGenerationTitle(postId, post);
+    const requiresFeedback = Number(post?.regeneration_count || 0) >= 1;
     if (!title) {
       setPendingGenerateImage(generateImage);
-      setRegenerationTitle('');
+      setShowOriginalTitleInput(!title);
+      setRegenerationTitle(title || '');
+      setTitlePromptError('');
       setTitlePromptOpen(true);
       return;
     }
     const titleStoredOnPost = typeof post?.generation_title === 'string' && post.generation_title.trim();
-    startRegeneration(generateImage, titleStoredOnPost ? '' : title);
+    if ((requiresFeedback && !savedRegenerationFeedback)
+      || (regenerationFeedback.trim() && savedRegenerationFeedback !== regenerationFeedback.trim())) {
+      setRegenerationFeedbackError(requiresFeedback
+        ? 'Save your feedback before regenerating the draft.'
+        : 'Save your optional feedback to include it with the AI regeneration.');
+      return;
+    }
+    startRegeneration(generateImage, titleStoredOnPost ? '' : title, savedRegenerationFeedback);
   };
 
   const regeneratePost = () => prepareRegeneration(true);
   const regenerateCaption = () => prepareRegeneration(false);
+
+  const saveRegenerationFeedback = () => {
+    const feedback = regenerationFeedback.trim();
+    if (!feedback) {
+      setRegenerationFeedbackError('Enter feedback before saving.');
+      return;
+    }
+    if (countCaptionCharacters(feedback) > MAX_REGENERATION_FEEDBACK_LENGTH) {
+      setRegenerationFeedbackError(`Feedback must be ${MAX_REGENERATION_FEEDBACK_LENGTH} characters or fewer.`);
+      return;
+    }
+    try {
+      localStorage.setItem(`post-regeneration-feedback:${postId}`, feedback);
+      setRegenerationFeedback(feedback);
+      setSavedRegenerationFeedback(feedback);
+      setRegenerationFeedbackError('');
+    } catch {
+      setRegenerationFeedbackError('Could not save feedback in this browser. Please try again.');
+    }
+  };
 
   function getOriginalGenerationTitle(id, currentPost) {
     const savedTitle = localStorage.getItem(`post-generation-title:${id}`);
@@ -492,9 +572,9 @@ export function PostEditorPage() {
 
   const tabItems = platforms.map((platform) => ({
     value: platform,
-    label:
-      platform.charAt(0).toUpperCase() +
-      platform.slice(1),
+    label: platform.toLowerCase() === 'linkedin'
+      ? 'LinkedIn'
+      : platform.charAt(0).toUpperCase() + platform.slice(1),
   }));
 
 
@@ -504,24 +584,20 @@ export function PostEditorPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow="03 / Content creation · Generated → Draft"
-        title="Give your idea its final shape."
-        subtitle={
-          `Post #${postId} · ${postTitle} · ` +
-          `Edit each destination's caption before review.`
-        }
-        actions={
-          <div className="flex gap-2">
-            <Button variant="ghost" onClick={regeneratePost} disabled={isRegenerating || isLoading}>
-              {isRegenerating ? 'Regenerating…' : 'Regenerate post'}
-            </Button>
-            <Button onClick={openBrandingEditor}>
-              Open branding editor
-            </Button>
-          </div>
-        }
-      />
+      <div className="space-y-4">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-600">Post editor</p>
+          <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-slate-900">{postTitle}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500">Review your content, tailor the caption for each platform, and get your post ready to publish.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={regeneratePost} disabled={isRegenerating || isStartingRegeneration || isLoading || (isAiGeneratedPost && showRegenerationFeedbackForm && regenerationFeedback.trim() && (savedRegenerationFeedback !== regenerationFeedback.trim() || countCaptionCharacters(regenerationFeedback.trim()) > MAX_REGENERATION_FEEDBACK_LENGTH)) || (Number(post?.regeneration_count || 0) >= 1 && (!showRegenerationFeedbackForm || !savedRegenerationFeedback))}>
+            {isRegenerating || isStartingRegeneration ? 'Regenerating…' : 'Regenerate post'}
+          </Button>
+          <Button onClick={openBrandingEditor}>Edit branding</Button>
+        </div>
+      </section>
 
       {location.state?.regenerationComplete && (
         <div className="mb-4">
@@ -529,7 +605,7 @@ export function PostEditorPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 lg:grid-cols-3">
 
         {/* ─────────────────────────────────────
             LEFT: CONTENT EDITOR
@@ -537,12 +613,72 @@ export function PostEditorPage() {
 
         <div className="lg:col-span-2">
 
-          <Card title="Content editor">
+          <Card title="Your post content" subtitle="Choose a platform to review and edit its caption." className="h-full">
 
             {saveError && (
               <Alert tone="danger" title="Could not complete action">
                 {saveError}
               </Alert>
+            )}
+
+            {(isAiGeneratedPost || Number(post?.regeneration_count || 0) >= 1) && showRegenerationFeedbackForm && (
+              <div className="mb-4 rounded-lg border border-brand-100 bg-brand-50/60 p-4">
+                <label htmlFor="regeneration-feedback-inline" className="block text-sm font-medium text-slate-800">
+                  {Number(post?.regeneration_count || 0) >= 1 ? 'Feedback for your next draft' : 'Optional feedback for your first refinement'}
+                </label>
+                <p className="mt-1 text-sm text-slate-500">Tell the AI what to improve, then save it to include with your next regeneration. You can regenerate without feedback this first time.</p>
+                <textarea
+                  id="regeneration-feedback-inline"
+                  aria-label="Regeneration feedback"
+                  rows={3}
+                  maxLength={MAX_REGENERATION_FEEDBACK_LENGTH}
+                  value={regenerationFeedback}
+                  onChange={(event) => {
+                    setRegenerationFeedback(event.target.value);
+                    setRegenerationFeedbackError('');
+                  }}
+                  placeholder="For example: Make the opening shorter and add a clear call to action."
+                  className="input mt-3 w-full resize-y"
+                />
+                <div className="mt-1 flex items-center justify-between gap-3">
+                  <span role={regenerationFeedbackError ? 'alert' : undefined} className="text-xs text-red-600">
+                    {regenerationFeedbackError}
+                  </span>
+                  <span className="ml-auto text-xs text-slate-500" aria-live="polite">
+                    {countCaptionCharacters(regenerationFeedback)} / {MAX_REGENERATION_FEEDBACK_LENGTH}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <span className="text-xs font-medium text-emerald-700" role="status">
+                    {savedRegenerationFeedback && savedRegenerationFeedback === regenerationFeedback.trim() ? 'Saved for this draft' : ''}
+                  </span>
+                  <div className="flex gap-2">
+                  <Button
+                    variant="ghost"
+                    disabled={isRegenerating || isStartingRegeneration}
+                    onClick={() => {
+                      setRegenerationFeedback(savedRegenerationFeedback);
+                      setRegenerationFeedbackError('');
+                      setShowRegenerationFeedbackForm(false);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    disabled={isRegenerating || isStartingRegeneration || !regenerationFeedback.trim() || countCaptionCharacters(regenerationFeedback.trim()) > MAX_REGENERATION_FEEDBACK_LENGTH || savedRegenerationFeedback === regenerationFeedback.trim()}
+                    onClick={saveRegenerationFeedback}
+                  >
+                    {savedRegenerationFeedback && savedRegenerationFeedback === regenerationFeedback.trim() ? 'Saved' : 'Save feedback'}
+                  </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {(isAiGeneratedPost || Number(post?.regeneration_count || 0) >= 1) && !showRegenerationFeedbackForm && (
+              <Button variant="ghost" className="mb-4" onClick={() => setShowRegenerationFeedbackForm(true)}>
+                Add regeneration feedback
+              </Button>
             )}
 
             {platforms.length > 0 ? (
@@ -577,23 +713,7 @@ export function PostEditorPage() {
             )}
 
 
-            <div className="mt-4 flex flex-wrap gap-2">
-
-              <Button
-                variant="ghost"
-                disabled={isSaving}
-                onClick={() => saveAndNavigate(PATHS.posts)}
-              >
-                Back to posts
-              </Button>
-
-              <Button
-                variant="ghost"
-                disabled={isSaving}
-                onClick={() => saveAndNavigate(`/posts/${postId}/branding`)}
-              >
-                Edit branding
-              </Button>
+            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
 
               <Button
                 variant="ghost"
@@ -605,7 +725,7 @@ export function PostEditorPage() {
 
               <Button
                 variant="ghost"
-                disabled={isSaving || isRegenerating}
+                disabled={isSaving || isRegenerating || isStartingRegeneration || (isAiGeneratedPost && showRegenerationFeedbackForm && regenerationFeedback.trim() && (savedRegenerationFeedback !== regenerationFeedback.trim() || countCaptionCharacters(regenerationFeedback.trim()) > MAX_REGENERATION_FEEDBACK_LENGTH)) || (Number(post?.regeneration_count || 0) >= 1 && (!showRegenerationFeedbackForm || !savedRegenerationFeedback))}
                 onClick={regenerateCaption}
               >
                 {isRegenerating ? 'Regenerating caption…' : 'Regenerate caption'}
@@ -617,6 +737,14 @@ export function PostEditorPage() {
                 onClick={() => saveAndNavigate(PATHS.scheduleDateTime(postId))}
               >
                 Schedule post
+              </Button>
+
+              <Button
+                variant="subtle"
+                disabled={isSaving}
+                onClick={() => saveAndNavigate(PATHS.posts)}
+              >
+                Back to posts
               </Button>
 
               <Button
@@ -637,11 +765,11 @@ export function PostEditorPage() {
             RIGHT: MEDIA + STATUS
         ───────────────────────────────────── */}
 
-        <div className="space-y-4">
+        <div className="space-y-3">
 
           {/* MEDIA */}
 
-          <Card title="Media and branding">
+          <Card title="Post image" subtitle="Preview your creative and adjust its branding.">
 
             {isValidImageUrl ? (
               <div>
@@ -702,11 +830,11 @@ export function PostEditorPage() {
 
           {/* STATUS */}
 
-          <Card title="Post status">
+          <Card title="Publishing details">
 
-            <ul className="space-y-3 text-sm">
+            <ul className="-my-2 divide-y divide-slate-100 text-sm">
 
-              <li className="flex items-center justify-between gap-4">
+              <li className="flex items-center justify-between gap-4 py-2.5 first:pt-0">
 
                 <span className="text-slate-600">
                   Status
@@ -714,21 +842,22 @@ export function PostEditorPage() {
 
                 <StatusBadge
                   status={postStatus}
+                  label={friendlyPostStatus}
                 />
 
               </li>
 
 
-              <li className="flex items-start justify-between gap-4">
+              <li className="flex items-start justify-between gap-4 py-2.5">
 
                 <span className="text-slate-600">
-                  Platforms
+                  Publishing to
                 </span>
 
                 <span className="text-right text-slate-800">
 
                   {platforms.length > 0
-                    ? platforms.join(', ')
+                    ? platforms.map((platform) => platform.toLowerCase() === 'linkedin' ? 'LinkedIn' : platform.charAt(0).toUpperCase() + platform.slice(1)).join(', ')
                     : 'None'}
 
                 </span>
@@ -737,10 +866,10 @@ export function PostEditorPage() {
 
 
               {scheduledAt && (
-                <li className="flex items-start justify-between gap-4">
+                <li className="flex items-start justify-between gap-4 py-2.5 last:pb-0">
 
                   <span className="text-slate-600">
-                    Scheduled
+                    Scheduled for
                   </span>
 
                   <span className="text-right text-xs text-slate-800">
@@ -753,20 +882,6 @@ export function PostEditorPage() {
               )}
 
 
-              {post.id && (
-                <li className="flex items-center justify-between gap-4">
-
-                  <span className="text-slate-600">
-                    Post ID
-                  </span>
-
-                  <span className="text-slate-800">
-                    {post.id}
-                  </span>
-
-                </li>
-              )}
-
             </ul>
 
           </Card>
@@ -774,29 +889,34 @@ export function PostEditorPage() {
         </div>
 
       </div>
+      </div>
       <Modal
         open={titlePromptOpen}
-        onClose={() => !isRegenerating && setTitlePromptOpen(false)}
-        title="Enter the original generation title"
+        onClose={() => !(isRegenerating || isStartingRegeneration) && setTitlePromptOpen(false)}
+        title={showOriginalTitleInput ? 'Enter the original generation title' : 'Guide your next draft'}
         footer={(
           <>
-            <Button variant="ghost" disabled={isRegenerating} onClick={() => setTitlePromptOpen(false)}>Cancel</Button>
-            <Button disabled={isRegenerating || !regenerationTitle.trim()} onClick={() => startRegeneration(pendingGenerateImage, regenerationTitle)}>
-              {isRegenerating ? 'Starting…' : 'Regenerate'}
+            <Button variant="ghost" disabled={isRegenerating || isStartingRegeneration} onClick={() => setTitlePromptOpen(false)}>Cancel</Button>
+            <Button
+              disabled={isRegenerating || isStartingRegeneration || (showOriginalTitleInput && !regenerationTitle.trim()) || (Number(post?.regeneration_count || 0) >= 1 && (!regenerationFeedback.trim() || countCaptionCharacters(regenerationFeedback.trim()) > MAX_REGENERATION_FEEDBACK_LENGTH))}
+              onClick={() => startRegeneration(pendingGenerateImage, regenerationTitle, regenerationFeedback)}
+            >
+              {isRegenerating || isStartingRegeneration ? 'Starting…' : 'Regenerate'}
             </Button>
           </>
         )}
       >
-        <p className="mb-3 text-sm text-slate-600">This older draft has no saved original title. Enter the topic used for its first generation. The caption will not be used as a substitute.</p>
+        {showOriginalTitleInput && <p className="mb-3 text-sm text-slate-600">This older draft has no saved original title. Enter the topic used for its first generation. The caption will not be used as a substitute.</p>}
+        {Number(post?.regeneration_count || 0) >= 1 && <p className="mb-3 text-sm text-slate-600">Your feedback will guide the regenerated draft.</p>}
         {titlePromptError && <Alert tone="danger" title="Could not regenerate post">{titlePromptError}</Alert>}
-        <Input
+        {showOriginalTitleInput && <Input
           autoFocus
           aria-label="Original title or topic"
           label="Original title or topic"
           value={regenerationTitle}
           maxLength={500}
           onChange={(event) => setRegenerationTitle(event.target.value)}
-        />
+        />}
       </Modal>
     </>
   );

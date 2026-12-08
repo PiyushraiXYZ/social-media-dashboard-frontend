@@ -8,7 +8,9 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
+import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import {
+  useDisconnectPlatformAccountMutation,
   useGetBrandSocialAccountsQuery,
   useLazyConnectFacebookQuery,
   useLazyConnectLinkedInQuery,
@@ -39,6 +41,10 @@ export function SocialAccountsPage() {
 
   const [feedback, setFeedback] = useState(null);
   const [connecting, setConnecting] = useState(null);
+  const [disconnectTarget, setDisconnectTarget] = useState(null);
+  const [disconnectingAccountId, setDisconnectingAccountId] = useState(null);
+  const [disconnectError, setDisconnectError] = useState('');
+  const [disconnectAccount] = useDisconnectPlatformAccountMutation();
 
   /**
    * Handle Connect / Reconnect buttons.
@@ -130,33 +136,67 @@ export function SocialAccountsPage() {
     }
   };
 
+  const handleDisconnect = async () => {
+    if (disconnectTarget?.account?.id == null) return;
+    const { account, platform } = disconnectTarget;
+    setDisconnectError('');
+    setConnecting(null);
+    setDisconnectingAccountId(account.id);
+    try {
+      await disconnectAccount(account.id).unwrap();
+      setDisconnectTarget(null);
+      setFeedback({
+        tone: 'success',
+        message: `${platform.label} account disconnected from SocialDesk.`,
+      });
+      void refetch();
+    } catch (err) {
+      const detail = err?.data?.detail;
+      setDisconnectError(
+        typeof detail === 'string'
+          ? detail
+          : Array.isArray(detail)
+            ? detail.map((item) => item?.msg || item?.message || String(item)).join(' ')
+            : err?.error || 'Could not disconnect this account. Please try again.'
+      );
+    } finally {
+      setDisconnectingAccountId(null);
+    }
+  };
+
   const platforms = [
     {
       key: 'facebook',
       label: 'Facebook Page',
       description: 'Publish to a Facebook Page you manage.',
+      connectLabel: 'Connect Facebook',
+      iconStyle: 'bg-blue-50 text-blue-700',
     },
     {
       key: 'instagram',
       label: 'Instagram Business',
       description: 'Publish to a Business or Creator account.',
+      connectLabel: 'Connect Instagram',
+      iconStyle: 'bg-fuchsia-50 text-fuchsia-700',
     },
     {
       key: 'linkedin',
-      label: 'LinkedIn Member',
+      label: 'LinkedIn profile',
       description: 'Publish to your LinkedIn profile.',
+      connectLabel: 'Connect LinkedIn',
+      iconStyle: 'bg-sky-50 text-sky-700',
     },
   ];
 
   return (
     <>
       <PageHeader
-        eyebrow="02 / Account Connections"
-        title="Your publishing destinations."
+        eyebrow="SOCIAL ACCOUNTS"
+        title="Connect your social accounts"
         subtitle={
           activeBrand
-            ? `Managing accounts for ${activeBrand.name}`
-            : 'Manage connected identities and check their readiness before every publish.'
+            ? `Manage publishing channels for ${activeBrand.name}.`
+            : 'Connect the channels where you want to publish.'
         }
         actions={
           <Button
@@ -211,30 +251,25 @@ export function SocialAccountsPage() {
 
       {/* ⭐ Platform cards */}
       {activeBrand && data && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid items-start gap-4 lg:grid-cols-3">
           {platforms.map((p) => {
-            // Backend returns arrays per platform
-            const accountList = data?.accounts?.[p.key] || [];
-            const acc = accountList[0] || { connected: false };
-            const isConnected = Boolean(acc.connected);
+            const accountList = Array.isArray(data?.accounts?.[p.key]) ? data.accounts[p.key] : [];
+            const connectedAccounts = accountList.filter((account) => Boolean(account?.connected));
+            const isConnected = connectedAccounts.length > 0;
             const isLoadingThis = connecting === p.key;
 
             return (
               <Card key={p.key}>
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="grid h-10 w-10 place-items-center rounded-lg bg-slate-100">
+                    <div className={`grid h-11 w-11 place-items-center rounded-xl ${p.iconStyle}`}>
                       <PlatformIcon platform={p.key} size={20} />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-semibold text-slate-800">
                         {p.label}
                       </div>
-                      <div className="text-xs text-slate-500">
-                        {isConnected
-                          ? acc.name || acc.username || 'Connected'
-                          : 'Not connected'}
-                      </div>
+                      {isConnected && <div className="truncate text-xs text-slate-500">{connectedAccounts.length} connected {connectedAccounts.length === 1 ? 'account' : 'accounts'}</div>}
                     </div>
                   </div>
                   <Badge tone={isConnected ? 'success' : 'neutral'}>
@@ -242,20 +277,45 @@ export function SocialAccountsPage() {
                   </Badge>
                 </div>
 
-                <p className="mt-3 text-xs text-slate-500">
+                <p className="mt-3 text-sm text-slate-500">
                   {p.description}
                 </p>
 
-                {isConnected && (
-                  <div className="mt-3 space-y-1 text-xs text-slate-500">
-                    {acc.page_id && (
-                      <div className="truncate">ID: {acc.page_id}</div>
-                    )}
-                    {acc.followers !== undefined && (
-                      <div>Followers: {acc.followers}</div>
-                    )}
-                    {acc.email && <div>Email: {acc.email}</div>}
-                  </div>
+                {isConnected ? (
+                  <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200">
+                    {connectedAccounts.map((account, index) => {
+                      const accountId = account.id;
+                      const isDisconnecting = disconnectingAccountId === accountId;
+                      const accountName = account.name || account.username || `${p.label} account ${index + 1}`;
+
+                      return (
+                        <li key={accountId ?? `${p.key}-${index}`} className="flex min-w-0 items-center justify-between gap-3 px-3 py-2.5">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-slate-800">{accountName}</p>
+                            {account.username && account.name && <p className="truncate text-xs text-slate-500">{account.username}</p>}
+                          </div>
+                          {accountId != null ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="shrink-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+                              aria-label={`Disconnect ${accountName}`}
+                              disabled={disconnectingAccountId != null}
+                              onClick={() => {
+                                setFeedback(null);
+                                setDisconnectError('');
+                                setDisconnectTarget({ account, platform: p });
+                              }}
+                            >
+                              {isDisconnecting ? 'Disconnecting…' : 'Disconnect'}
+                            </Button>
+                          ) : <span className="text-xs text-slate-500">Reconnect to manage</span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">No account connected</p>
                 )}
 
                 <div className="mt-4 flex flex-wrap gap-2">
@@ -276,33 +336,15 @@ export function SocialAccountsPage() {
                     >
                       {isLoadingThis
                         ? 'Connecting…'
-                        : `Connect ${p.key}`}
+                      : p.connectLabel}
                     </Button>
                   )}
                 </div>
 
                 {/* Instagram-specific hint */}
                 {p.key === 'instagram' && !isConnected && (
-                  <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
-                    💡 <strong>Instagram requires:</strong>
-                    <ul className="mt-1 list-disc pl-4">
-                      <li>
-                        <strong>Business</strong> or{' '}
-                        <strong>Creator</strong> account
-                      </li>
-                      <li>Linked to your Facebook Page</li>
-                      <li>
-                        Link at:{' '}
-                        <code className="text-[10px]">
-                          FB Page → Settings → Linked Accounts → Instagram
-                        </code>
-                      </li>
-                    </ul>
-                    <div className="mt-2">
-                      "Connect instagram" will open Facebook (Meta)
-                      authorization to detect your linked Instagram
-                      account.
-                    </div>
+                  <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-xs leading-5 text-amber-800">
+                    Instagram needs a Business or Creator account linked to a Facebook Page.
                   </div>
                 )}
               </Card>
@@ -312,31 +354,48 @@ export function SocialAccountsPage() {
       )}
 
       {activeBrand && (
-        <>
-          <div className="mt-6">
-            <Alert tone="info" title="Ready to publish?">
-              Once accounts are connected, go to{' '}
-              <button
-                className="text-brand-600 font-medium hover:underline"
-                onClick={() => navigate(PATHS.createPost)}
-              >
-                Create Post
-              </button>{' '}
-              to generate and publish content.
-            </Alert>
-          </div>
-
-          <div className="mt-4 text-xs text-slate-500">
-            Recovery options:{' '}
-            <button
-              className="text-brand-600 font-medium hover:underline"
-              onClick={() => navigate(PATHS.accountRecovery)}
-            >
-              Restore a connection →
-            </button>
-          </div>
-        </>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/70 px-4 py-3">
+          <p className="text-sm text-slate-700">Ready to create your next post for {activeBrand.name}?</p>
+          <Button size="sm" onClick={() => navigate(PATHS.createPost)}>Create a post</Button>
+        </div>
       )}
+
+      <Modal
+        open={Boolean(disconnectTarget)}
+        onClose={() => {
+          if (disconnectingAccountId != null) return;
+          setDisconnectTarget(null);
+          setDisconnectError('');
+        }}
+        title={`Disconnect ${disconnectTarget?.account?.name || disconnectTarget?.account?.username || disconnectTarget?.platform?.label || 'this account'}?`}
+        footer={(
+          <>
+            <Button
+              variant="ghost"
+              disabled={disconnectingAccountId != null}
+              onClick={() => {
+                setDisconnectTarget(null);
+                setDisconnectError('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button variant="danger" disabled={disconnectingAccountId != null} onClick={handleDisconnect}>
+              {disconnectingAccountId != null ? 'Disconnecting…' : 'Disconnect account'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">
+            This removes the selected account from SocialDesk. It will not sign you out of Facebook, Instagram, or LinkedIn.
+          </p>
+          <Alert tone="warning" title="Scheduled posts may be affected">
+            Posts assigned to this account may fail to publish until you reconnect it or reassign those posts to another account.
+          </Alert>
+        </div>
+        {disconnectError && <div className="mt-3"><Alert tone="danger" title="Could not disconnect account">{disconnectError}</Alert></div>}
+      </Modal>
     </>
   );
 }

@@ -116,6 +116,7 @@ export function CreatePostPage() {
 
   const [uploadedFile, setUploadedFile] = useState(null);
   const [uploadedMedia, setUploadedMedia] = useState(null);
+  const [manualTitle, setManualTitle] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
@@ -429,6 +430,11 @@ export function CreatePostPage() {
       return;
     }
 
+    if (countCaptionCharacters(manualTitle.trim()) > MAX_GENERATION_TITLE_LENGTH) {
+      setServerError(`Post title must be ${MAX_GENERATION_TITLE_LENGTH} characters or fewer.`);
+      return;
+    }
+
     if (!validatePlatforms()) return;
 
     if (!scheduledAtISO) {
@@ -443,10 +449,6 @@ export function CreatePostPage() {
       return;
     }
 
-    if (!caption.trim()) {
-      setServerError('Please enter post content.');
-      return;
-    }
     if (recurrenceType === 'EVERY_X_DAYS' && (!Number.isInteger(Number(intervalDays)) || Number(intervalDays) < 1)) {
       setServerError('Interval must be a whole number of at least 1 day.');
       return;
@@ -465,7 +467,8 @@ export function CreatePostPage() {
     }
 
     const payload = {
-      content_text: caption.trim(),
+      ...(manualTitle.trim() ? { title: manualTitle.trim() } : {}),
+      ...(caption.trim() ? { content_text: caption.trim() } : {}),
       media_url: uploadedMedia.url,
       platforms: [...selectedPlatforms],
       start_date: scheduledAtISO,
@@ -492,6 +495,19 @@ export function CreatePostPage() {
       console.log('[manual post] created:', response);
 
       const firstPostId = response?.upcoming_posts?.[0]?.post_id;
+
+      if (manualTitle.trim()) {
+        response?.upcoming_posts?.forEach((post) => {
+          const postId = post?.post_id ?? post?.id;
+          if (postId) {
+            try {
+              localStorage.setItem(`post-generation-title:${postId}`, manualTitle.trim());
+            } catch {
+              // The API payload still carries the title if browser storage is unavailable.
+            }
+          }
+        });
+      }
 
       if (recurrenceType !== 'ONE_TIME') {
         setCreateSuccess('Recurring post automation created successfully.');
@@ -737,7 +753,20 @@ export function CreatePostPage() {
           {/* MANUAL MODE - CAPTION */}
 
           {mode === 'manual' && uploadedMedia && (
-            <Card title="Caption (optional)">
+            <Card title="Post details">
+              <div className="mb-5">
+                <Input
+                  label="Post title (optional)"
+                  value={manualTitle}
+                  onChange={(event) => setManualTitle(event.target.value)}
+                  placeholder="e.g. Machine learning internship"
+                  maxLength={MAX_GENERATION_TITLE_LENGTH}
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  {countCaptionCharacters(manualTitle.trim())} / {MAX_GENERATION_TITLE_LENGTH} characters
+                </p>
+              </div>
+              <h3 className="mb-3 text-sm font-medium text-slate-700">Caption <span className="font-normal text-slate-500">(optional)</span></h3>
               <p className="mb-3 text-sm text-slate-500">
                 Add a caption if you want. You can create the post without one.
               </p>

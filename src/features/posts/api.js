@@ -6,6 +6,9 @@ export function buildGeneratePostPayload(body) {
     ...(body.creative_direction?.trim()
       ? { creative_direction: body.creative_direction.trim() }
       : {}),
+    ...(body.regeneration_feedback?.trim()
+      ? { regeneration_feedback: body.regeneration_feedback.trim() }
+      : {}),
     ...(body.post_id !== undefined && body.post_id !== null ? { post_id: body.post_id } : {}),
     ...(Array.isArray(body.platforms) && body.platforms.length ? { platforms: body.platforms } : {}),
     generate_image: Boolean(body.generate_image),

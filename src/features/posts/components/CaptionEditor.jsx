@@ -11,10 +11,11 @@ export function CaptionEditor({ value, onChange, platform, rows = 10, placeholde
 
   return (
     <div className="space-y-2">
-      {platform && <div className="text-xs text-slate-500">{platform} caption</div>}
+      {platform && <div className="text-sm font-medium text-slate-600">{platform.toLowerCase() === 'linkedin' ? 'LinkedIn' : platform.charAt(0).toUpperCase() + platform.slice(1)} caption</div>}
       <textarea
         rows={rows}
         className="input"
+        aria-label={`${platform ? (platform.toLowerCase() === 'linkedin' ? 'LinkedIn' : platform.charAt(0).toUpperCase() + platform.slice(1)) : 'Post'} caption`}
         placeholder={placeholder}
         value={caption}
         onChange={(event) => {
