@@ -289,11 +289,12 @@ export function SocialAccountsPage() {
                       const accountName = account.name || account.username || `${p.label} account ${index + 1}`;
 
                       return (
-                        <li key={accountId ?? `${p.key}-${index}`} className="flex min-w-0 items-center justify-between gap-3 px-3 py-2.5">
+                        <li key={accountId ?? `${p.key}-${index}`} className="flex min-w-0 flex-col items-start gap-2 px-3 py-2.5">
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-slate-800">{accountName}</p>
                             {account.username && account.name && <p className="truncate text-xs text-slate-500">{account.username}</p>}
                           </div>
+                          <div className="flex w-full flex-wrap items-center gap-2">
                           {accountId != null ? (
                             <Button
                               variant="ghost"
@@ -310,6 +311,12 @@ export function SocialAccountsPage() {
                               {isDisconnecting ? 'Disconnecting…' : 'Disconnect'}
                             </Button>
                           ) : <span className="text-xs text-slate-500">Reconnect to manage</span>}
+                          {index === 0 && (
+                            <Button variant="ghost" size="sm" onClick={() => handleConnect(p.key)} disabled={isLoadingThis}>
+                              {isLoadingThis ? 'Reconnecting...' : 'Reconnect'}
+                            </Button>
+                          )}
+                          </div>
                         </li>
                       );
                     })}
@@ -318,28 +325,17 @@ export function SocialAccountsPage() {
                   <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-500">No account connected</p>
                 )}
 
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {isConnected ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleConnect(p.key)}
-                      disabled={isLoadingThis}
-                    >
-                      {isLoadingThis ? 'Reconnecting…' : 'Reconnect'}
-                    </Button>
-                  ) : (
+                {!isConnected && (
+                  <div className="mt-4 flex flex-wrap gap-2">
                     <Button
                       size="sm"
                       onClick={() => handleConnect(p.key)}
                       disabled={isLoadingThis}
                     >
-                      {isLoadingThis
-                        ? 'Connecting…'
-                      : p.connectLabel}
+                      {isLoadingThis ? 'Connecting...' : p.connectLabel}
                     </Button>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 {/* Instagram-specific hint */}
                 {p.key === 'instagram' && !isConnected && (

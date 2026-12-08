@@ -50,6 +50,7 @@ export function RecentActivity() {
     <Card
       title="Recent platform activity"
       subtitle="Recent updates from your connected channels."
+      className="border-violet-100 bg-violet-50/25 [&>header]:bg-violet-100/40"
       actions={<Button variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => navigate(PATHS.posts)}>View all posts</Button>}
     >
       {isLoading && <div className="text-sm text-slate-500">Loading…</div>}

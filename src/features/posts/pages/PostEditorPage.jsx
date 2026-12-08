@@ -14,6 +14,7 @@ import { Input } from '../../../components/ui/Input/Input.jsx';
 import { useGetPostQuery, useGeneratePostMutation, useUpdatePostMutation } from '../api.js';
 import { setGeneration } from '../postsSlice.js';
 import { useDispatch } from 'react-redux';
+import { Trash2 } from 'lucide-react';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal } from '../../../utils/date.js';
 import { CaptionEditor } from '../components/CaptionEditor.jsx';
@@ -69,10 +70,15 @@ export function PostEditorPage() {
   const [showOriginalTitleInput, setShowOriginalTitleInput] = useState(false);
   const [titlePromptError, setTitlePromptError] = useState('');
   const [pendingGenerateImage, setPendingGenerateImage] = useState(true);
+  const [imageRemoved, setImageRemoved] = useState(false);
   const [isStartingRegeneration, setIsStartingRegeneration] = useState(false);
   const initializedCaptionLocation = useRef(null);
   const [updatePost, { isLoading: isSaving }] = useUpdatePostMutation();
   const [generatePost, { isLoading: isRegenerating }] = useGeneratePostMutation();
+
+  useEffect(() => {
+    setImageRemoved(false);
+  }, [postId]);
 
   const {
     data: response,
@@ -424,7 +430,13 @@ export function PostEditorPage() {
       return false;
     }
     try {
-      await updatePost({ id: postId, content_text: caption, ...(imageUrl ? { image_url: imageUrl } : {}) }).unwrap();
+      await updatePost({
+        id: postId,
+        content_text: caption,
+        ...(imageRemoved
+          ? { media_url: '' }
+          : imageUrl ? { image_url: imageUrl } : {}),
+      }).unwrap();
       return true;
     } catch (saveFailure) {
       setSaveError(getActionErrorMessage(saveFailure, 'Could not save your caption. Please try again.'));
@@ -720,7 +732,7 @@ export function PostEditorPage() {
                 disabled={isSaving || captionLengthInvalid}
                 onClick={saveCaption}
               >
-                {isSaving ? 'Saving…' : 'Save caption'}
+                {isSaving ? 'Saving…' : imageRemoved ? 'Save changes' : 'Save caption'}
               </Button>
 
               <Button
@@ -771,7 +783,7 @@ export function PostEditorPage() {
 
           <Card title="Post image" subtitle="Preview your creative and adjust its branding.">
 
-            {isValidImageUrl ? (
+            {isValidImageUrl && !imageRemoved ? (
               <div>
 
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
@@ -812,15 +824,34 @@ export function PostEditorPage() {
                     Edit branding
                   </Button>
 
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={isSaving}
+                    onClick={() => setImageRemoved(true)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                    Remove image
+                  </Button>
+
                 </div>
 
+              </div>
+            ) : imageRemoved ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
+                <p className="text-sm font-medium text-slate-800">Image removed</p>
+                <p className="mt-1 text-sm text-slate-500">Save changes to keep this as a caption-only post.</p>
+                <Button variant="ghost" size="sm" className="mt-3" onClick={() => setImageRemoved(false)}>
+                  Restore image
+                </Button>
               </div>
             ) : (
               <Alert
                 tone="warning"
                 title="No image available"
               >
-                This post has no generated image.
+                This post has no image.
                 You can still publish a text-only post.
               </Alert>
             )}

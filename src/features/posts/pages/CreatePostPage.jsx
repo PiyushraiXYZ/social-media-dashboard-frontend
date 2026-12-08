@@ -454,7 +454,7 @@ export function CreatePostPage() {
       return;
     }
     if (recurrenceType === 'CRON' && !cronExpression.trim()) {
-      setServerError('Enter a CRON expression for this schedule.');
+      setServerError('Enter a schedule pattern to continue.');
       return;
     }
     if (recurrenceType !== 'ONE_TIME' && endDate && endDate < scheduledDate) {
@@ -462,7 +462,7 @@ export function CreatePostPage() {
       return;
     }
     if (recurrenceType !== 'ONE_TIME' && maxOccurrences && (!Number.isInteger(Number(maxOccurrences)) || Number(maxOccurrences) < 1)) {
-      setServerError('Maximum occurrences must be a whole number of at least 1.');
+      setServerError('The post limit must be a whole number of at least 1.');
       return;
     }
 
@@ -938,7 +938,7 @@ export function CreatePostPage() {
                       <option value="EVERY_X_DAYS">Every X days</option>
                       <option value="WEEKLY">Weekly</option>
                       <option value="MONTHLY">Monthly</option>
-                      <option value="CRON">Custom CRON schedule</option>
+                      <option value="CRON">Custom schedule</option>
                     </select>
                   </div>
                   {recurrenceType === 'EVERY_X_DAYS' && (
@@ -949,9 +949,9 @@ export function CreatePostPage() {
                   )}
                   {recurrenceType === 'CRON' && (
                     <div className="space-y-1">
-                      <label htmlFor="cron-expression" className="block text-sm font-medium text-slate-700">CRON expression</label>
+                      <label htmlFor="cron-expression" className="block text-sm font-medium text-slate-700">Schedule pattern</label>
                       <input id="cron-expression" type="text" className="input" value={cronExpression} onChange={(event) => setCronExpression(event.target.value)} placeholder="0 9 * * 1" />
-                      <p className="text-xs text-slate-500">Use the backend's supported CRON syntax.</p>
+                      <p className="text-xs text-slate-500">Enter minute, hour, day, month, and weekday. For example, <span className="font-medium text-slate-600">0 9 * * 1</span> repeats every Monday at 9:00 AM.</p>
                     </div>
                   )}
                   {recurrenceType !== 'ONE_TIME' && (
@@ -961,8 +961,9 @@ export function CreatePostPage() {
                         <input id="recurrence-end-date" type="date" min={scheduledDate} className="input" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
                       </div>
                       <div className="space-y-1">
-                        <label htmlFor="max-occurrences" className="block text-sm font-medium text-slate-700">Maximum occurrences (optional)</label>
-                        <input id="max-occurrences" type="number" min="1" step="1" className="input" value={maxOccurrences} onChange={(event) => setMaxOccurrences(event.target.value)} />
+                        <label htmlFor="max-occurrences" className="block text-sm font-medium text-slate-700">Post limit (optional)</label>
+                        <input id="max-occurrences" type="number" min="1" step="1" className="input" value={maxOccurrences} onChange={(event) => setMaxOccurrences(event.target.value)} placeholder="For example, 10" />
+                        <p className="text-xs text-slate-500">Leave blank if you don’t want to set a post limit.</p>
                       </div>
                     </div>
                   )}

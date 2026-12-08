@@ -41,6 +41,7 @@ export function UpcomingSchedule() {
     <Card
       title="Upcoming schedule"
       subtitle="Your next posts, shown in local time."
+      className="border-sky-100 bg-sky-50/30 [&>header]:bg-sky-100/50"
       actions={
         <Button
           variant="ghost"

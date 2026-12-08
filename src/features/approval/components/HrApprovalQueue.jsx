@@ -21,7 +21,11 @@ export function HrApprovalQueue() {
   const { pending, count } = getPendingResponse(data);
 
   return (
-    <Card title="Posts awaiting your approval" subtitle="Review the content before it moves to admin review.">
+    <Card
+      title="Posts awaiting your approval"
+      subtitle="Review the content before it moves to admin review."
+      className="border-amber-100 bg-amber-50/30 [&>header]:bg-amber-100/50"
+    >
       <PostApprovalQueue
         stage="hr"
         posts={pending}
