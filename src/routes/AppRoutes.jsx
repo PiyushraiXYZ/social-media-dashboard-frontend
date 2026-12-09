@@ -24,6 +24,7 @@ import { PostsListPage } from '../features/posts/pages/PostsListPage.jsx';
 import { CreatePostPage } from '../features/posts/pages/CreatePostPage.jsx';
 import { GenerationStatusPage } from '../features/posts/pages/GenerationStatusPage.jsx';
 import { PostEditorPage } from '../features/posts/pages/PostEditorPage.jsx';
+import { PostViewPage } from '../features/posts/pages/PostViewPage.jsx';
 import { BrandingEditorPage } from '../features/posts/pages/BrandingEditorPage.jsx';
 
 import { ApprovalCenterPage } from '../features/approval/pages/ApprovalCenterPage.jsx';
@@ -62,6 +63,15 @@ export function AppRoutes() {
         <Route path={PATHS.confirmEmail} element={<ConfirmEmailPage />} />
         <Route path={PATHS.confirmEmailSuccess} element={<ConfirmEmailPage />} />
       </Route>
+
+      <Route
+        path={PATHS.postView()}
+        element={
+          <ProtectedRoute>
+            <PostViewPage />
+          </ProtectedRoute>
+        }
+      />
 
       {/* ─── App (protected) ─── */}
       <Route

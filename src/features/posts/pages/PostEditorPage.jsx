@@ -399,10 +399,10 @@ export function PostEditorPage() {
 
   const normalizedPostStatus = String(postStatus).trim().toLowerCase().replaceAll('_', ' ');
   const friendlyPostStatus = normalizedPostStatus.startsWith('awaiting ')
-    ? normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR')
+    ? normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'User')
     : normalizedPostStatus.startsWith('pending ')
-      ? normalizedPostStatus.replace(/^pending/, 'awaiting').replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR')
-      : normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'HR');
+      ? normalizedPostStatus.replace(/^pending/, 'awaiting').replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'User')
+      : normalizedPostStatus.replace(/\b\w/g, (letter) => letter.toUpperCase()).replace(/\bHr\b/g, 'User');
 
   const scheduledAt =
     post.scheduled_at ||

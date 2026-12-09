@@ -38,10 +38,10 @@ describe('post approval queue', () => {
     expect(screen.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
 
-  it('withholds admin decisions until HR review is complete', () => {
+  it('withholds admin decisions until User review is complete', () => {
     renderQueue({ stage: 'admin', posts: [{ ...post, can_admin_decide: false }], onApprove: vi.fn(), onReject: vi.fn() });
 
-    expect(screen.getByText('Waiting for HR review')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for User review')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View post' })).toBeInTheDocument();

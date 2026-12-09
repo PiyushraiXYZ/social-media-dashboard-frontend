@@ -25,7 +25,7 @@ function formatPlatformName(platform) {
 
 function formatReviewStatus(status) {
   const value = String(status || '').toLowerCase().replace(/[\s-]+/g, '_');
-  if (value.includes('hr') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting HR review';
+  if (value.includes('hr') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting User review';
   if (value.includes('admin') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting admin review';
   if (['scheduled', 'approved'].includes(value)) return 'Scheduled';
   if (['posted', 'published', 'publication_success'].includes(value)) return 'Published';

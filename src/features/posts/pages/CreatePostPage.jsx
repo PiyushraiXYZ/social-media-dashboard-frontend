@@ -560,7 +560,7 @@ export function CreatePostPage() {
       )}
       {createSuccess && <div className="mb-4"><Alert tone="success" title="Automation created">{createSuccess}</Alert></div>}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-5 lg:grid-cols-3">
 
         {/* =====================================================
             LEFT SIDE
@@ -1022,6 +1022,7 @@ export function CreatePostPage() {
         <div>
           <Card
             title="Publishing destination"
+            className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-200/40 lg:sticky lg:top-6"
             subtitle={
               activeBrand
                 ? `Select accounts for ${activeBrand.name}`
@@ -1042,7 +1043,7 @@ export function CreatePostPage() {
 
             {activeBrand && !accountsLoading && (
               <>
-                <ul className="space-y-2">
+                <ul className="space-y-3">
                   {accounts.map((account) => {
                     const isSelected =
                       account.accountId &&
@@ -1052,33 +1053,45 @@ export function CreatePostPage() {
                       <li
                         key={account.id}
                         onClick={() => toggleAccount(account)}
-                        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-sm transition ${
+                        aria-disabled={!account.connected}
+                        aria-checked={Boolean(isSelected)}
+                        role="checkbox"
+                        tabIndex={account.connected ? 0 : -1}
+                        onKeyDown={(event) => {
+                          if (account.connected && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault();
+                            toggleAccount(account);
+                          }
+                        }}
+                        className={`group flex min-w-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm transition-all duration-200 ${
                           account.connected
-                            ? 'cursor-pointer'
-                            : 'cursor-not-allowed opacity-60'
+                            ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2'
+                            : 'cursor-not-allowed bg-slate-50/70'
                         } ${
                           isSelected
-                            ? 'border-brand-500 bg-brand-50 ring-2 ring-brand-100'
+                            ? 'border-indigo-500 bg-indigo-50/80 shadow-sm shadow-indigo-100 ring-2 ring-indigo-100'
                             : account.connected
-                              ? 'border-slate-200 bg-white hover:bg-slate-50'
-                              : 'border-slate-200 bg-slate-50'
+                              ? 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-slate-50/80 hover:shadow-md hover:shadow-slate-200/50'
+                              : 'border-slate-200/80 text-slate-500'
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <PlatformIcon platform={account.platform} />
-                          <div>
-                            <div className="font-medium text-slate-800">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isSelected ? 'bg-white text-indigo-600 shadow-sm' : account.connected ? 'bg-slate-100 text-slate-500 group-hover:bg-indigo-50 group-hover:text-indigo-600' : 'bg-slate-100 text-slate-400'}`}>
+                            <PlatformIcon platform={account.platform} />
+                          </span>
+                          <div className="min-w-0">
+                            <div className={`font-semibold leading-5 ${account.connected ? 'text-slate-900' : 'text-slate-500'}`}>
                               {account.label}
                             </div>
-                            <div className="text-xs text-slate-500 capitalize">
-                              {account.platform} · {account.handle}
+                            <div className="mt-0.5 break-words text-xs leading-5 text-slate-500 capitalize">
+                              {account.platform}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
                           {isSelected && (
-                            <Check size={14} className="text-brand-600" />
+                            <Check size={16} strokeWidth={2.5} className="text-indigo-600" />
                           )}
                           <Badge
                             tone={account.connected ? 'success' : 'neutral'}
@@ -1096,23 +1109,24 @@ export function CreatePostPage() {
                 </ul>
 
                 {selectedAccountIds.length > 0 && (
-                  <div className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-700">
+                  <div className="mt-4 flex items-center justify-between rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-violet-50 px-4 py-3 text-sm font-medium text-indigo-700">
                     {selectedAccountIds.length} account
                     {selectedAccountIds.length !== 1 ? 's' : ''} selected
+                    <span className="text-xs font-normal text-indigo-500">Ready to publish</span>
                   </div>
                 )}
 
                 {selectedAccountIds.length === 0 && (
-                  <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     ⚠️ Select at least one account
                   </div>
                 )}
 
-                <div className="mt-4 text-xs text-slate-500">
+                <div className="mt-5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-4 text-sm text-slate-500">
                   Need to connect?{' '}
                   <button
                     type="button"
-                    className="font-medium text-brand-600 hover:underline"
+                    className="font-semibold text-indigo-600 transition-colors hover:text-indigo-700 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                     onClick={() => navigate(PATHS.accounts)}
                   >
                     Manage accounts →

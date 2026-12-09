@@ -8,7 +8,7 @@ export function ApprovalCenterPage() {
       <PageHeader
         eyebrow="ADMIN · APPROVALS"
         title="Approval center"
-        subtitle="Review posts as they move from HR approval to final admin review."
+        subtitle="Review posts as they move from User approval to final admin review."
       />
       <div className="mt-6">
         <Card title="Posts in the approval workflow">

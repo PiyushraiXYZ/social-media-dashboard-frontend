@@ -61,12 +61,12 @@ function platformLabel(value) {
 }
 
 function getHrStatus(post, waitingForHr, isAdmin) {
-  if (waitingForHr) return 'Waiting for HR review';
+  if (waitingForHr) return 'Waiting for User review';
   const status = String(post.hr_status || '').toLowerCase().replace(/[\s-]+/g, '_');
-  if (['pending', 'awaiting', 'awaiting_approval', 'awaiting_hr_approval', 'pending_hr_approval'].includes(status)) return isAdmin ? 'Awaiting HR review' : 'Needs your review';
-  if (['approved', 'complete', 'completed'].includes(status)) return 'Approved by HR';
-  if (['rejected', 'declined'].includes(status)) return 'Rejected by HR';
-  return humanize(post.hr_status, 'HR review complete');
+  if (['pending', 'awaiting', 'awaiting_approval', 'awaiting_hr_approval', 'pending_hr_approval'].includes(status)) return isAdmin ? 'Awaiting User review' : 'Needs your review';
+  if (['approved', 'complete', 'completed'].includes(status)) return 'Approved by User';
+  if (['rejected', 'declined'].includes(status)) return 'Rejected by User';
+  return humanize(post.hr_status, 'User review complete');
 }
 
 function getErrorMessage(error) {
@@ -192,10 +192,10 @@ export function PostApprovalQueue({
                       {trigger && <span>{trigger}</span>}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Badge tone={waitingForHr ? 'warning' : post.hr_status === 'rejected' ? 'danger' : 'info'}>HR: {hrStatus}</Badge>
+                      <Badge tone={waitingForHr ? 'warning' : post.hr_status === 'rejected' ? 'danger' : 'info'}>User: {hrStatus}</Badge>
                       {post.hr_rejection_reason && <span className="text-xs text-red-700">Reason: {post.hr_rejection_reason}</span>}
                     </div>
-                    {waitingForHr && <p className="mt-2 text-xs text-amber-800">Admin review will be available after HR approval.</p>}
+                    {waitingForHr && <p className="mt-2 text-xs text-amber-800">Admin review will be available after User approval.</p>}
                   </div>
                 </div>
 
@@ -214,7 +214,7 @@ export function PostApprovalQueue({
                       <Button size="sm" disabled={actionState.loading} onClick={() => handleApprove(post)}>Approve</Button>
                       <Button size="sm" variant="ghost" disabled={actionState.loading} onClick={() => { setRejectTarget(post); setReason(''); setActionState((state) => ({ ...state, feedback: null })); }}>Reject</Button>
                     </>
-                  ) : <Badge tone="warning">Waiting for HR review</Badge>}
+                  ) : <Badge tone="warning">Waiting for User review</Badge>}
                 </div>
               </li>
             );

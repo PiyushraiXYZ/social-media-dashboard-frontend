@@ -18,6 +18,7 @@ export const PATHS = {
   posts: '/posts',
   createPost: '/posts/new',
   generation: (taskId = ':taskId') => `/posts/generation/${taskId}`,
+  postView: (id = ':postId') => `/posts/${id}/view`,
   postEditor: (id = ':postId') => `/posts/${id}/edit`,
   branding: (id = ':postId') => `/posts/${id}/branding`,
 
