@@ -32,7 +32,7 @@ export function ApprovalRequestForm({ postId }) {
         A waiting post can expire if its approval window is exceeded.
       </Alert>
       <div className="flex gap-2">
-        <Button disabled={isLoading || !postId || !email.trim()} onClick={submit}>{isLoading ? 'Sending…' : 'Request confirmation'}</Button>
+        <Button loading={isLoading} disabled={isLoading || !postId || !email.trim()} onClick={submit}>{isLoading ? 'Sending…' : 'Request confirmation'}</Button>
       </div>
     </div>
   );

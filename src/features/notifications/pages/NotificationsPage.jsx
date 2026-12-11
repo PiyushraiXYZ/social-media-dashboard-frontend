@@ -16,7 +16,7 @@ export function NotificationsPage() {
         eyebrow="07 / Workspace feedback · Notifications"
         title="The updates that move work forward."
         subtitle="Approval, account, and publishing notices."
-        actions={<Button variant="ghost" disabled={isLoading} onClick={() => readAllNotifications()}>{isLoading ? 'Marking…' : 'Mark all as read'}</Button>}
+        actions={<Button variant="ghost" loading={isLoading} disabled={isLoading} onClick={() => readAllNotifications()}>{isLoading ? 'Marking…' : 'Mark all as read'}</Button>}
       />
       {error && <div className="mb-4"><Alert tone="danger" title="Could not mark notifications as read">{error?.data?.detail || error?.error || 'Request failed'}</Alert></div>}
       <Card>

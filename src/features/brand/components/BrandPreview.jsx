@@ -1,12 +1,23 @@
+
 import { useState, useRef, useEffect } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import html2canvas from 'html2canvas';
-import { Card } from '../../../components/ui/Card/Card.jsx';
+import {
+  Move,
+  RotateCcw,
+  Check,
+  Download,
+  Image as ImageIcon,
+  Sparkles,
+  SlidersHorizontal,
+  Maximize2,
+} from 'lucide-react';
+
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
-import { Move, RotateCcw, Check, Download } from 'lucide-react';
 import { setProfile } from '../brandSlice.js';
 import { TemplateSelector } from './TemplateSelector.jsx';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 
 const POSITION_CLASSES = {
   'top-left': 'items-start justify-start',
@@ -31,8 +42,85 @@ const DEFAULT_TEMPLATE = {
   logoPos: { x: 4, y: 4 },
 };
 
+const panelClass =
+  'rounded-2xl border border-slate-200/80 bg-white p-4 ' +
+  'shadow-sm transition-all duration-300 hover:border-violet-200 ' +
+  'hover:shadow-lg hover:shadow-violet-100/40';
+
+function AdjustmentPanel({
+  title,
+  icon: Icon,
+  changed,
+  onReset,
+  onSave,
+  children,
+}) {
+  return (
+    <div className={`${panelClass} group`}>
+      <div className="mb-4 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 transition-colors group-hover:bg-violet-100">
+            <Icon size={17} />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-800">{title}</h4>
+            <p className="text-[11px] text-slate-400">Fine-tune appearance</p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onReset}
+          title={`Reset ${title}`}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all hover:bg-slate-100 hover:text-violet-600 active:scale-95"
+        >
+          <RotateCcw size={15} />
+        </button>
+      </div>
+
+      <div className="space-y-4">{children}</div>
+
+      {changed && (
+        <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-amber-100 bg-amber-50/80 px-3 py-2.5 animate-in fade-in duration-200">
+          <span className="text-xs font-medium text-amber-700">
+            Unsaved changes
+          </span>
+          <Button size="sm" onClick={onSave}>
+            <Check size={13} />
+            Save changes
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RangeControl({ label, value, min, max, unit = '', onChange }) {
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <label className="text-xs font-semibold text-slate-600">
+          {label}
+        </label>
+        <span className="rounded-md bg-violet-50 px-2 py-1 text-[11px] font-bold tabular-nums text-violet-700">
+          {value}{unit}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        onChange={onChange}
+        className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-violet-600"
+      />
+    </div>
+  );
+}
+
 export function BrandPreview() {
   const dispatch = useDispatch();
+
   const profile = useSelector((s) => s.brand.profile);
   const footerUrl = useSelector((s) => s.brand.footer_url);
   const overlay = useSelector((s) => s.brand.overlay);
@@ -53,16 +141,13 @@ export function BrandPreview() {
   const [logoX, setLogoX] = useState(profile.logo_position_x ?? 4);
   const [logoY, setLogoY] = useState(profile.logo_position_y ?? 4);
 
-  const [footerHeight, setFooterHeight] = useState(
-    profile.footer_height ?? 60
-  );
-  const [footerWidth, setFooterWidth] = useState(
-    profile.footer_width ?? 100
-  );
+  const [footerHeight, setFooterHeight] = useState(profile.footer_height ?? 60);
+  const [footerWidth, setFooterWidth] = useState(profile.footer_width ?? 100);
   const [footerX, setFooterX] = useState(profile.footer_position_x ?? 0);
   const [footerY, setFooterY] = useState(profile.footer_position_y ?? 0);
 
   const containerRef = useRef(null);
+
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [logoChanged, setLogoChanged] = useState(false);
@@ -79,11 +164,13 @@ export function BrandPreview() {
   }, [appliedTemplate, profile]);
 
   const handleMouseDown = (e) => {
-    if (!logoUrl) return;
+    if (!logoUrl || !containerRef.current) return;
+
     e.preventDefault();
     setDragging(true);
 
     const rect = containerRef.current.getBoundingClientRect();
+
     const currentLogoX = (logoX / 100) * rect.width;
     const currentLogoY = (logoY / 100) * rect.height;
 
@@ -98,16 +185,14 @@ export function BrandPreview() {
 
     const handleMove = (e) => {
       if (!containerRef.current) return;
+
       const rect = containerRef.current.getBoundingClientRect();
 
       const rawX = e.clientX - rect.left - dragOffset.x;
       const rawY = e.clientY - rect.top - dragOffset.y;
 
-      const pctX = Math.max(0, Math.min(100, (rawX / rect.width) * 100));
-      const pctY = Math.max(0, Math.min(100, (rawY / rect.height) * 100));
-
-      setLogoX(Math.round(pctX));
-      setLogoY(Math.round(pctY));
+      setLogoX(Math.round(Math.max(0, Math.min(100, (rawX / rect.width) * 100))));
+      setLogoY(Math.round(Math.max(0, Math.min(100, (rawY / rect.height) * 100))));
       setLogoChanged(true);
     };
 
@@ -156,7 +241,6 @@ export function BrandPreview() {
     setFooterChanged(false);
   };
 
-  /* ⭐ DOWNLOAD — capture canvas as PNG */
   const handleDownload = async () => {
     if (!containerRef.current) return;
 
@@ -169,32 +253,29 @@ export function BrandPreview() {
         useCORS: true,
         allowTaint: false,
         logging: false,
-        ignoreElements: (element) => {
-          return element.hasAttribute('data-html2canvas-ignore');
-        },
+        ignoreElements: (element) =>
+          element.hasAttribute('data-html2canvas-ignore'),
       });
 
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            setDownloading(false);
-            return;
-          }
-
-          const url = URL.createObjectURL(blob);
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = `brand-preview-${Date.now()}.png`;
-          document.body.appendChild(link);
-          link.click();
-          document.body.removeChild(link);
-          URL.revokeObjectURL(url);
-
+      canvas.toBlob((blob) => {
+        if (!blob) {
           setDownloading(false);
-        },
-        'image/png',
-        0.95
-      );
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = `brand-preview-${Date.now()}.png`;
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        URL.revokeObjectURL(url);
+        setDownloading(false);
+      }, 'image/png', 0.95);
     } catch (err) {
       console.error('Download failed:', err);
       setDownloading(false);
@@ -206,335 +287,368 @@ export function BrandPreview() {
   const hasOverlay = Boolean(overlayText);
   const hasAnything = hasLogo || hasFooter || hasOverlay || appliedTemplate;
 
-  const canvasBg = activeTemplate.bg;
-
   return (
-    <Card title="Brand preview">
-      {/* TEMPLATE SELECTOR */}
-      <div className="mb-4">
-        <div className="mb-2 flex items-center justify-between">
-          <div className="text-xs font-semibold text-slate-700">
-            🎨 Quick templates
-          </div>
-          <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-medium text-brand-700">
-            {activeTemplate.name}
-          </span>
-        </div>
-        <TemplateSelector />
-      </div>
+    <div className="brand-editor space-y-5">
 
-      {!hasAnything && (
-        <Alert tone="info">
-          Upload a logo or footer to see a preview.
-        </Alert>
-      )}
-
-      {hasAnything && (
-        <div className="space-y-4">
-
-          {/* CANVAS */}
-          <div
-            ref={containerRef}
-            className={`relative aspect-square w-full select-none overflow-hidden rounded-xl border border-slate-200 shadow-lg ${
-              !activeTemplate.bgImage ? `bg-gradient-to-br ${canvasBg}` : ''
-            }`}
-            style={
-              activeTemplate.bgImage
-                ? {
-                    backgroundImage: `url(${activeTemplate.bgImage})`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                    backgroundRepeat: 'no-repeat',
-                  }
-                : {}
-            }
-          >
-            {/* ⭐ DOWNLOAD BUTTON — top-right corner */}
-            <button
-              type="button"
-              data-html2canvas-ignore="true"
-              onClick={handleDownload}
-              disabled={downloading}
-              className="absolute right-2 top-2 z-20 flex items-center gap-1.5 rounded-lg bg-black/70 px-2.5 py-1.5 text-[10px] font-medium text-white backdrop-blur-sm transition hover:bg-black/90 disabled:opacity-50"
-              title="Download as PNG"
-            >
-              <Download size={12} />
-              {downloading ? 'Saving…' : 'Download'}
-            </button>
-
-            {/* Dark overlay for readability */}
-            {activeTemplate.bgImage && (
-              <div className="absolute inset-0 bg-black/40" />
-            )}
-
-            {/* EMOJI STICKER */}
-            {activeTemplate.emoji && (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <span
-                  style={{
-                    fontSize: '180px',
-                    lineHeight: 1,
-                    opacity: 0.85,
-                    filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.5))',
-                  }}
-                >
-                  {activeTemplate.emoji}
-                </span>
-              </div>
-            )}
-
-            {/* Logo */}
-            {hasLogo && (
-              <div
-                onMouseDown={handleMouseDown}
-                className={`absolute cursor-move rounded-md transition-shadow ${
-                  dragging
-                    ? 'ring-2 ring-brand-400 shadow-lg'
-                    : 'hover:ring-2 hover:ring-brand-200'
-                }`}
-                style={{
-                  left: `${logoX}%`,
-                  top: `${logoY}%`,
-                  width: `${logoSize}px`,
-                }}
-              >
-                <img
-                  src={logoUrl}
-                  alt="Logo"
-                  className="block h-auto w-full select-none drop-shadow-md pointer-events-none"
-                  draggable={false}
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                  }}
-                />
-                <div className="absolute -left-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-brand-500 text-white shadow">
-                  <Move size={10} />
-                </div>
-              </div>
-            )}
-
-            {/* Overlay text */}
-            {hasOverlay && (
-              <div
-                className={`pointer-events-none absolute inset-0 flex p-6 ${positionClass}`}
-              >
-                <div
-                  className="text-center font-bold drop-shadow-lg"
-                  style={{
-                    fontSize: `${overlayTextSize}px`,
-                    lineHeight: 1.1,
-                    color: overlayColor,
-                  }}
-                >
-                  {overlayText}
-                </div>
-              </div>
-            )}
-
-            {/* Footer */}
-            {hasFooter && footerHeight > 0 && (
-              <div
-                className="absolute bg-black/40 backdrop-blur-sm"
-                style={{
-                  left: `${footerX}%`,
-                  bottom: `${footerY}%`,
-                  width: `${footerWidth}%`,
-                  height: `${footerHeight}px`,
-                }}
-              >
-                <img
-                  src={footerUrl}
-                  alt="Footer"
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                  }}
-                />
-              </div>
-            )}
-
-            {dragging && (
-              <div className="pointer-events-none absolute inset-0 bg-brand-500/5" />
-            )}
-
-            {/* Hint — bottom-right */}
-            <div
-              data-html2canvas-ignore="true"
-              className="absolute bottom-2 right-2 rounded-md bg-black/70 px-2 py-1 text-[10px] text-white"
-            >
-              💡 Drag logo to move
+      {/* Template Gallery */}
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <Sparkles size={19} />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">
+                Quick templates
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Choose a design for your brand
+              </p>
             </div>
           </div>
 
-          {/* CONTROLS */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {hasLogo && (
-              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-slate-800">Logo</div>
-                  <Button variant="ghost" size="sm" onClick={handleResetLogo}>
-                    <RotateCcw size={12} />
-                  </Button>
+          <span className="max-w-[110px] truncate rounded-full border border-violet-100 bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-700">
+            {activeTemplate.name}
+          </span>
+        </div>
+
+        <TemplateSelector />
+      </section>
+
+      {/* Preview Canvas */}
+      {!hasAnything ? (
+        <div className="rounded-2xl border border-dashed border-violet-200 bg-gradient-to-br from-violet-50/70 to-white p-8 text-center sm:p-12">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-violet-500 shadow-md shadow-violet-100">
+            <ImageIcon size={27} />
+          </div>
+          <h3 className="text-base font-bold text-slate-800">
+            Your brand canvas is ready
+          </h3>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">
+            Upload a logo, add a footer or choose a template to start creating your branded design.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
+
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
+                  <ImageIcon size={16} />
                 </div>
                 <div>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">Size</span>
-                    <span className="text-slate-500">{logoSize}px</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={20}
-                    max={300}
-                    value={logoSize}
-                    onChange={(e) => {
-                      setLogoSize(Number(e.target.value));
-                      setLogoChanged(true);
-                    }}
-                    className="w-full accent-brand-600"
-                  />
+                  <h3 className="text-sm font-bold text-slate-800">
+                    Live Preview
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    Your branded design
+                  </p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-600">X</span>
-                      <span className="text-slate-500">{logoX}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={logoX}
-                      onChange={(e) => {
-                        setLogoX(Number(e.target.value));
-                        setLogoChanged(true);
+              </div>
+
+              <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                Live canvas
+              </span>
+            </div>
+
+            <div className="p-3 sm:p-5">
+              <div
+                ref={containerRef}
+                className={`relative mx-auto aspect-square w-full max-w-[620px] select-none overflow-hidden rounded-xl bg-white shadow-xl shadow-slate-300/40 ${
+                  !activeTemplate.bgImage
+                    ? `bg-gradient-to-br ${activeTemplate.bg}`
+                    : ''
+                }`}
+                style={
+                  activeTemplate.bgImage
+                    ? {
+                        backgroundImage: `url(${activeTemplate.bgImage})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        backgroundRepeat: 'no-repeat',
+                      }
+                    : {}
+                }
+              >
+                {activeTemplate.bgImage && (
+                  <div className="absolute inset-0 bg-black/40" />
+                )}
+
+                {activeTemplate.emoji && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    <span
+                      style={{
+                        fontSize: 'min(180px, 30vw)',
+                        lineHeight: 1,
+                        opacity: 0.85,
+                        filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.5))',
                       }}
-                      className="w-full accent-brand-600"
-                    />
-                  </div>
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-600">Y</span>
-                      <span className="text-slate-500">{logoY}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={logoY}
-                      onChange={(e) => {
-                        setLogoY(Number(e.target.value));
-                        setLogoChanged(true);
-                      }}
-                      className="w-full accent-brand-600"
-                    />
-                  </div>
-                </div>
-                {logoChanged && (
-                  <div className="flex items-center justify-between rounded-md bg-amber-50 px-2 py-1.5">
-                    <span className="text-xs text-amber-700">Unsaved</span>
-                    <Button size="sm" onClick={handleSaveLogo}>
-                      <Check size={12} />
-                      Save
-                    </Button>
+                    >
+                      {activeTemplate.emoji}
+                    </span>
                   </div>
                 )}
+
+                <button
+                  type="button"
+                  data-html2canvas-ignore="true"
+                  onClick={handleDownload}
+                  disabled={downloading}
+                  aria-busy={downloading || undefined}
+                  className="absolute right-3 top-3 z-20 inline-flex items-center gap-2 rounded-xl bg-slate-950/85 px-4 py-2.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-violet-700 hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Download as PNG"
+                >
+                  {downloading ? (
+                    <Spinner size={14} />
+                  ) : (
+                    <Download size={14} />
+                  )}
+                  {downloading ? 'Saving...' : 'Download'}
+                </button>
+
+                {hasLogo && (
+                  <div
+                    onMouseDown={handleMouseDown}
+                    className={`absolute z-10 cursor-move rounded-lg transition-shadow ${
+                      dragging
+                        ? 'ring-2 ring-violet-400 shadow-2xl'
+                        : 'hover:ring-2 hover:ring-violet-300'
+                    }`}
+                    style={{
+                      left: `${logoX}%`,
+                      top: `${logoY}%`,
+                      width: `${logoSize}px`,
+                      touchAction: 'none',
+                    }}
+                  >
+                    <img
+                      src={logoUrl}
+                      alt="Logo"
+                      draggable={false}
+                      className="pointer-events-none block h-auto w-full select-none drop-shadow-md"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
+                    />
+
+                    <div className="absolute -left-2 -top-2 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-violet-600 text-white shadow-md">
+                      <Move size={11} />
+                    </div>
+                  </div>
+                )}
+
+                {hasOverlay && (
+                  <div
+                    className={`pointer-events-none absolute inset-0 flex p-6 ${positionClass}`}
+                  >
+                    <div
+                      className="text-center font-bold drop-shadow-lg"
+                      style={{
+                        fontSize: `${overlayTextSize}px`,
+                        lineHeight: 1.1,
+                        color: overlayColor,
+                      }}
+                    >
+                      {overlayText}
+                    </div>
+                  </div>
+                )}
+
+                {hasFooter && footerHeight > 0 && (
+                  <div
+                    className="absolute overflow-hidden bg-black/40 backdrop-blur-sm"
+                    style={{
+                      left: `${footerX}%`,
+                      bottom: `${footerY}%`,
+                      width: `${footerWidth}%`,
+                      height: `${footerHeight}px`,
+                    }}
+                  >
+                    <img
+                      src={footerUrl}
+                      alt="Footer"
+                      className="h-full w-full object-cover"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
+                    />
+                  </div>
+                )}
+
+                {dragging && (
+                  <div className="pointer-events-none absolute inset-0 bg-violet-500/5" />
+                )}
+
+                <div
+                  data-html2canvas-ignore="true"
+                  className="absolute bottom-3 right-3 rounded-lg border border-white/20 bg-slate-950/75 px-3 py-1.5 text-[10px] font-medium text-white shadow-lg backdrop-blur-md"
+                >
+                  <Move size={11} className="mr-1 inline" />
+                  Drag logo to reposition
+                </div>
               </div>
+            </div>
+          </div>
+
+          {/* Adjustment Panels */}
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+              <SlidersHorizontal size={17} />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-800">
+                Design adjustments
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Fine-tune your branding elements
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            {hasLogo && (
+              <AdjustmentPanel
+                title="Logo settings"
+                icon={ImageIcon}
+                changed={logoChanged}
+                onReset={handleResetLogo}
+                onSave={handleSaveLogo}
+              >
+                <RangeControl
+                  label="Logo size"
+                  value={logoSize}
+                  min={20}
+                  max={300}
+                  unit="px"
+                  onChange={(e) => {
+                    setLogoSize(Number(e.target.value));
+                    setLogoChanged(true);
+                  }}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <RangeControl
+                    label="Horizontal (X)"
+                    value={logoX}
+                    min={0}
+                    max={100}
+                    unit="%"
+                    onChange={(e) => {
+                      setLogoX(Number(e.target.value));
+                      setLogoChanged(true);
+                    }}
+                  />
+                  <RangeControl
+                    label="Vertical (Y)"
+                    value={logoY}
+                    min={0}
+                    max={100}
+                    unit="%"
+                    onChange={(e) => {
+                      setLogoY(Number(e.target.value));
+                      setLogoChanged(true);
+                    }}
+                  />
+                </div>
+              </AdjustmentPanel>
             )}
 
             {hasFooter && (
-              <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold text-slate-800">Footer</div>
-                  <Button variant="ghost" size="sm" onClick={handleResetFooter}>
-                    <RotateCcw size={12} />
-                  </Button>
-                </div>
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">Height</span>
-                    <span className={footerHeight === 0 ? 'text-red-600 font-medium' : 'text-slate-500'}>
-                      {footerHeight}px{footerHeight === 0 && ' (hidden)'}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
+              <AdjustmentPanel
+                title="Footer settings"
+                icon={Maximize2}
+                changed={footerChanged}
+                onReset={handleResetFooter}
+                onSave={handleSaveFooter}
+              >
+                <RangeControl
+                  label="Footer height"
+                  value={footerHeight}
+                  min={0}
+                  max={200}
+                  unit="px"
+                  onChange={(e) => {
+                    setFooterHeight(Number(e.target.value));
+                    setFooterChanged(true);
+                  }}
+                />
+
+                <RangeControl
+                  label="Footer width"
+                  value={footerWidth}
+                  min={20}
+                  max={100}
+                  unit="%"
+                  onChange={(e) => {
+                    setFooterWidth(Number(e.target.value));
+                    setFooterChanged(true);
+                  }}
+                />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <RangeControl
+                    label="Horizontal (X)"
+                    value={footerX}
                     min={0}
-                    max={200}
-                    value={footerHeight}
-                    onChange={(e) => {
-                      setFooterHeight(Number(e.target.value));
-                      setFooterChanged(true);
-                    }}
-                    className="w-full accent-brand-600"
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600">Width</span>
-                    <span className="text-slate-500">{footerWidth}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={20}
                     max={100}
-                    value={footerWidth}
+                    unit="%"
                     onChange={(e) => {
-                      setFooterWidth(Number(e.target.value));
+                      setFooterX(Number(e.target.value));
                       setFooterChanged(true);
                     }}
-                    className="w-full accent-brand-600"
+                  />
+                  <RangeControl
+                    label="Vertical (Y)"
+                    value={footerY}
+                    min={0}
+                    max={100}
+                    unit="%"
+                    onChange={(e) => {
+                      setFooterY(Number(e.target.value));
+                      setFooterChanged(true);
+                    }}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-600">X</span>
-                      <span className="text-slate-500">{footerX}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={footerX}
-                      onChange={(e) => {
-                        setFooterX(Number(e.target.value));
-                        setFooterChanged(true);
-                      }}
-                      className="w-full accent-brand-600"
-                    />
-                  </div>
-                  <div>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-600">Y</span>
-                      <span className="text-slate-500">{footerY}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={footerY}
-                      onChange={(e) => {
-                        setFooterY(Number(e.target.value));
-                        setFooterChanged(true);
-                      }}
-                      className="w-full accent-brand-600"
-                    />
-                  </div>
-                </div>
-                {footerChanged && (
-                  <div className="flex items-center justify-between rounded-md bg-amber-50 px-2 py-1.5">
-                    <span className="text-xs text-amber-700">Unsaved</span>
-                    <Button size="sm" onClick={handleSaveFooter}>
-                      <Check size={12} />
-                      Save
-                    </Button>
-                  </div>
-                )}
-              </div>
+              </AdjustmentPanel>
             )}
           </div>
         </div>
       )}
-    </Card>
+
+      <style>{`
+        .brand-editor {
+          animation: editorEnter .45s ease-out both;
+        }
+
+        @keyframes editorEnter {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        .brand-editor input[type="range"] {
+          transition: opacity .2s ease;
+        }
+
+        .brand-editor input[type="range"]:hover {
+          opacity: .8;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .brand-editor,
+          .brand-editor * {
+            animation-duration: .01ms !important;
+            transition-duration: .01ms !important;
+          }
+        }
+      `}</style>
+    </div>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { MessageCircle, X, Send, Trash2, Loader2 } from 'lucide-react';
+import { MessageCircle, X, Send, Trash2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 import {
   openChat,
   closeChat,
@@ -98,6 +99,11 @@ export function AIChatWidget() {
       dispatch(clearMessages());
     } catch (err) {
       console.error('Clear history failed:', err);
+      dispatch(setError(
+        err?.data?.detail ||
+        err?.error ||
+        'Could not reach the chat service. Please try again.'
+      ));
     }
   };
 
@@ -141,7 +147,7 @@ export function AIChatWidget() {
                 className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-white/20 disabled:opacity-50"
                 title="Clear chat history"
               >
-                <Trash2 size={16} />
+                {clearing ? <Spinner size={16} /> : <Trash2 size={16} />}
               </button>
               <button
                 onClick={() => dispatch(closeChat())}
@@ -203,7 +209,7 @@ export function AIChatWidget() {
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isTyping ? (
-                  <Loader2 size={16} className="animate-spin" />
+                  <Spinner size={16} />
                 ) : (
                   <Send size={16} />
                 )}

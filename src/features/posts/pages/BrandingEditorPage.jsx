@@ -8,6 +8,7 @@ import { useGetPostQuery } from '../api.js';
 import { useUpdateOverlayMutation } from '../../brand/api.js';
 import { setOverlay } from '../../brand/brandSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 
 const POSITIONS = [
   'top-left',
@@ -153,7 +154,7 @@ export function BrandingEditorPage() {
             className="border-indigo-100"
           >
             {isLoading && (
-              <div className="text-sm text-slate-500">Loading…</div>
+              <div className="flex items-center gap-2 text-sm text-slate-500"><Spinner size={14} />Loading preview…</div>
             )}
 
             {!isLoading && !postMediaUrl && (
@@ -292,6 +293,7 @@ export function BrandingEditorPage() {
               <div className="flex gap-2">
                 <Button
                   onClick={handleSaveOverlay}
+                  loading={savingOverlay}
                   disabled={savingOverlay}
                   className="flex-1 justify-center"
                 >

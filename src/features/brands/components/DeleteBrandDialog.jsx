@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 export function DeleteBrandDialog({ brand, isDeleting, onCancel, onConfirm }) {
   const cancelRef = useRef(null);
   const dialogRef = useRef(null);
@@ -48,8 +49,8 @@ export function DeleteBrandDialog({ brand, isDeleting, onCancel, onConfirm }) {
         </div>
         <footer className="flex justify-end gap-2 border-t border-slate-100 px-5 py-3">
           <button ref={cancelRef} type="button" className="btn btn-ghost" onClick={onCancel} disabled={isDeleting}>Cancel</button>
-          <button type="button" aria-label={`Permanently delete ${brand.name}`} className="btn bg-red-600 text-white hover:bg-red-700" onClick={onConfirm} disabled={isDeleting}>
-            {isDeleting ? 'Deleting…' : 'Delete brand permanently'}
+          <button type="button" aria-label={`Permanently delete ${brand.name}`} aria-busy={isDeleting || undefined} className="btn bg-red-600 text-white hover:bg-red-700" onClick={onConfirm} disabled={isDeleting}>
+            {isDeleting && <Spinner size={14} />}{isDeleting ? 'Deleting…' : 'Delete brand permanently'}
           </button>
         </footer>
       </section>

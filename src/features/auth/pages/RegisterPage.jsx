@@ -170,6 +170,7 @@ export function RegisterPage() {
 
         <Button
           type="submit"
+          loading={isLoading}
           className="w-full justify-center"
           disabled={isLoading}
         >

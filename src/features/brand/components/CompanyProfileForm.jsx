@@ -481,6 +481,7 @@ export function CompanyProfileForm() {
       <div className="mt-4">
         <Button
           onClick={handleSave}
+          loading={isLoading}
           disabled={isLoading}
           className="w-full justify-center"
         >

@@ -8,6 +8,7 @@ import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { CalendarDays } from 'lucide-react';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 import { getPostDisplayTitle } from '../../posts/generationUtils.js';
 import { isUpcomingApprovedPost } from '../scheduleUtils.js';
 
@@ -53,7 +54,7 @@ export function UpcomingSchedule() {
         </Button>
       }
     >
-      {isLoading && <div className="text-sm text-slate-500">Loading…</div>}
+      {isLoading && <div className="flex items-center gap-2 py-2 text-sm text-slate-500"><Spinner size={14} />Loading schedule…</div>}
 
       {isError && <Alert tone="danger" title="Could not load schedule">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
 

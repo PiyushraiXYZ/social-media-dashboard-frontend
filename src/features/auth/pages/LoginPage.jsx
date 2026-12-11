@@ -164,6 +164,7 @@ export function LoginPage() {
 
         <Button
           type="submit"
+          loading={isLoading}
           className="w-full justify-center"
           disabled={isLoading}
         >

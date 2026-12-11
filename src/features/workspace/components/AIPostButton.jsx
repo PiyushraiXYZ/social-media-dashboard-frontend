@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles, Loader2, Check, AlertCircle } from 'lucide-react';
+import { Sparkles, Check, AlertCircle } from 'lucide-react';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { useTriggerAiGenerationMutation } from '../api.js';
 
@@ -35,10 +35,11 @@ export function AIPostButton() {
     <div className="relative">
       <Button
         onClick={handleClick}
+        loading={isLoading}
         disabled={isLoading}
         className="!bg-gradient-to-r !from-purple-600 !to-indigo-600 hover:!from-purple-700 hover:!to-indigo-700"
       >
-        {isLoading ? <><Loader2 size={16} className="animate-spin" />Generating…</> : <><Sparkles size={16} />AI Post</>}
+        {isLoading ? 'Generating…' : <><Sparkles size={16} />AI Post</>}
       </Button>
       {status && (
         <div className={`absolute right-0 top-full z-30 mt-2 w-72 rounded-lg border p-3 text-xs shadow-lg ${status === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-red-200 bg-red-50 text-red-800'}`}>

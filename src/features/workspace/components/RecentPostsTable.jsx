@@ -10,6 +10,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useGetRecentPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 
 function normalizeStatus(status) {
   return String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
@@ -134,7 +135,7 @@ export function RecentPostsTable() {
       }
     >
       {isLoading && (
-        <div className="p-6 text-sm text-slate-500">Loading…</div>
+        <div className="flex items-center gap-2 p-6 text-sm text-slate-500"><Spinner size={14} />Loading posts…</div>
       )}
 
       {isError && <Alert tone="danger" title="Could not load recent posts">{error?.data?.detail || error?.error || 'Network error'}</Alert>}

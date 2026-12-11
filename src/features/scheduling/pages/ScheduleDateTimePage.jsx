@@ -99,7 +99,7 @@ export function ScheduleDateTimePage() {
       <p className="mt-3 text-sm text-slate-500">Time is shown in your device timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'}).</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" disabled={isSavingSchedule} onClick={() => navigate(PATHS.postEditor(postId))}>Cancel</Button>
-        <Button disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? 'Saving…' : isAlreadyScheduled ? 'Save schedule' : 'Confirm schedule'}</Button>
+        <Button loading={isSavingSchedule} disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? 'Saving…' : isAlreadyScheduled ? 'Save schedule' : 'Confirm schedule'}</Button>
       </div>
     </Card>
   </>;

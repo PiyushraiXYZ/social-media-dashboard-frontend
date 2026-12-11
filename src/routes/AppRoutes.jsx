@@ -99,7 +99,7 @@ export function AppRoutes() {
         <Route path="/posts/:postId/branding" element={<BrandingEditorPage />} />
 
         {/* Approval */}
-        <Route path={PATHS.approval} element={<AdminOnlyRoute><ApprovalCenterPage /></AdminOnlyRoute>} />
+        <Route path={PATHS.approval} element={<ApprovalCenterPage />} />
         <Route
           path="/approval-center/:postId/request"
           element={<RequestApprovalPage />}

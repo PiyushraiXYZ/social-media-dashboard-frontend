@@ -60,6 +60,7 @@ export function AssetUploader() {
           </div>
           <FileUpload
             label={logoLoading ? 'Uploading…' : 'Upload logo'}
+            loading={logoLoading}
             onFile={handleLogo}
             accept={{ 'image/*': ['.png', '.jpg', '.jpeg', '.webp'] }}
             maxSize={5 * 1024 * 1024}
@@ -85,6 +86,7 @@ export function AssetUploader() {
           </div>
           <FileUpload
             label={footerLoading ? 'Uploading…' : 'Upload footer'}
+            loading={footerLoading}
             onFile={handleFooter}
             accept={{ 'image/*': ['.png', '.jpg', '.jpeg', '.webp'] }}
             maxSize={5 * 1024 * 1024}

@@ -65,7 +65,7 @@ export function CreateBrandModal({ open, onClose, onCreated }) {
           <Button variant="ghost" onClick={handleClose} disabled={isLoading}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={isLoading}>
+          <Button onClick={handleSubmit} loading={isLoading} disabled={isLoading}>
             {isLoading ? 'Creating…' : 'Create brand'}
           </Button>
         </>

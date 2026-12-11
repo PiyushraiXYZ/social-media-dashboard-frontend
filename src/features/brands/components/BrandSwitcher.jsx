@@ -13,6 +13,7 @@ import {
 } from '../brandSlice.js';
 import { apiClient } from '../../../lib/apiClient.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 
 export function BrandSwitcher() {
   const navigate = useNavigate();
@@ -20,7 +21,7 @@ export function BrandSwitcher() {
   const activeBrand = useSelector(selectActiveBrand);
 
   const { data: brandsData } = useListBrandsQuery();
-  const [switchBrand] = useSwitchBrandMutation();
+  const [switchBrand, { isLoading: isSwitching, originalArgs: switchingBrandId }] = useSwitchBrandMutation();
 
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -98,6 +99,7 @@ export function BrandSwitcher() {
   return (
     <div className="relative" ref={ref}>
       <button
+        disabled={isSwitching}
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm hover:bg-slate-50"
       >
@@ -133,6 +135,7 @@ export function BrandSwitcher() {
               return (
                 <button
                   key={brand.id}
+                  disabled={isSwitching}
                   onClick={() => handleSwitch(brand)}
                   className={`flex w-full items-center gap-3 px-4 py-2 text-left text-sm transition ${
                     isActive
@@ -153,7 +156,7 @@ export function BrandSwitcher() {
                       )}
                     </div>
                   </div>
-                  {isActive && (
+                  {isSwitching && switchingBrandId === brand.id ? <Spinner size={14} /> : isActive && (
                     <Check size={14} className="text-brand-600" />
                   )}
                 </button>

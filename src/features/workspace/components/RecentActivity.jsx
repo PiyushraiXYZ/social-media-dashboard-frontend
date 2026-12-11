@@ -9,6 +9,7 @@ import { useGetRecentPostsQuery } from '../api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
 import { getPostDisplayTitle } from '../../posts/generationUtils.js';
+import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 
 function formatActivityTime(value) {
   const date = parseServerDate(value);
@@ -53,7 +54,7 @@ export function RecentActivity() {
       className="border-violet-100 bg-violet-50/25 [&>header]:bg-violet-100/40"
       actions={<Button variant="ghost" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => navigate(PATHS.posts)}>View all posts</Button>}
     >
-      {isLoading && <div className="text-sm text-slate-500">Loading…</div>}
+      {isLoading && <div className="flex items-center gap-2 py-2 text-sm text-slate-500"><Spinner size={14} />Loading activity…</div>}
 
       {isError && <Alert tone="danger" title="Could not load activity">{error?.data?.detail || error?.error || 'Network error'}</Alert>}
 

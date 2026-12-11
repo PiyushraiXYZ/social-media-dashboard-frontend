@@ -43,6 +43,7 @@ export function ApprovalDecisionPage() {
             onApprove={approve}
             onReturn={() => navigate(PATHS.postEditor(postId))}
             disabled={isApproving}
+            loading={isApproving}
           />
         </Card>
       </div>

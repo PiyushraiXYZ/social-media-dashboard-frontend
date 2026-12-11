@@ -137,7 +137,7 @@ export function PostApprovalQueue({
         <p className="text-sm text-slate-600" aria-live="polite">
           {postCount} {postCount === 1 ? 'post' : 'posts'} {isAdmin ? 'in the review queue' : 'waiting for your review'}
         </p>
-        <Button variant="ghost" size="sm" onClick={() => refetch?.()} disabled={isFetching}>
+        <Button variant="ghost" size="sm" onClick={() => refetch?.()} loading={isFetching} disabled={isFetching}>
           {isFetching ? 'Refreshing...' : 'Refresh'}
         </Button>
       </div>
@@ -211,7 +211,7 @@ export function PostApprovalQueue({
                   )}
                   {adminCanDecide ? (
                     <>
-                      <Button size="sm" disabled={actionState.loading} onClick={() => handleApprove(post)}>Approve</Button>
+                      <Button size="sm" loading={actionState.loading} disabled={actionState.loading} onClick={() => handleApprove(post)}>Approve</Button>
                       <Button size="sm" variant="ghost" disabled={actionState.loading} onClick={() => { setRejectTarget(post); setReason(''); setActionState((state) => ({ ...state, feedback: null })); }}>Reject</Button>
                     </>
                   ) : <Badge tone="warning">Waiting for User review</Badge>}
@@ -233,7 +233,7 @@ export function PostApprovalQueue({
         footer={(
           <>
             <Button variant="ghost" disabled={actionState.loading} onClick={() => { setRejectTarget(null); setReason(''); }}>Cancel</Button>
-            <Button variant="danger" disabled={actionState.loading} onClick={handleReject}>
+            <Button variant="danger" loading={actionState.loading} disabled={actionState.loading} onClick={handleReject}>
               {actionState.loading ? 'Submitting…' : 'Reject post'}
             </Button>
           </>

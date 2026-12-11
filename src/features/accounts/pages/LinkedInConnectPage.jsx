@@ -38,7 +38,7 @@ export function LinkedInConnectPage() {
       {!isLoading && !isError && accounts.map((account) => <div key={account.id} className="mb-3 text-sm">{account.name || account.username || `Account #${account.id}`} · {account.connected ? 'Connected' : 'Not connected'}</div>)}
       {!isLoading && !isError && brand && accounts.length === 0 && <p className="mb-3 text-sm text-slate-500">The server returned no LinkedIn account for this brand.</p>}
       {feedback && <div className="mb-3"><Alert tone={feedback.tone}>{feedback.message}</Alert></div>}
-      <Button disabled={!brand || isConnecting} onClick={connect}>{isConnecting ? 'Connecting…' : 'Connect LinkedIn'}</Button>
+      <Button loading={isConnecting} disabled={!brand || isConnecting} onClick={connect}>{isConnecting ? 'Connecting…' : 'Connect LinkedIn'}</Button>
     </Card>
   </>;
 }

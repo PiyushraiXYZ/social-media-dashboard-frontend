@@ -10,7 +10,7 @@
  * Falls back to direct Cloudinary only if backend is unavailable.
  */
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 const ALLOWED_IMAGE_TYPES = [
   'image/jpeg',
@@ -90,7 +90,7 @@ export async function uploadMedia(file) {
   fd.append('file', file);
 
   // ─── Upload to backend ───
-  const res = await fetch(`${API_BASE}/media/upload`, {
+  const res = await fetch(`${API_BASE_URL}/media/upload`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,

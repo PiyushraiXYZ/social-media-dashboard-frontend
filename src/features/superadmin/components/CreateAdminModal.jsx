@@ -99,7 +99,7 @@ export function CreateAdminModal({ open, onClose }) {
             >
               Cancel
             </Button>
-            <Button onClick={handleSubmit} disabled={isLoading}>
+            <Button onClick={handleSubmit} loading={isLoading} disabled={isLoading}>
               {isLoading ? 'Creating…' : 'Create admin'}
             </Button>
           </>

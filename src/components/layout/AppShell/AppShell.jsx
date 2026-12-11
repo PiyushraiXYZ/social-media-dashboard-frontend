@@ -30,12 +30,12 @@ function RoleUrlSync() {
 
 export function AppShell() {
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-slate-50">
       <RoleUrlSync />
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col transition-[flex-basis,width] duration-300 ease-in-out motion-reduce:transition-none">
         <Topbar />
-        <main className="min-w-0 flex-1 overflow-y-auto px-6 py-6">
+        <main className="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
           <Outlet />
         </main>
       </div>
