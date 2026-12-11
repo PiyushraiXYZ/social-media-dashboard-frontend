@@ -1,69 +1,84 @@
 import { Outlet } from 'react-router-dom';
 import { Check } from 'lucide-react';
 
+const FEATURES = [
+  'Create content with AI',
+  'Make every post unmistakably yours',
+  'Know what happened on each platform',
+];
+
 export function AuthLayout() {
   return (
-    <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
-      {/* ═══ LEFT: Brand Panel ═══ */}
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-[#0a0a1f] via-[#151034] to-[#0a0a1f] p-10 text-white md:flex md:flex-col md:justify-between">
-        {/* Background AI network image */}
+    <div className="grid min-h-screen grid-cols-1 lg:grid-cols-[minmax(260px,24%)_1fr]">
+      {/* LEFT: slim reference panel (no image) */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#101b35] p-7 text-white lg:flex">
         <div
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{
-            backgroundImage: 'url("https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=1200&q=80")',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            mixBlendMode: 'screen',
-          }}
+          className="pointer-events-none absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-blue-600/20 blur-3xl"
+          aria-hidden="true"
         />
 
-        {/* Gradient overlay for readability */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0a0a1f]/40 via-transparent to-[#0a0a1f]/80" />
-
-        {/* Top content */}
         <div className="relative z-10">
-          <div className="text-2xl font-semibold tracking-tight">
-            SocialDesk
-          </div>
-          <p className="mt-6 max-w-sm text-base text-slate-200">
-            A little inspiration. A clearer workflow. Generate, refine,
-            approve, and publish — with every destination in view.
+          <img
+            src="/socialdesk-full-logo.png"
+            alt="SocialDesk by Shilsha Technologies"
+            className="w-40 rounded-xl"
+          />
+
+          <p className="mt-6 max-w-[220px] text-sm leading-6 text-slate-300">
+            Generate, refine, approve and publish, with every destination in view.
           </p>
         </div>
 
-        {/* Feature list with checkmarks */}
-        <ul className="relative z-10 space-y-4 text-sm">
-          <li className="flex items-center gap-3">
-            <span className="grid h-5 w-5 place-items-center rounded-md bg-white/10 ring-1 ring-white/20">
-              <Check size={12} className="text-white" strokeWidth={3} />
-            </span>
-            <span className="text-slate-200">Create content with AI</span>
-          </li>
-          <li className="flex items-center gap-3">
-            <span className="grid h-5 w-5 place-items-center rounded-md bg-white/10 ring-1 ring-white/20">
-              <Check size={12} className="text-white" strokeWidth={3} />
-            </span>
-            <span className="text-slate-200">
-              Make every post unmistakably yours
-            </span>
-          </li>
-          <li className="flex items-center gap-3">
-            <span className="grid h-5 w-5 place-items-center rounded-md bg-white/10 ring-1 ring-white/20">
-              <Check size={12} className="text-white" strokeWidth={3} />
-            </span>
-            <span className="text-slate-200">
-              Know what happened on each platform
-            </span>
-          </li>
+        <ul className="relative z-10 space-y-2 text-sm">
+          {FEATURES.map((text) => (
+            <li
+              key={text}
+              className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors duration-200 hover:bg-white/5"
+            >
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-white/10 ring-1 ring-white/20">
+                <Check size={12} strokeWidth={3} />
+              </span>
+              <span className="text-slate-200">{text}</span>
+            </li>
+          ))}
         </ul>
       </aside>
 
-      {/* ═══ RIGHT: Auth Form ═══ */}
-      <main className="flex items-center justify-center bg-white px-6 py-10">
-        <div className="w-full max-w-md">
+      {/* RIGHT: auth form on a soft gradient */}
+      <main className="relative flex min-w-0 items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/60 to-indigo-100/70 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="auth-blob absolute -left-24 -top-24 h-72 w-72 rounded-full bg-blue-400/25 blur-3xl sm:h-96 sm:w-96" />
+          <div className="auth-blob auth-blob-delay absolute -bottom-28 -right-20 h-72 w-72 rounded-full bg-indigo-400/25 blur-3xl sm:h-96 sm:w-96" />
+          <div
+            className="absolute inset-0 opacity-[0.35]"
+            style={{
+              backgroundImage:
+                'radial-gradient(rgba(100,116,139,0.18) 1px, transparent 1px)',
+              backgroundSize: '24px 24px',
+              maskImage:
+                'radial-gradient(ellipse at center, black 30%, transparent 75%)',
+              WebkitMaskImage:
+                'radial-gradient(ellipse at center, black 30%, transparent 75%)',
+            }}
+          />
+        </div>
+
+        <div className="relative w-full max-w-[520px]">
           <Outlet />
         </div>
       </main>
+
+      <style>{`
+        .auth-blob { animation: authBlob 14s ease-in-out infinite; }
+        .auth-blob-delay { animation-delay: -7s; }
+        @keyframes authBlob {
+          0%, 100% { transform: translate(0, 0) scale(1); }
+          50% { transform: translate(24px, 18px) scale(1.08); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .auth-blob { animation: none; }
+        }
+      `}</style>
     </div>
   );
 }

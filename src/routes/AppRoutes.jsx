@@ -8,6 +8,8 @@ import { AuthLayout } from '../components/layout/AuthLayout/AuthLayout.jsx';
 
 import { LoginPage } from '../features/auth/pages/LoginPage.jsx';
 import { RegisterPage } from '../features/auth/pages/RegisterPage.jsx';
+import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.jsx';
+import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
 import { ConfirmEmailPage } from '../features/auth/pages/ConfirmEmailPage.jsx';
 import { ProfilePage } from '../features/auth/pages/ProfilePage.jsx';
 
@@ -60,6 +62,8 @@ export function AppRoutes() {
       <Route element={<AuthLayout />}>
         <Route path={PATHS.login} element={<LoginPage />} />
         <Route path={PATHS.register} element={<RegisterPage />} />
+        <Route path={PATHS.forgotPassword} element={<ForgotPasswordPage />} />
+        <Route path={PATHS.resetPassword} element={<ResetPasswordPage />} />
         <Route path={PATHS.confirmEmail} element={<ConfirmEmailPage />} />
         <Route path={PATHS.confirmEmailSuccess} element={<ConfirmEmailPage />} />
       </Route>

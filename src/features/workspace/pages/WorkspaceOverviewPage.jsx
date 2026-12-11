@@ -379,7 +379,7 @@ export function WorkspaceOverviewPage() {
       <section className="relative z-30 overflow-visible rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm transition-colors duration-300 hover:border-indigo-200 sm:px-6">
         <div className="pointer-events-none absolute right-0 top-0 h-36 w-36 rounded-full bg-indigo-50/70 blur-3xl" />
 
-        <div className="relative flex flex-wrap items-center justify-between gap-4">
+        <div className="relative flex flex-wrap items-center justify-start gap-4">
           <div className="flex items-center gap-3.5">
             <div className="group/icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 transition-all duration-300 hover:bg-indigo-600 hover:text-white hover:ring-indigo-600 hover:shadow-md hover:shadow-indigo-200">
               <LayoutDashboard
@@ -405,17 +405,17 @@ export function WorkspaceOverviewPage() {
               </h1>
 
               <p className="mt-1 text-sm text-slate-500">
-                Monitor your content, publishing activity and approvals.
+                Manage your content, streamline publishing, and stay in control.
               </p>
             </div>
           </div>
 
-          {/* Brand Switcher - dropdown visibility fix */}
-          <div className="relative z-50">
-            <BrandSwitcher />
-          </div>
         </div>
       </section>
+
+      <div className="relative z-30 flex justify-start">
+        <BrandSwitcher />
+      </div>
 
       {/* Performance Cards */}
       <section className="space-y-3">

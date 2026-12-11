@@ -2,6 +2,8 @@ export const PATHS = {
   // ─── Auth ───
   login: '/login',
   register: '/register',
+  forgotPassword: '/forgot-password',
+  resetPassword: '/reset-password',
   confirmEmail: '/confirm-email',
   confirmEmailSuccess: '/confirm-email/success',
 

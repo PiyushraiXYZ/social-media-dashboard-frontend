@@ -29,6 +29,25 @@ export const authApi = apiClient.injectEndpoints({
       }),
     }),
 
+    forgotPassword: b.mutation({
+      query: (body) => ({
+        url: '/auth/forgot-password',
+        method: 'POST',
+        body: { email: body.email },
+      }),
+    }),
+
+    resetPassword: b.mutation({
+      query: (body) => ({
+        url: '/auth/reset-password',
+        method: 'POST',
+        body: {
+          token: body.token,
+          new_password: body.newPassword,
+        },
+      }),
+    }),
+
     getMe: b.query({
       query: () => '/auth/me',
       providesTags: ['Auth'],
@@ -39,6 +58,8 @@ export const authApi = apiClient.injectEndpoints({
 export const {
   useLoginMutation,
   useRegisterMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
 } = authApi;
