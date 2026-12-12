@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { createPortal } from 'react-dom';
 import {
   Eye,
@@ -36,6 +37,7 @@ import { fmtLocal, parseServerDate } from '../../../utils/date.js';
 import { format } from 'date-fns';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { getPostDisplayTitle } from '../generationUtils.js';
+import { AllPostsTable } from '../../superadmin/components/AllPostsTable.jsx';
 
 const FILTERS = [
   { value: '', label: 'All posts' },
@@ -434,7 +436,7 @@ function PostActionsMenu({
   );
 }
 
-export function PostsListPage() {
+function PostsListContent() {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -1126,4 +1128,18 @@ export function PostsListPage() {
       `}</style>
     </div>
   );
+}
+
+export function PostsListPage() {
+  const role = String(useSelector((state) => state.auth.user?.role) || '').toLowerCase();
+
+  if (role === 'superadmin') {
+    return (
+      <main className="mx-auto w-full max-w-[1600px] space-y-5 pb-8">
+        <AllPostsTable />
+      </main>
+    );
+  }
+
+  return <PostsListContent />;
 }

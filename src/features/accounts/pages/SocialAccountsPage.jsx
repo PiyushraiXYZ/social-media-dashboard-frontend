@@ -10,7 +10,6 @@ import {
   Unplug,
   ShieldCheck,
   ArrowUpRight,
-  Sparkles,
   Plus,
 } from 'lucide-react';
 
@@ -577,35 +576,6 @@ export function SocialAccountsPage() {
               })}
             </div>
 
-            {/* Publishing CTA */}
-            <div className="group relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 p-5 transition-all duration-300 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/50 sm:px-6">
-              <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
-                    <Sparkles size={21} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Ready to create something amazing?
-                    </h3>
-
-                    <p className="mt-1 text-sm leading-5 text-slate-500">
-                      Create and manage your next social media post for {activeBrand.name}.
-                    </p>
-                  </div>
-                </div>
-
-                <Button
-                  size="sm"
-                  onClick={() => navigate(PATHS.createPost)}
-                  disabled={totalAccounts === 0}
-                >
-                  Create a Post
-                  <ArrowUpRight size={15} />
-                </Button>
-              </div>
-            </div>
           </>
         )}
       </div>

@@ -1,5 +1,5 @@
-
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   FileText,
@@ -11,27 +11,64 @@ import {
   Facebook,
   Instagram,
   Linkedin,
-  ArrowUpRight,
-  Filter,
+  ArrowRight,
   Clock3,
   CheckCircle2,
   XCircle,
+  Eye,
+  X,
+  SearchX,
+  Inbox,
 } from 'lucide-react';
 
 import { useListAllPostsQuery } from '../api.js';
 
 import { Table } from '../../../components/ui/Table/Table.jsx';
-import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { Button } from '../../../components/ui/Button/Button.jsx';
-import { Input } from '../../../components/ui/Input/Input.jsx';
 
 import { parseServerDate } from '../../../utils/date.js';
+import { PATHS } from '../../../routes/routePaths.js';
 
 /* ─────────────────────────────────────
    HELPERS
 ───────────────────────────────────── */
+
+const normalizeStatus = (status) =>
+  String(status || 'unknown')
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ');
+
+const titleCase = (text) =>
+  String(text).replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+function statusLabel(status) {
+  const value = normalizeStatus(status);
+  if (['awaiting hr approval', 'pending hr approval', 'hr approval pending', 'awaiting hr'].includes(value)) {
+    return 'User Review';
+  }
+  if (['awaiting admin approval', 'pending admin approval', 'admin approval pending', 'awaiting admin'].includes(value)) {
+    return 'Admin Review';
+  }
+  return titleCase(value);
+}
+
+const PUBLISHED = ['published', 'posted'];
+const FAILED = ['failed', 'expired'];
+const IN_PROGRESS = ['generating', 'publishing', 'in progress'];
+
+// A card/chip value may stand for a group of raw statuses
+const STATUS_GROUPS = {
+  published: PUBLISHED,
+  failed: FAILED,
+};
+
+function matchesStatusFilter(post, filter) {
+  if (filter === 'all') return true;
+  const status = String(post.status || 'unknown').toLowerCase();
+  const group = STATUS_GROUPS[filter];
+  return group ? group.includes(status) : status === filter;
+}
 
 function getPlatforms(post) {
   const raw = post?.platforms || post?.platform || [];
@@ -52,172 +89,84 @@ function platformName(value) {
     facebook: 'Facebook',
     instagram: 'Instagram',
   };
-
   const key = String(value).toLowerCase();
-
-  return (
-    names[key] ||
-    String(value).charAt(0).toUpperCase() + String(value).slice(1)
-  );
+  return names[key] || String(value).charAt(0).toUpperCase() + String(value).slice(1);
 }
 
 function platformConfig(value) {
   const key = String(value).toLowerCase();
 
   const configs = {
-    facebook: {
-      icon: Facebook,
-      style: 'bg-blue-50 text-blue-600 border-blue-100 hover:bg-blue-100',
-    },
-    instagram: {
-      icon: Instagram,
-      style: 'bg-pink-50 text-pink-600 border-pink-100 hover:bg-pink-100',
-    },
-    linkedin: {
-      icon: Linkedin,
-      style: 'bg-sky-50 text-sky-600 border-sky-100 hover:bg-sky-100',
-    },
+    facebook: { icon: Facebook, style: 'bg-blue-50 text-blue-600 ring-blue-100 hover:bg-blue-600 hover:text-white' },
+    instagram: { icon: Instagram, style: 'bg-pink-50 text-pink-600 ring-pink-100 hover:bg-pink-600 hover:text-white' },
+    linkedin: { icon: Linkedin, style: 'bg-sky-50 text-sky-600 ring-sky-100 hover:bg-sky-600 hover:text-white' },
   };
 
-  return configs[key] || {
-    icon: Layers3,
-    style: 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100',
-  };
+  return (
+    configs[key] || {
+      icon: Layers3,
+      style: 'bg-slate-100 text-slate-600 ring-slate-200 hover:bg-slate-600 hover:text-white',
+    }
+  );
 }
 
 function formatSchedule(value) {
   if (!value) return null;
-
   const date = parseServerDate(value);
-
   if (Number.isNaN(date.getTime())) return null;
 
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(date);
+  return {
+    day: new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(date),
+    time: new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date),
+  };
 }
 
 function postTitle(post) {
-  const title = [
-    post?.title,
-    post?.generation_title,
-    post?.original_title,
-    post?.topic,
-  ].find(
+  const title = [post?.title, post?.generation_title, post?.original_title, post?.topic].find(
     (value) => typeof value === 'string' && value.trim()
   );
-
   return title?.trim() || 'Untitled post';
 }
 
 function postPreview(post) {
   const caption = post?.content_text || post?.caption || post?.text;
-
-  if (typeof caption !== 'string' || !caption.trim()) {
-    return 'No caption added';
-  }
-
+  if (typeof caption !== 'string' || !caption.trim()) return 'No caption added';
   return caption.trim().replace(/\s+/g, ' ');
 }
 
-function statusToneFor(status) {
-  const value = String(status || '')
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ');
+function statusConfig(status) {
+  const value = normalizeStatus(status);
 
-  if (['published', 'posted'].includes(value)) return 'success';
-
-  if (['failed', 'expired'].includes(value)) return 'danger';
-
+  if (PUBLISHED.includes(value)) {
+    return { dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700 ring-emerald-200/70', chip: 'emerald', icon: CheckCircle2 };
+  }
+  if (FAILED.includes(value)) {
+    return { dot: 'bg-rose-500', pill: 'bg-rose-50 text-rose-700 ring-rose-200/70', chip: 'rose', icon: XCircle };
+  }
   if (['cancelled', 'canceled', 'rejected'].includes(value)) {
-    return 'warning';
+    return { dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700 ring-amber-200/70', chip: 'amber', icon: XCircle };
   }
-
+  if (IN_PROGRESS.includes(value)) {
+    return { dot: 'bg-violet-500', pill: 'bg-violet-50 text-violet-700 ring-violet-200/70', chip: 'violet', icon: Activity };
+  }
   if (
-    [
-      'scheduled',
-      'approved',
-      'awaiting approval',
-      'awaiting hr approval',
-      'awaiting admin approval',
-    ].includes(value)
+    ['scheduled', 'approved', 'awaiting approval', 'awaiting hr approval', 'awaiting admin approval'].includes(value)
   ) {
-    return 'info';
+    return { dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700 ring-blue-200/70', chip: 'blue', icon: Clock3 };
   }
-
-  if (
-    ['generating', 'publishing', 'in progress'].includes(value)
-  ) {
-    return 'progress';
-  }
-
-  return 'neutral';
+  return { dot: 'bg-slate-400', pill: 'bg-slate-100 text-slate-600 ring-slate-200', chip: 'slate', icon: Activity };
 }
 
-function statusConfig(status) {
-  const value = String(status || 'unknown')
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ');
-
-  if (['published', 'posted'].includes(value)) {
-    return {
-      dot: 'bg-emerald-500',
-      background: 'bg-emerald-50 border-emerald-100 text-emerald-700',
-      icon: CheckCircle2,
-    };
-  }
-
-  if (['failed', 'expired'].includes(value)) {
-    return {
-      dot: 'bg-rose-500',
-      background: 'bg-rose-50 border-rose-100 text-rose-700',
-      icon: XCircle,
-    };
-  }
-
-  if (['cancelled', 'canceled', 'rejected'].includes(value)) {
-    return {
-      dot: 'bg-amber-500',
-      background: 'bg-amber-50 border-amber-100 text-amber-700',
-      icon: XCircle,
-    };
-  }
-
-  if (
-    ['generating', 'publishing', 'in progress'].includes(value)
-  ) {
-    return {
-      dot: 'bg-violet-500',
-      background: 'bg-violet-50 border-violet-100 text-violet-700',
-      icon: Activity,
-    };
-  }
-
-  if (
-    [
-      'scheduled',
-      'approved',
-      'awaiting approval',
-      'awaiting hr approval',
-      'awaiting admin approval',
-    ].includes(value)
-  ) {
-    return {
-      dot: 'bg-blue-500',
-      background: 'bg-blue-50 border-blue-100 text-blue-700',
-      icon: Clock3,
-    };
-  }
-
-  return {
-    dot: 'bg-slate-400',
-    background: 'bg-slate-50 border-slate-200 text-slate-600',
-    icon: Activity,
-  };
+function initialsOf(email) {
+  if (!email) return '';
+  return String(email).trim().slice(0, 2).toUpperCase();
 }
 
 /* ─────────────────────────────────────
@@ -225,26 +174,23 @@ function statusConfig(status) {
 ───────────────────────────────────── */
 
 export function AllPostsTable() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const {
-    data,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useListAllPostsQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-    pollingInterval: 30_000,
-  });
+  const { data, isLoading, isFetching, isError, error, refetch } = useListAllPostsQuery(
+    undefined,
+    {
+      refetchOnMountOrArgChange: true,
+      refetchOnFocus: true,
+      pollingInterval: 30_000,
+    }
+  );
 
   if (isLoading) {
     return (
-      <div className="space-y-4 p-4">
-        <Skeleton rows={5} />
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <Skeleton rows={6} />
       </div>
     );
   }
@@ -268,28 +214,20 @@ export function AllPostsTable() {
         : [];
 
   const totalPosts =
-    data?.total ??
-    data?.count ??
-    data?.data?.total ??
-    data?.data?.count ??
-    posts.length;
+    data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? posts.length;
 
-  const statuses = [
-    ...new Set(
-      posts.map((post) =>
-        String(post.status || 'unknown').toLowerCase()
-      )
-    ),
-  ].sort();
+  // Counts per raw status (for chips)
+  const statusCounts = posts.reduce((acc, post) => {
+    const key = String(post.status || 'unknown').toLowerCase();
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const statuses = Object.keys(statusCounts).sort();
 
   const query = search.trim().toLowerCase();
 
   const filteredPosts = posts.filter((post) => {
     const platforms = getPlatforms(post);
-
-    const matchesStatus =
-      statusFilter === 'all' ||
-      String(post.status || 'unknown').toLowerCase() === statusFilter;
 
     const searchable = [
       postTitle(post),
@@ -303,93 +241,85 @@ export function AllPostsTable() {
       .join(' ')
       .toLowerCase();
 
-    return matchesStatus && (!query || searchable.includes(query));
+    return matchesStatusFilter(post, statusFilter) && (!query || searchable.includes(query));
   });
 
-  const publishedCount = posts.filter((post) =>
-    ['published', 'posted'].includes(
-      String(post.status || '').toLowerCase()
-    )
-  ).length;
+  const countGroup = (list) =>
+    posts.filter((post) => list.includes(String(post.status || '').toLowerCase())).length;
 
-  const scheduledCount = posts.filter((post) =>
-    String(post.status || '').toLowerCase() === 'scheduled'
-  ).length;
+  const publishedCount = countGroup(PUBLISHED);
+  const scheduledCount = countGroup(['scheduled']);
+  const failedCount = countGroup(FAILED);
 
-  const failedCount = posts.filter((post) =>
-    ['failed', 'expired'].includes(
-      String(post.status || '').toLowerCase()
-    )
-  ).length;
+  const hasFilters = !!search || statusFilter !== 'all';
+  const clearFilters = () => {
+    setSearch('');
+    setStatusFilter('all');
+  };
 
   /* TABLE COLUMNS */
 
   const columns = [
     {
       key: 'post',
-      title: 'POST DETAILS',
-      minWidth: 300,
+      title: 'POST',
+      cellClassName: 'max-w-0',
+      render: (post) => {
+        const owner = post.author_email || post.user_email;
 
-      render: (post) => (
-        <div className="post-identity group/post flex min-w-0 max-w-lg items-start gap-3 py-1">
-
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 transition-all duration-300 group-hover/post:scale-110 group-hover/post:border-indigo-200 group-hover/post:shadow-md group-hover/post:shadow-indigo-100">
-            <FileText size={18} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div
-              className="truncate text-sm font-semibold text-slate-800 transition-colors duration-200 group-hover/post:text-indigo-700"
-              title={postTitle(post)}
-            >
-              {postTitle(post)}
+        return (
+          <div className="group/post flex min-w-0 max-w-lg items-center gap-3 py-1">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 ring-1 ring-blue-100 transition-all duration-300 group-hover/post:scale-105 group-hover/post:from-blue-600 group-hover/post:to-indigo-600 group-hover/post:text-white group-hover/post:shadow-lg group-hover/post:shadow-blue-600/25">
+              <FileText size={18} />
             </div>
 
-            <p
-              className="mt-1 truncate text-xs leading-relaxed text-slate-500"
-              title={postPreview(post)}
-            >
-              {postPreview(post)}
-            </p>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-              <span>Post #{post.id ?? '—'}</span>
-
-              {(post.author_email || post.user_email) ? (
-                <>
-                  <span>·</span>
-                  <span className="max-w-[180px] truncate">
-                    {post.author_email || post.user_email}
+            <div className="min-w-0 flex-1">
+              <p
+                className="truncate text-sm font-semibold text-slate-900 transition-colors duration-200 group-hover/post:text-blue-700"
+                title={postTitle(post)}
+              >
+                {postTitle(post)}
+              </p>
+              <p className="mt-0.5 truncate text-xs text-slate-500" title={postPreview(post)}>
+                {postPreview(post)}
+              </p>
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-semibold text-slate-500">
+                  #{post.id ?? '-'}
+                </span>
+                {owner ? (
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-600">
+                      {initialsOf(owner)}
+                    </span>
+                    <span className="max-w-[170px] truncate">{owner}</span>
                   </span>
-                </>
-              ) : post.user_id != null ? (
-                <>
-                  <span>·</span>
+                ) : post.user_id != null ? (
                   <span>Account #{post.user_id}</span>
-                </>
-              ) : null}
+                ) : null}
+              </div>
             </div>
           </div>
-
-          <ArrowUpRight
-            size={14}
-            className="mt-1 shrink-0 text-slate-300 opacity-0 transition-all duration-200 group-hover/post:-translate-y-0.5 group-hover/post:translate-x-0.5 group-hover/post:text-indigo-500 group-hover/post:opacity-100"
-          />
-        </div>
-      ),
+        );
+      },
     },
 
     {
       key: 'platforms',
       title: 'CHANNELS',
-      minWidth: 170,
-
+      width: 105,
+      headerClassName: 'hidden sm:table-cell',
+      cellClassName: 'hidden sm:table-cell',
       render: (post) => {
         const platforms = getPlatforms(post);
 
-        return platforms.length ? (
-          <div className="flex flex-wrap gap-1.5">
-            {platforms.slice(0, 3).map((platform) => {
+        if (!platforms.length) {
+          return <span className="text-xs font-medium text-slate-400">No channels</span>;
+        }
+
+        return (
+          <div className="flex items-center -space-x-1.5">
+            {platforms.slice(0, 4).map((platform) => {
               const config = platformConfig(platform);
               const Icon = config.icon;
 
@@ -397,24 +327,19 @@ export function AllPostsTable() {
                 <span
                   key={platform}
                   title={platformName(platform)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${config.style}`}
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-full ring-2 transition-all duration-200 hover:z-10 hover:-translate-y-1 hover:scale-110 hover:shadow-md ${config.style}`}
                 >
-                  <Icon size={12} />
-                  {platformName(platform)}
+                  <Icon size={14} />
                 </span>
               );
             })}
 
-            {platforms.length > 3 && (
-              <Badge tone="info">
-                +{platforms.length - 3}
-              </Badge>
+            {platforms.length > 4 && (
+              <span className="relative flex h-8 min-w-8 items-center justify-center rounded-full bg-slate-100 px-1.5 text-[11px] font-bold text-slate-600 ring-2 ring-white">
+                +{platforms.length - 4}
+              </span>
             )}
           </div>
-        ) : (
-          <span className="text-xs font-medium text-slate-400">
-            No channels
-          </span>
         );
       },
     },
@@ -422,35 +347,24 @@ export function AllPostsTable() {
     {
       key: 'status',
       title: 'STATUS',
-      width: 160,
-
+      width: 155,
       render: (post) => {
-        const status = String(post.status || 'unknown')
-          .replace(/[_-]+/g, ' ');
-
-        const label = status.replace(
-          /\b\w/g,
-          (letter) => letter.toUpperCase()
-        );
-
         const config = statusConfig(post.status);
         const Icon = config.icon;
+        const running = IN_PROGRESS.includes(normalizeStatus(post.status));
 
         return (
           <span
-            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${config.background}`}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm ${config.pill}`}
           >
             <span className="relative flex h-1.5 w-1.5">
-              {['generating', 'publishing', 'in progress'].includes(
-                String(post.status || '').toLowerCase().replace(/[_-]+/g, ' ')
-              ) && (
-                <span className={`absolute h-full w-full animate-ping rounded-full opacity-40 ${config.dot}`} />
+              {running && (
+                <span className={`absolute h-full w-full animate-ping rounded-full opacity-50 ${config.dot}`} />
               )}
               <span className={`relative h-1.5 w-1.5 rounded-full ${config.dot}`} />
             </span>
-
             <Icon size={12} />
-            {label}
+            {statusLabel(post.status)}
           </span>
         );
       },
@@ -459,288 +373,310 @@ export function AllPostsTable() {
     {
       key: 'scheduled_at',
       title: 'SCHEDULED FOR',
-      width: 190,
-
+      width: 145,
+      headerClassName: 'hidden lg:table-cell',
+      cellClassName: 'hidden lg:table-cell',
       render: (post) => {
-        const value =
-          post.scheduled_at ||
-          post.schedule_at ||
-          post.scheduled_time;
-
+        const value = post.scheduled_at || post.schedule_at || post.scheduled_time;
         const formatted = formatSchedule(value);
 
         return formatted ? (
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 transition-all duration-200 hover:scale-110 hover:bg-violet-100">
+          <div className="group/date flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 transition-all duration-200 group-hover/date:scale-110 group-hover/date:bg-indigo-600 group-hover/date:text-white">
               <CalendarDays size={15} />
             </div>
-
-            <time
-              dateTime={value}
-              className="text-xs font-medium text-slate-600"
-            >
-              {formatted}
+            <time dateTime={value} className="leading-tight">
+              <span className="block text-xs font-semibold text-slate-700">{formatted.day}</span>
+              <span className="block text-[11px] text-slate-400">{formatted.time}</span>
             </time>
           </div>
         ) : (
-          <span className="text-xs font-medium text-slate-400">
-            Not scheduled
-          </span>
+          <span className="text-xs font-medium text-slate-400">Not scheduled</span>
         );
       },
+    },
+
+    {
+      key: 'view',
+      title: 'ACTION',
+      width: 82,
+      render: (post) => (
+        <button
+          type="button"
+          disabled={post.id == null}
+          onClick={() => navigate(PATHS.postView(post.id), { state: { post } })}
+          aria-label={`View post ${post.id ?? ''}`}
+          className="group/view inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-600 hover:bg-blue-600 hover:text-white hover:shadow-md hover:shadow-blue-600/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600 disabled:hover:shadow-sm"
+        >
+          <Eye size={14} />
+          View
+          <ArrowRight
+            size={12}
+            className="-ml-0.5 w-0 opacity-0 transition-all duration-200 group-hover/view:ml-0 group-hover/view:w-3 group-hover/view:opacity-100"
+          />
+        </button>
+      ),
     },
   ];
 
   return (
-    <section
-      className="all-posts-dashboard space-y-5"
-      aria-label="Platform posts"
-    >
-
+    <section className="all-posts space-y-5" aria-label="Platform posts">
       {/* ───── HEADER ───── */}
-
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-violet-50 text-indigo-600 shadow-sm">
-            <Layers3 size={21} />
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 transition-transform duration-300 hover:rotate-3 hover:scale-105">
+            <Layers3 size={22} />
           </div>
-
           <div>
-            <h3 className="text-base font-bold tracking-tight text-slate-900">
-              Platform Posts
-            </h3>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Monitor and manage content across all organizations.
+            <h3 className="text-lg font-bold tracking-tight text-slate-900">Platform Posts</h3>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Monitor content and publishing activity across all organizations.
             </p>
           </div>
         </div>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={refetch}
-          loading={isFetching}
+        <button
+          type="button"
+          onClick={() => refetch()}
           disabled={isFetching}
-          className="self-start sm:self-auto"
+          className="group inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-70 sm:self-auto"
         >
           <RefreshCw
-            size={14}
-            className={`mr-1.5 ${isFetching ? 'animate-spin' : ''}`}
+            size={15}
+            className={isFetching ? 'animate-spin' : 'transition-transform duration-500 group-hover:rotate-180'}
           />
           {isFetching ? 'Refreshing...' : 'Refresh'}
-        </Button>
+        </button>
       </div>
 
-      {/* ───── SUMMARY CARDS ───── */}
-
+      {/* ───── SUMMARY CARDS (click to filter) ───── */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-
         <SummaryCard
-          label="Total Posts"
+          label="Total posts"
           value={totalPosts}
+          total={totalPosts}
           icon={FileText}
-          color="indigo"
+          color="blue"
+          active={statusFilter === 'all'}
+          onClick={() => setStatusFilter('all')}
         />
-
         <SummaryCard
           label="Published"
           value={publishedCount}
+          total={totalPosts}
           icon={CheckCircle2}
           color="emerald"
+          active={statusFilter === 'published'}
+          onClick={() => setStatusFilter(statusFilter === 'published' ? 'all' : 'published')}
         />
-
         <SummaryCard
           label="Scheduled"
           value={scheduledCount}
+          total={totalPosts}
           icon={CalendarDays}
-          color="blue"
+          color="indigo"
+          active={statusFilter === 'scheduled'}
+          onClick={() => setStatusFilter(statusFilter === 'scheduled' ? 'all' : 'scheduled')}
         />
-
         <SummaryCard
           label="Failed"
           value={failedCount}
+          total={totalPosts}
           icon={XCircle}
           color="rose"
+          active={statusFilter === 'failed'}
+          onClick={() => setStatusFilter(statusFilter === 'failed' ? 'all' : 'failed')}
         />
-
       </div>
 
-      {/* ───── FILTER SECTION ───── */}
+      {/* ───── TABLE CARD ───── */}
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg hover:shadow-slate-900/5">
+        {/* Fetching progress line */}
+        {isFetching && (
+          <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-blue-100">
+            <div className="posts-bar h-full w-1/3 bg-gradient-to-r from-blue-500 to-indigo-500" />
+          </div>
+        )}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-300 hover:border-indigo-100 hover:shadow-md">
-
-        <div className="mb-3 flex items-center gap-2">
-          <Filter size={15} className="text-indigo-500" />
-
-          <h4 className="text-sm font-bold text-slate-800">
-            Search & Filters
-          </h4>
-
-          {(search || statusFilter !== 'all') && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setStatusFilter('all');
-              }}
-              className="ml-auto text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-800"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-
-          <div className="relative min-w-0">
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400"
-            />
-
-            <div className="[&_input]:pl-10">
-              <Input
+        {/* Toolbar */}
+        <div className="space-y-3 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="group relative min-w-0 flex-1">
+              <Search
+                size={17}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-blue-600 group-hover:text-blue-500"
+              />
+              <input
+                type="text"
                 aria-label="Search platform posts"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search title, caption, account, or channel"
+                placeholder="Search title, caption, account or channel"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-all hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span className="rounded-lg bg-blue-50 px-2.5 py-1.5 font-bold tabular-nums text-blue-700 ring-1 ring-blue-100">
+                {filteredPosts.length} of {totalPosts}
+              </span>
+              <span className="hidden items-center gap-1.5 font-medium text-slate-400 md:flex">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                  <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+                </span>
+                Live, syncs every 30s
+              </span>
             </div>
           </div>
 
-          <div className="relative">
-            <select
-              id="superadmin-post-status-filter"
-              aria-label="Filter posts by status"
-              className="input h-full min-h-[42px] w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all duration-200 hover:border-indigo-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value)}
-            >
-              <option value="all">All statuses</option>
+          {/* Status chips */}
+          <div className="flex w-full flex-wrap items-center gap-2 px-1 pb-1" role="group" aria-label="Filter posts by status">
+            <FilterChip
+              label="All"
+              count={posts.length}
+              active={statusFilter === 'all'}
+              onClick={() => setStatusFilter('all')}
+            />
+            {statuses.map((status) => (
+              <FilterChip
+                key={status}
+                label={statusLabel(status)}
+                count={statusCounts[status]}
+                dot={statusConfig(status).dot}
+                active={statusFilter === status}
+                onClick={() => setStatusFilter(statusFilter === status ? 'all' : status)}
+              />
+            ))}
 
-              {statuses.map((status) => (
-                <option key={status} value={status}>
-                  {status
-                    .replace(/[_-]+/g, ' ')
-                    .replace(/\b\w/g, (letter) => letter.toUpperCase())}
-                </option>
-              ))}
-            </select>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="ml-auto flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-blue-600 transition-all hover:bg-blue-50 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                <X size={13} />
+                Clear filters
+              </button>
+            )}
           </div>
+        </div>
 
+        {/* Table or empty state */}
+        <div aria-live="polite">
+          {filteredPosts.length === 0 ? (
+            <div className="posts-fade flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                {hasFilters ? <SearchX size={26} /> : <Inbox size={26} />}
+              </div>
+              <p className="text-sm font-bold text-slate-800">
+                {hasFilters ? 'No posts match these filters' : 'No posts to show yet'}
+              </p>
+              <p className="mt-1 max-w-xs text-xs text-slate-500">
+                {hasFilters
+                  ? 'Try a different search term or clear the filters to see everything.'
+                  : 'Posts created across organizations will appear here.'}
+              </p>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:-translate-y-0.5 hover:shadow-xl hover:shadow-blue-600/35 hover:brightness-110 active:translate-y-0 active:scale-95"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="posts-table min-w-0 overflow-hidden">
+              <Table columns={columns} rows={filteredPosts} compact tableClassName="w-full table-fixed" empty="No posts to show yet." />
+            </div>
+          )}
         </div>
       </div>
-
-      {/* ───── TABLE HEADER ───── */}
-
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md">
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 to-white px-4 py-3">
-
-          <div>
-            <h4 className="text-sm font-bold text-slate-800">
-              All Platform Content
-            </h4>
-
-            <p className="mt-0.5 text-xs text-slate-500">
-              Complete overview of posts and publishing activity.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg border border-indigo-100 bg-indigo-50 px-2.5 py-1 text-xs font-bold tabular-nums text-indigo-700">
-              {filteredPosts.length} Records
-            </span>
-          </div>
-
-        </div>
-
-        {/* Result Count */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2.5"
-          aria-live="polite"
-        >
-          <p className="text-xs text-slate-500">
-            Showing{' '}
-            <span className="font-bold text-slate-800">
-              {filteredPosts.length}
-            </span>{' '}
-            of{' '}
-            <span className="font-bold text-slate-800">
-              {totalPosts}
-            </span>{' '}
-            posts
-          </p>
-
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Auto-sync every 30 seconds
-          </p>
-        </div>
-
-        {/* Table */}
-        <div className="posts-table-content min-w-0 overflow-x-auto">
-          <Table
-            columns={columns}
-            rows={filteredPosts}
-            compact
-            empty={
-              search || statusFilter !== 'all'
-                ? 'No posts match these filters.'
-                : 'No posts to show yet.'
-            }
-          />
-        </div>
-      </div>
-
-      {/* ───── ANIMATIONS ───── */}
 
       <style>{`
-        .all-posts-dashboard {
-          animation: postsFadeIn 0.4s ease both;
+        .all-posts { animation: postsFade 0.4s ease both; }
+        .posts-fade { animation: postsFade 0.3s ease both; }
+        .posts-bar { animation: postsBar 1.1s ease-in-out infinite; }
+
+        .all-posts .posts-table thead th {
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          color: #64748b;
+          background-color: #f8fafc;
         }
 
-        .all-posts-dashboard .posts-table-content tbody tr {
-          transition:
-            background-color 0.2s ease,
-            box-shadow 0.2s ease;
+        .all-posts .posts-table tbody tr {
+          transition: background-color 0.2s ease, box-shadow 0.2s ease;
         }
 
-        .all-posts-dashboard .posts-table-content tbody tr:hover {
-          background-color: #f8faff;
-          box-shadow: inset 3px 0 0 #6366f1;
+        .all-posts .posts-table tbody tr:hover {
+          background-color: #f5f8ff;
+          box-shadow: inset 3px 0 0 #2563eb;
         }
 
-        .all-posts-dashboard .posts-table-content tbody tr td {
-          transition: color 0.2s ease;
+        @keyframes postsFade {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
         }
-
-        .all-posts-dashboard .posts-table-content button {
-          transition: all 0.2s ease;
-        }
-
-        @keyframes postsFadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+        @keyframes postsBar {
+          0% { transform: translateX(-100%); }
+          100% { transform: translateX(400%); }
         }
 
         @media (prefers-reduced-motion: reduce) {
-          .all-posts-dashboard,
-          .all-posts-dashboard * {
-            animation: none !important;
-            transition: none !important;
+          .all-posts, .all-posts * {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
           }
         }
       `}</style>
-
     </section>
+  );
+}
+
+/* ─────────────────────────────────────
+   FILTER CHIP
+───────────────────────────────────── */
+
+function FilterChip({ label, count, active, dot, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={[
+        'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition-all duration-200',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-95',
+        active
+          ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 ring-blue-600'
+          : 'bg-white text-slate-600 ring-slate-200 hover:-translate-y-0.5 hover:bg-blue-50 hover:text-blue-700 hover:ring-blue-200',
+      ].join(' ')}
+    >
+      {dot && <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : dot}`} />}
+      {label}
+      <span
+        className={[
+          'rounded-full px-1.5 py-px text-[10px] font-bold tabular-nums',
+          active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500',
+        ].join(' ')}
+      >
+        {count}
+      </span>
+    </button>
   );
 }
 
@@ -748,50 +684,54 @@ export function AllPostsTable() {
    SUMMARY CARD
 ───────────────────────────────────── */
 
-function SummaryCard({ label, value, icon: Icon, color }) {
-  const styles = {
-    indigo: {
-      icon: 'bg-indigo-50 text-indigo-600',
-      hover: 'hover:border-indigo-200 hover:shadow-indigo-100/70',
-    },
-    emerald: {
-      icon: 'bg-emerald-50 text-emerald-600',
-      hover: 'hover:border-emerald-200 hover:shadow-emerald-100/70',
-    },
-    blue: {
-      icon: 'bg-blue-50 text-blue-600',
-      hover: 'hover:border-blue-200 hover:shadow-blue-100/70',
-    },
-    rose: {
-      icon: 'bg-rose-50 text-rose-600',
-      hover: 'hover:border-rose-200 hover:shadow-rose-100/70',
-    },
-  };
+const CARD_STYLES = {
+  blue: { icon: 'bg-blue-50 text-blue-600', bar: 'bg-blue-500', ring: 'ring-blue-500/40 border-blue-300', hover: 'hover:border-blue-200 hover:shadow-blue-900/10', iconHover: 'group-hover:bg-blue-600 group-hover:text-white' },
+  emerald: { icon: 'bg-emerald-50 text-emerald-600', bar: 'bg-emerald-500', ring: 'ring-emerald-500/40 border-emerald-300', hover: 'hover:border-emerald-200 hover:shadow-emerald-900/10', iconHover: 'group-hover:bg-emerald-600 group-hover:text-white' },
+  indigo: { icon: 'bg-indigo-50 text-indigo-600', bar: 'bg-indigo-500', ring: 'ring-indigo-500/40 border-indigo-300', hover: 'hover:border-indigo-200 hover:shadow-indigo-900/10', iconHover: 'group-hover:bg-indigo-600 group-hover:text-white' },
+  rose: { icon: 'bg-rose-50 text-rose-600', bar: 'bg-rose-500', ring: 'ring-rose-500/40 border-rose-300', hover: 'hover:border-rose-200 hover:shadow-rose-900/10', iconHover: 'group-hover:bg-rose-600 group-hover:text-white' },
+};
 
-  const style = styles[color];
+function SummaryCard({ label, value, total, icon: Icon, color, active, onClick }) {
+  const style = CARD_STYLES[color];
+  const percent = total > 0 ? Math.min(100, Math.round((Number(value) / total) * 100)) : 0;
 
   return (
-    <div className={`group relative overflow-hidden rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg sm:p-4 ${style.hover}`}>
-
-      <div className="absolute -right-5 -top-5 h-20 w-20 rounded-full bg-slate-50 opacity-0 blur-2xl transition-opacity duration-300 group-hover:opacity-100" />
-
-      <div className="relative flex items-center justify-between gap-2">
-
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={[
+        'group relative overflow-hidden rounded-2xl border bg-white p-4 text-left shadow-sm transition-all duration-300',
+        'hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-[0.99]',
+        active ? `ring-2 ${style.ring}` : `border-slate-200 ${style.hover}`,
+      ].join(' ')}
+    >
+      <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             {label}
           </p>
-
-          <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-slate-900 transition-colors duration-200 group-hover:text-indigo-700">
+          <p className="mt-1.5 text-3xl font-bold tabular-nums tracking-tight text-slate-900">
             {value}
           </p>
         </div>
 
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:rotate-[-8deg] group-hover:scale-110 ${style.icon}`}>
+        <div
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:-rotate-6 group-hover:scale-110 ${style.icon} ${style.iconHover}`}
+        >
           <Icon size={19} />
         </div>
-
       </div>
-    </div>
+
+      <div className="mt-3 flex items-center gap-2">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+          <div
+            className={`h-full rounded-full transition-all duration-700 ${style.bar}`}
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+        <span className="text-[11px] font-semibold tabular-nums text-slate-400">{percent}%</span>
+      </div>
+    </button>
   );
 }

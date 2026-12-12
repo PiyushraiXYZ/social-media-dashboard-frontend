@@ -1,5 +1,5 @@
 
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import {
   Eye,
   ShieldCheck,
@@ -34,6 +34,7 @@ function formatPlatform(platform) {
 
 export function PostViewPage() {
   const { postId } = useParams();
+  const location = useLocation();
 
   const { data, isLoading, isError, error } = useGetPostQuery(postId, {
     skip: !postId,
@@ -41,7 +42,7 @@ export function PostViewPage() {
     refetchOnFocus: true,
   });
 
-  const post = data?.post || data?.data || (data?.id ? data : null);
+  const post = data?.post || data?.data || (data?.id ? data : null) || location.state?.post;
 
   const platforms = (
     Array.isArray(post?.platforms) ? post.platforms : [post?.platforms]

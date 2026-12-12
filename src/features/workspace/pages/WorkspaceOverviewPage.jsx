@@ -46,6 +46,7 @@ import {
 
 import { BrandSwitcher } from '../../brands/components/BrandSwitcher.jsx';
 import { isUpcomingApprovedPost } from '../scheduleUtils.js';
+import { SuperAdminWorkspaceOverview } from './SuperAdminWorkspaceOverview.jsx';
 
 const OVERVIEW_STATUS = {
   published: new Set(['posted', 'published', 'publication_success']),
@@ -267,7 +268,7 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
 // Main Workspace Overview Page
 // --------------------------------------------------
 
-export function WorkspaceOverviewPage() {
+function WorkspaceOverviewContent() {
   const dispatch = useDispatch();
 
   const role = String(
@@ -477,4 +478,14 @@ export function WorkspaceOverviewPage() {
       </section>
     </main>
   );
+}
+
+export function WorkspaceOverviewPage() {
+  const role = String(useSelector((state) => state.auth.user?.role) || '').toLowerCase();
+
+  if (role === 'superadmin') {
+    return <SuperAdminWorkspaceOverview />;
+  }
+
+  return <WorkspaceOverviewContent />;
 }

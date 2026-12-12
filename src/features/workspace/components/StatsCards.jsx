@@ -64,7 +64,7 @@ export function StatsCards({ stats, showPendingReview = false, pendingReviewCoun
       glow: 'group-hover:shadow-orange-100',
     },
     {
-      label: 'Awaiting Approval',
+      label: 'Pending Approval',
       value:
         stats?.awaiting_hr_approval != null ||
         stats?.awaiting_admin_approval != null

@@ -24,6 +24,9 @@ import { OrganizationsTable } from '../components/OrganizationsTable.jsx';
 import { AllUsersTable } from '../components/AllUsersTable.jsx';
 import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { CreateAdminModal } from '../components/CreateAdminModal.jsx';
+import {
+  useListOrganizationsQuery,
+} from '../api.js';
 
 import { PATHS } from '../../../routes/routePaths.js';
 
@@ -48,12 +51,29 @@ const tabConfig = [
   },
 ];
 
+function getRecordsAndTotal(data, key) {
+  const records = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.[key])
+      ? data[key]
+      : Array.isArray(data?.data?.[key])
+        ? data.data[key]
+        : [];
+  const total = data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? records.length;
+  return { records, total };
+}
+
 export function SuperAdminDashboardPage() {
   const navigate = useNavigate();
   const user = useSelector((s) => s.auth.user);
 
   const [tab, setTab] = useState('organizations');
   const [createOpen, setCreateOpen] = useState(false);
+  const organizationsQuery = useListOrganizationsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 30_000,
+  });
 
   useEffect(() => {
     if (user && user.role !== 'superadmin') {
@@ -67,6 +87,21 @@ export function SuperAdminDashboardPage() {
 
   const activeTab = tabConfig.find((item) => item.value === tab);
   const ActiveIcon = activeTab?.icon || Building2;
+  const organizations = getRecordsAndTotal(organizationsQuery.data, 'organizations');
+  const organizationUsers = organizations.records.reduce(
+    (sum, organization) => sum + (Number(organization.user_count) || 0),
+    0,
+  );
+  const organizationPosts = organizations.records.reduce(
+    (sum, organization) => sum + (Number(organization.post_count) || 0),
+    0,
+  );
+  const overviewStats = [
+    { label: 'Organizations managed', value: organizations.total, icon: Building2 },
+    { label: 'Organization admins', value: organizations.total, icon: ShieldCheck },
+    { label: 'Users across organizations', value: organizationUsers, icon: Users },
+    { label: 'Posts across organizations', value: organizationPosts, icon: FileText },
+  ];
 
   return (
     <div className="superadmin-page space-y-6 pb-8">
@@ -87,6 +122,26 @@ export function SuperAdminDashboardPage() {
           }
         />
       </div>
+
+      {/* Live platform overview */}
+      <section aria-label="Platform overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {overviewStats.map(({ label, value, icon: Icon }) => (
+          <Card key={label} className="!p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium text-slate-500">{label}</p>
+                <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
+                  {organizationsQuery.isLoading || organizationsQuery.isError ? '—' : Number(value).toLocaleString()}
+                </p>
+                {organizationsQuery.isError && <p className="mt-1 text-xs text-red-600">Could not load organization data</p>}
+              </div>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
+                <Icon size={19} aria-hidden="true" />
+              </span>
+            </div>
+          </Card>
+        ))}
+      </section>
 
       {/* Premium Admin Banner */}
       <div className="sa-banner sa-animate sa-delay-2 group relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/80 to-violet-50/70 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/60 sm:p-6">

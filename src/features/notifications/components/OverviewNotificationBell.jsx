@@ -199,26 +199,42 @@ function formatNotificationDetail(value) {
 
   return withoutDuplicateUtc
     .replace(
-      /\b([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+at\s+(\d{1,2}:\d{2}\s*[AP]M)(?:\s+(?:IST|UTC))?/gi,
-      (match, month, day, year, time) => {
+      /\b([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\s+at\s+(\d{1,2}:\d{2}\s*[AP]M)(?:\s+(IST|UTC))?/gi,
+      (match, month, day, year, time, timezone) => {
         const monthIndex = new Date(`${month} 1, ${year}`).getMonth();
 
         if (Number.isNaN(monthIndex)) {
           return match.replace(/\s+(?:IST|UTC)$/i, '');
         }
 
-        const date = new Date(
-          Date.UTC(Number(year), monthIndex, Number(day))
-        );
+        const timeParts = time.match(/(\d{1,2}):(\d{2})\s*([AP]M)/i);
+        if (!timeParts) return match;
 
+        let hour = Number(timeParts[1]) % 12;
+        if (timeParts[3].toUpperCase() === 'PM') hour += 12;
+        const date = new Date(Date.UTC(
+          Number(year),
+          monthIndex,
+          Number(day),
+          hour,
+          Number(timeParts[2]),
+        ));
+
+        const preserveWrittenTime = timezone?.toUpperCase() === 'IST';
         const shortDate = new Intl.DateTimeFormat(undefined, {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
-          timeZone: 'UTC',
+          ...(preserveWrittenTime ? { timeZone: 'UTC' } : {}),
         }).format(date);
+        const localTime = preserveWrittenTime
+          ? time
+          : new Intl.DateTimeFormat(undefined, {
+              hour: 'numeric',
+              minute: '2-digit',
+            }).format(date);
 
-        return `${shortDate} at ${time}`;
+        return `${shortDate} at ${localTime}`;
       }
     )
     .replace(/\s+(?:IST|UTC)\b/gi, '');

@@ -1,13 +1,150 @@
 import { useState } from 'react';
+import {
+  Mail,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  Wand2,
+  Building2,
+  MapPin,
+  Ticket,
+  ShieldCheck,
+  Hash,
+  Copy,
+  Check,
+  Plus,
+  Info,
+  TriangleAlert,
+} from 'lucide-react';
+
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
-import { Input } from '../../../components/ui/Input/Input.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { useCreateAdminAccountMutation } from '../api.js';
 
+const fieldBase =
+  'h-11 w-full rounded-xl border bg-white/80 pl-10 text-sm text-slate-800 outline-none transition-all duration-200 ' +
+  'placeholder:text-slate-400 hover:border-blue-300 hover:bg-white ' +
+  'focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15 ' +
+  'disabled:cursor-not-allowed disabled:opacity-60';
+
+const iconBase =
+  'pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-blue-600 group-hover:text-blue-500';
+
+const labelBase = 'mb-1.5 block text-[13px] font-semibold text-slate-800';
+
+const primaryBtn =
+  'group flex items-center gap-1.5 !rounded-xl !bg-gradient-to-r !from-blue-600 !to-indigo-600 !font-semibold !text-white !shadow-lg !shadow-blue-600/25 transition-all duration-200 hover:-translate-y-0.5 hover:!shadow-xl hover:!shadow-blue-600/35 hover:brightness-110 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0';
+
+const ghostBtn =
+  '!rounded-xl transition-all duration-200 hover:!bg-slate-100 hover:!text-slate-900 active:scale-[0.98]';
+
+const PASSWORD_CHARS =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
+
+function generatePassword(length = 12) {
+  const values = new Uint32Array(length);
+  crypto.getRandomValues(values);
+  return Array.from(values, (v) => PASSWORD_CHARS[v % PASSWORD_CHARS.length]).join('');
+}
+
+function getStrength(pw = '') {
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw)) score += 1;
+  return pw ? Math.max(score, 1) : 0;
+}
+
+const STRENGTH_META = [
+  { label: '', bar: 'bg-slate-200', text: 'text-slate-400' },
+  { label: 'Weak', bar: 'bg-red-400', text: 'text-red-500' },
+  { label: 'Fair', bar: 'bg-amber-400', text: 'text-amber-500' },
+  { label: 'Good', bar: 'bg-blue-500', text: 'text-blue-600' },
+  { label: 'Strong', bar: 'bg-emerald-500', text: 'text-emerald-600' },
+];
+
+function CopyButton({ text, label }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable, ignore
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      aria-label={`Copy ${label}`}
+      className={[
+        'flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-all duration-200 active:scale-95',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+        copied
+          ? 'bg-emerald-50 text-emerald-600'
+          : 'text-slate-500 hover:bg-blue-50 hover:text-blue-600',
+      ].join(' ')}
+    >
+      {copied ? <Check size={14} strokeWidth={3} /> : <Copy size={14} />}
+      {copied ? 'Copied' : 'Copy'}
+    </button>
+  );
+}
+
+function InfoRow({ icon: Icon, label, value, mono = false, copyable = true }) {
+  return (
+    <div className="group flex items-center gap-3 rounded-xl border border-transparent bg-white px-3 py-2.5 shadow-sm shadow-slate-900/5 transition-all duration-200 hover:border-blue-200 hover:shadow-md hover:shadow-blue-900/5">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 transition-transform duration-200 group-hover:scale-105">
+        <Icon size={17} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+          {label}
+        </p>
+        <p
+          className={[
+            'truncate text-sm font-semibold text-slate-800',
+            mono ? 'font-mono' : '',
+          ].join(' ')}
+        >
+          {value}
+        </p>
+      </div>
+      {copyable && <CopyButton text={String(value)} label={label} />}
+    </div>
+  );
+}
+
+function TextField({ id, label, optional, icon: Icon, children }) {
+  return (
+    <div className="min-w-0">
+      <label
+        htmlFor={id}
+        className="mb-1.5 flex items-center justify-between text-[13px] font-semibold text-slate-800"
+      >
+        {label}
+        {optional && (
+          <span className="text-xs font-normal text-slate-400">Optional</span>
+        )}
+      </label>
+      <div className="group relative">
+        <Icon size={17} className={iconBase} />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function CreateAdminModal({ open, onClose }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(true);
   const [orgName, setOrgName] = useState('');
   const [address, setAddress] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -17,9 +154,13 @@ export function CreateAdminModal({ open, onClose }) {
 
   const [createAdmin, { isLoading }] = useCreateAdminAccountMutation();
 
+  const strength = getStrength(password);
+  const strengthMeta = STRENGTH_META[strength];
+
   const reset = () => {
     setEmail('');
     setPassword('');
+    setShowPassword(true);
     setOrgName('');
     setAddress('');
     setInviteCode('');
@@ -77,6 +218,13 @@ export function CreateAdminModal({ open, onClose }) {
     }
   };
 
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleSubmit();
+    }
+  };
+
   return (
     <Modal
       open={open}
@@ -84,119 +232,241 @@ export function CreateAdminModal({ open, onClose }) {
       title="Create admin account"
       footer={
         created ? (
-          <>
-            <Button variant="ghost" onClick={handleClose}>
+          <div className="flex w-full items-center justify-end gap-2.5">
+            <Button variant="ghost" onClick={handleClose} className={ghostBtn}>
               Close
             </Button>
-            <Button onClick={() => reset()}>Create another</Button>
-          </>
+            <Button onClick={() => reset()} className={primaryBtn}>
+              <Plus
+                size={16}
+                className="transition-transform duration-200 group-hover:rotate-90"
+              />
+              Create another
+            </Button>
+          </div>
         ) : (
-          <>
+          <div className="flex w-full items-center justify-end gap-2.5">
             <Button
               variant="ghost"
               onClick={handleClose}
               disabled={isLoading}
+              className={ghostBtn}
             >
               Cancel
             </Button>
-            <Button onClick={handleSubmit} loading={isLoading} disabled={isLoading}>
-              {isLoading ? 'Creating…' : 'Create admin'}
+            <Button
+              onClick={handleSubmit}
+              loading={isLoading}
+              disabled={isLoading}
+              className={primaryBtn}
+            >
+              {isLoading ? (
+                'Creating...'
+              ) : (
+                <>
+                  <ShieldCheck
+                    size={16}
+                    className="transition-transform duration-200 group-hover:scale-110"
+                  />
+                  Create admin
+                </>
+              )}
             </Button>
-          </>
+          </div>
         )
       }
     >
       {!created ? (
-        <div className="space-y-4">
-          <p className="text-xs text-slate-500">
-            This admin will be able to create and manage their own
-            users under the specified organization.
-          </p>
+        <div className="admin-enter space-y-3.5">
+          {/* Intro */}
+          <div className="group flex items-start gap-3 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 p-3.5 transition-all duration-200 hover:border-blue-200 hover:shadow-md hover:shadow-blue-900/5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 transition-transform duration-200 group-hover:scale-105">
+              <ShieldCheck size={19} />
+            </div>
+            <p className="text-xs leading-5 text-slate-600">
+              This admin will be able to create and manage their own users
+              under the specified organization.
+            </p>
+          </div>
 
-          <Input
-            label="Admin email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="admin@company.com"
-            disabled={isLoading}
-          />
+          {/* Email */}
+          <TextField id="admin-email" label="Admin email" icon={Mail}>
+            <input
+              id="admin-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="admin@company.com"
+              disabled={isLoading}
+              autoFocus
+              autoComplete="off"
+              className={[fieldBase, 'border-slate-200 pr-4'].join(' ')}
+            />
+          </TextField>
 
-          <Input
-            label="Temporary password"
-            type="text"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Min 8 characters"
-            disabled={isLoading}
-          />
+          {/* Password */}
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label
+                htmlFor="admin-password"
+                className="text-[13px] font-semibold text-slate-800"
+              >
+                Temporary password
+              </label>
+              {strength > 0 && (
+                <span className={['text-xs font-semibold', strengthMeta.text].join(' ')}>
+                  {strengthMeta.label}
+                </span>
+              )}
+            </div>
 
-          <Input
-            label="Organization name"
-            value={orgName}
-            onChange={(e) => setOrgName(e.target.value)}
-            placeholder="ShilshaTech"
-            disabled={isLoading}
-          />
+            <div className="group relative">
+              <LockKeyhole size={17} className={iconBase} />
+              <input
+                id="admin-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder="Min 8 characters"
+                disabled={isLoading}
+                autoComplete="new-password"
+                className={[fieldBase, 'border-slate-200 pr-[5.5rem]'].join(' ')}
+              />
 
-          <Input
-            label="Address (optional)"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="Mumbai, India"
-            disabled={isLoading}
-          />
+              {password && (
+                <span className="pointer-events-none absolute inset-x-3 bottom-[3px] flex gap-1">
+                  {[1, 2, 3, 4].map((i) => (
+                    <span
+                      key={i}
+                      className={[
+                        'h-[3px] flex-1 rounded-full transition-all duration-300',
+                        i <= strength ? strengthMeta.bar : 'bg-slate-200',
+                      ].join(' ')}
+                    />
+                  ))}
+                </span>
+              )}
 
-          <Input
-            label="Invite code (optional)"
-            value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value)}
-            placeholder="SHIL-2026"
-            disabled={isLoading}
-          />
+              <div className="absolute right-1.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setPassword(generatePassword())}
+                  disabled={isLoading}
+                  aria-label="Generate a strong password"
+                  title="Generate password"
+                  className="group/gen rounded-lg p-1.5 text-slate-400 transition-all hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"
+                >
+                  <Wand2
+                    size={17}
+                    className="transition-transform duration-200 group-hover/gen:rotate-12 group-hover/gen:scale-110"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Organization */}
+          <TextField id="admin-org" label="Organization name" icon={Building2}>
+            <input
+              id="admin-org"
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="ShilshaTech"
+              disabled={isLoading}
+              className={[fieldBase, 'border-slate-200 pr-4'].join(' ')}
+            />
+          </TextField>
+
+          {/* Address + Invite code side by side */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <TextField id="admin-address" label="Address" optional icon={MapPin}>
+              <input
+                id="admin-address"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder="Mumbai, India"
+                disabled={isLoading}
+                className={[fieldBase, 'border-slate-200 pr-4'].join(' ')}
+              />
+            </TextField>
+
+            <TextField id="admin-invite" label="Invite code" optional icon={Ticket}>
+              <input
+                id="admin-invite"
+                value={inviteCode}
+                onChange={(e) => setInviteCode(e.target.value)}
+                onKeyDown={onKeyDown}
+                placeholder="SHIL-2026"
+                disabled={isLoading}
+                className={[fieldBase, 'border-slate-200 pr-4'].join(' ')}
+              />
+            </TextField>
+          </div>
 
           {feedback && (
-            <Alert tone={feedback.tone}>{feedback.message}</Alert>
+            <div className="admin-drop">
+              <Alert tone={feedback.tone}>{feedback.message}</Alert>
+            </div>
           )}
         </div>
       ) : (
-        <div className="space-y-4">
-          <Alert tone="success" title="Admin created successfully ✅">
-            Share these credentials securely with the admin.
-          </Alert>
+        <div className="admin-enter space-y-4">
+          <div className="admin-drop">
+            <Alert tone="success" title="Admin created successfully ✅">
+              Share these credentials securely with the admin.
+            </Alert>
+          </div>
 
-          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-            <div>
-              <div className="text-xs uppercase text-slate-500">Email</div>
-              <div className="mt-1 font-medium">{created.email}</div>
-            </div>
-            <div>
-              <div className="text-xs uppercase text-slate-500">
-                Organization
-              </div>
-              <div className="mt-1 font-medium">{created.orgName}</div>
-            </div>
-            <div>
-              <div className="text-xs uppercase text-slate-500">
-                Admin ID
-              </div>
-              <div className="mt-1">#{created.userId}</div>
-            </div>
+          <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5">
+            <InfoRow icon={Mail} label="Email" value={created.email} />
+            <InfoRow icon={Building2} label="Organization" value={created.orgName} />
+            <InfoRow
+              icon={Hash}
+              label="Admin ID"
+              value={`#${created.userId}`}
+              copyable={false}
+            />
             {created.inviteCode && (
-              <div>
-                <div className="text-xs uppercase text-slate-500">
-                  Invite code
-                </div>
-                <div className="mt-1 font-mono">{created.inviteCode}</div>
-              </div>
+              <InfoRow icon={Ticket} label="Invite code" value={created.inviteCode} mono />
             )}
           </div>
 
-          <p className="text-xs text-slate-500">
-            ⚠️ Password won't be shown again after closing this modal.
-          </p>
+          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2.5 text-xs leading-5 text-amber-800">
+            <TriangleAlert size={15} className="mt-0.5 shrink-0 text-amber-600" />
+            <p>Password won't be shown again after closing this modal.</p>
+          </div>
         </div>
       )}
+
+      <style>{`
+        .admin-enter { animation: adminEnter 0.3s ease-out both; }
+        .admin-drop { animation: adminDrop 0.25s ease-out both; }
+
+        @keyframes adminEnter {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes adminDrop {
+          from { opacity: 0; transform: translateY(-5px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .admin-enter, .admin-drop { animation: none; }
+        }
+      `}</style>
     </Modal>
   );
 }
