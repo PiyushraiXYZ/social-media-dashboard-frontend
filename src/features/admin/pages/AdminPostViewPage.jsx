@@ -42,7 +42,14 @@ export function AdminPostViewPage() {
         eyebrow="ADMIN · READ ONLY"
         title="Post preview"
         subtitle="Review the submitted content and publishing details. This view cannot edit the post."
-        actions={<Button variant="ghost" onClick={() => navigate(PATHS.approval)}>Back to approvals</Button>}
+        actions={(
+          <Button
+            variant="ghost"
+            onClick={() => navigate(location.state?.from === 'posts' ? PATHS.posts : PATHS.approval)}
+          >
+            {location.state?.from === 'posts' ? 'Back to posts' : 'Back to approvals'}
+          </Button>
+        )}
       />
       {isLoading && !post ? <Card><Skeleton rows={5} /></Card> : isError && !post ? (
         <Alert tone="danger" title="Could not load this post">

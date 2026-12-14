@@ -13,10 +13,31 @@ const fieldBase =
   'h-11 w-full rounded-xl border bg-white/80 pl-10 text-sm text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-blue-300 hover:bg-white focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15';
 
 const GENERIC_SUCCESS_MESSAGE =
-  'If an account exists for this email, a password reset link has been sent.';
+  'If an account exists for this email, you will receive a password reset link. Please check your registered email.';
+const ADMIN_APPROVAL_MESSAGE =
+  'Your password reset request has been sent to the admin for approval. After approval, you will receive a reset link.';
+
+function getSuccessMessage(result, selectedRole) {
+  const role = String(result?.role || result?.account_role || selectedRole || '').toLowerCase();
+  const status = String(result?.status || result?.request_status || '').toLowerCase();
+  const isElevatedAccount = ['admin', 'superadmin', 'super_admin'].includes(role);
+  if (isElevatedAccount) return GENERIC_SUCCESS_MESSAGE;
+
+  // Standard users always need admin approval for a password reset.
+  if (['user', 'standard_user', 'standard-user'].includes(role)) return ADMIN_APPROVAL_MESSAGE;
+
+  const requiresAdminApproval =
+    result?.requires_admin_approval === true
+    || result?.approval_required === true
+    || ['pending_admin_approval', 'awaiting_admin_approval'].includes(status);
+
+  if (requiresAdminApproval) return ADMIN_APPROVAL_MESSAGE;
+  return result?.message || GENERIC_SUCCESS_MESSAGE;
+}
 
 export function ForgotPasswordPage() {
   const [forgotPassword, { isLoading }] = useForgotPasswordMutation();
+  const [selectedRole, setSelectedRole] = useState('user');
   const [successMessage, setSuccessMessage] = useState('');
   const [serverError, setServerError] = useState('');
   const {
@@ -32,8 +53,9 @@ export function ForgotPasswordPage() {
     setServerError('');
     try {
       const result = await forgotPassword({ email: email.trim() }).unwrap();
-      // The backend response is generic for both existing and unknown emails.
-      setSuccessMessage(result?.message || GENERIC_SUCCESS_MESSAGE);
+      // Prefer a role reported by the server; use the selected account type
+      // when the public endpoint returns only a generic response.
+      setSuccessMessage(getSuccessMessage(result, selectedRole));
     } catch (error) {
       setServerError(
         error?.data?.detail ||
@@ -78,6 +100,21 @@ export function ForgotPasswordPage() {
             )}
 
             <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-4">
+              <div>
+                <label htmlFor="forgot-role" className="mb-1.5 block text-[13px] font-semibold text-slate-800">
+                  Account type
+                </label>
+                <select
+                  id="forgot-role"
+                  value={selectedRole}
+                  onChange={(event) => setSelectedRole(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white/80 px-3 text-sm text-slate-800 outline-none transition-all hover:border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15"
+                >
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                  <option value="superadmin">Super Admin</option>
+                </select>
+              </div>
               <div>
                 <label htmlFor="forgot-email" className="mb-1.5 block text-[13px] font-semibold text-slate-800">
                   Work email

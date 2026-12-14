@@ -317,6 +317,7 @@ function DateCell({ value, unavailable = '—' }) {
 
 function PostActionsMenu({
   post,
+  viewOnly = false,
   paused,
   hasTemplate,
   automationLoading,
@@ -338,7 +339,7 @@ function PostActionsMenu({
       if (!rect) return;
 
       const menuWidth = 192;
-      const menuHeight = hasTemplate ? 148 : 104;
+      const menuHeight = viewOnly ? 52 : hasTemplate ? 148 : 104;
       const top = window.innerHeight - rect.bottom < menuHeight + 12
         ? Math.max(8, rect.top - menuHeight - 6)
         : Math.min(window.innerHeight - menuHeight - 8, rect.bottom + 6);
@@ -370,7 +371,7 @@ function PostActionsMenu({
       window.removeEventListener('resize', updatePosition);
       window.removeEventListener('scroll', updatePosition, true);
     };
-  }, [open, hasTemplate]);
+  }, [open, hasTemplate, viewOnly]);
 
   const runAction = (action) => {
     setOpen(false);
@@ -408,7 +409,7 @@ function PostActionsMenu({
           >
             <Eye size={16} /> View post
           </button>
-          {hasTemplate && (
+          {!viewOnly && hasTemplate && (
             <button
               type="button"
               role="menuitem"
@@ -420,7 +421,7 @@ function PostActionsMenu({
               {paused ? 'Resume automation' : 'Pause automation'}
             </button>
           )}
-          <button
+          {!viewOnly && <button
             type="button"
             role="menuitem"
             disabled={isDeleting}
@@ -428,7 +429,7 @@ function PostActionsMenu({
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 size={16} /> Delete post
-          </button>
+          </button>}
         </div>,
         document.body
       )}
@@ -436,7 +437,20 @@ function PostActionsMenu({
   );
 }
 
-function PostsListContent() {
+function isOwnedByUser(post, user) {
+  if (!user) return false;
+  const postOwnerId = post.user_id ?? post.owner_id ?? post.author_id ?? post.created_by_id
+    ?? (post.created_by && typeof post.created_by === 'object'
+      ? post.created_by.id ?? post.created_by.user_id
+      : null);
+  const postOwnerEmail = post.author_email || post.user_email
+    || (post.created_by && typeof post.created_by === 'object' ? post.created_by.email : null);
+  if (postOwnerId != null && user.id != null) return String(postOwnerId) === String(user.id);
+  return Boolean(postOwnerEmail && user.email
+    && String(postOwnerEmail).toLowerCase() === String(user.email).toLowerCase());
+}
+
+function PostsListContent({ role, user }) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -724,16 +738,20 @@ function PostsListContent() {
         const templateId = getTemplateId(row);
         const paused = getDisplayedPausedState(row);
         const automationLoading = isPausing || isResuming;
+        const adminReadOnly = role === 'admin' && !isOwnedByUser(row, user);
 
         return (
           <div className="flex items-center justify-center">
             <PostActionsMenu
               post={row}
+              viewOnly={adminReadOnly}
               paused={paused}
-              hasTemplate={Boolean(templateId)}
+              hasTemplate={!adminReadOnly && Boolean(templateId)}
               automationLoading={automationLoading}
-              isDeleting={isDeleting}
-              onView={() => navigate(PATHS.postEditor(row.id))}
+              isDeleting={!adminReadOnly && isDeleting}
+              onView={() => adminReadOnly
+                ? navigate(PATHS.adminPostView(row.id), { state: { post: row, from: 'posts' } })
+                : navigate(PATHS.postEditor(row.id))}
               onAutomation={() => handleAutomation(row)}
               onDelete={() => handleDelete(row)}
             />
@@ -1131,7 +1149,8 @@ function PostsListContent() {
 }
 
 export function PostsListPage() {
-  const role = String(useSelector((state) => state.auth.user?.role) || '').toLowerCase();
+  const user = useSelector((state) => state.auth.user);
+  const role = String(user?.role || '').toLowerCase();
 
   if (role === 'superadmin') {
     return (
@@ -1141,5 +1160,5 @@ export function PostsListPage() {
     );
   }
 
-  return <PostsListContent />;
+  return <PostsListContent role={role} user={user} />;
 }

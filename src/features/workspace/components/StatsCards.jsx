@@ -63,16 +63,12 @@ export function StatsCards({ stats, showPendingReview = false, pendingReviewCoun
       border: 'hover:border-orange-300',
       glow: 'group-hover:shadow-orange-100',
     },
-    {
+  ];
+
+  if (isAdmin) {
+    items.push({
       label: 'Pending Approval',
-      value:
-        stats?.awaiting_hr_approval != null ||
-        stats?.awaiting_admin_approval != null
-          ? Number(stats?.awaiting_hr_approval || 0) +
-            Number(stats?.awaiting_admin_approval || 0)
-          : undefined,
-      filter: 'approval',
-      path: isAdmin ? PATHS.approval : undefined,
+      value: stats?.awaiting_admin_approval ?? 0,
       hint: 'Pending review',
       icon: ShieldCheck,
       gradient: 'from-amber-100/80 to-yellow-50',
@@ -80,8 +76,9 @@ export function StatsCards({ stats, showPendingReview = false, pendingReviewCoun
       iconBg: 'bg-amber-100',
       border: 'hover:border-amber-300',
       glow: 'group-hover:shadow-amber-100',
-    },
-  ];
+      path: PATHS.approval,
+    });
+  }
 
   if (showPendingReview) {
     items.push({

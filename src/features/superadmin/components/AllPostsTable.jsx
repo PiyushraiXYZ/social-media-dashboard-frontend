@@ -72,15 +72,22 @@ function matchesStatusFilter(post, filter) {
 
 function getPlatforms(post) {
   const raw = post?.platforms || post?.platform || [];
-  const values = Array.isArray(raw) ? raw : String(raw).split(',');
+  const values = Array.isArray(raw) ? raw.flat(Infinity) : String(raw).split(',');
+  const seen = new Set();
 
-  return values
-    .map((value) =>
-      typeof value === 'string'
-        ? value.trim()
-        : value?.platform || value?.name || ''
-    )
-    .filter(Boolean);
+  return values.reduce((platforms, value) => {
+    const name = typeof value === 'string'
+      ? value.trim()
+      : value?.platform || value?.name || '';
+    const key = String(name).trim().toLowerCase();
+
+    // API data can contain the same destination in different casing, such as
+    // `LinkedIn` and `linkedin`. Show one badge per platform.
+    if (!key || seen.has(key)) return platforms;
+    seen.add(key);
+    platforms.push(key);
+    return platforms;
+  }, []);
 }
 
 function platformName(value) {

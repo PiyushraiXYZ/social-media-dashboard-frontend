@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
+import { Navigate, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   Trash2,
   Image as ImageIcon,
@@ -128,6 +128,7 @@ export function PostEditorPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
+  const currentUser = useSelector((state) => state.auth.user);
 
   const [tab, setTab] = useState('');
   const [caption, setCaption] = useState('');
@@ -385,6 +386,30 @@ export function PostEditorPage() {
           Back to posts
         </Button>
       </div>
+    );
+  }
+
+  const currentRole = String(currentUser?.role || '').toLowerCase();
+  const postOwnerId = post.user_id ?? post.owner_id ?? post.author_id ?? post.created_by_id
+    ?? (post.created_by && typeof post.created_by === 'object'
+      ? post.created_by.id ?? post.created_by.user_id
+      : null);
+  const postOwnerEmail = post.author_email || post.user_email
+    || (post.created_by && typeof post.created_by === 'object' ? post.created_by.email : null);
+  const isOwnAdminPost = postOwnerId != null && currentUser?.id != null
+    ? String(postOwnerId) === String(currentUser.id)
+    : Boolean(postOwnerEmail && currentUser?.email
+      && String(postOwnerEmail).toLowerCase() === String(currentUser.email).toLowerCase());
+
+  // Keep admin-owned users' posts read-only, including when someone opens the
+  // editor URL directly instead of using the posts list action menu.
+  if (currentRole === 'admin' && !isOwnAdminPost) {
+    return (
+      <Navigate
+        to={PATHS.adminPostView(post.id || postId)}
+        replace
+        state={{ post, from: 'posts' }}
+      />
     );
   }
 
