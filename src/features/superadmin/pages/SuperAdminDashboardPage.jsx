@@ -26,6 +26,8 @@ import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { CreateAdminModal } from '../components/CreateAdminModal.jsx';
 import {
   useListOrganizationsQuery,
+  useListAllUsersQuery,
+  useListAllPostsQuery,
 } from '../api.js';
 
 import { PATHS } from '../../../routes/routePaths.js';
@@ -74,33 +76,36 @@ export function SuperAdminDashboardPage() {
     refetchOnFocus: true,
     pollingInterval: 30_000,
   });
+  const countsQueryOptions = {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 30_000,
+  };
+  const adminsQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'ADMIN' }, countsQueryOptions);
+  const usersQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'USER' }, countsQueryOptions);
+  const postsQuery = useListAllPostsQuery(undefined, countsQueryOptions);
 
   useEffect(() => {
-    if (user && user.role !== 'superadmin') {
+    if (user && String(user.role || '').toLowerCase().replace(/[\s_-]/g, '') !== 'superadmin') {
       navigate(PATHS.overview, { replace: true });
     }
   }, [user, navigate]);
 
-  if (user?.role !== 'superadmin') {
+  if (String(user?.role || '').toLowerCase().replace(/[\s_-]/g, '') !== 'superadmin') {
     return null;
   }
 
   const activeTab = tabConfig.find((item) => item.value === tab);
   const ActiveIcon = activeTab?.icon || Building2;
   const organizations = getRecordsAndTotal(organizationsQuery.data, 'organizations');
-  const organizationUsers = organizations.records.reduce(
-    (sum, organization) => sum + (Number(organization.user_count) || 0),
-    0,
-  );
-  const organizationPosts = organizations.records.reduce(
-    (sum, organization) => sum + (Number(organization.post_count) || 0),
-    0,
-  );
+  const admins = getRecordsAndTotal(adminsQuery.data, 'users');
+  const users = getRecordsAndTotal(usersQuery.data, 'users');
+  const posts = getRecordsAndTotal(postsQuery.data, 'posts');
   const overviewStats = [
-    { label: 'Organizations managed', value: organizations.total, icon: Building2 },
-    { label: 'Organization admins', value: organizations.total, icon: ShieldCheck },
-    { label: 'Users across organizations', value: organizationUsers, icon: Users },
-    { label: 'Posts across organizations', value: organizationPosts, icon: FileText },
+    { label: 'Organizations managed', value: organizations.total, icon: Building2, query: organizationsQuery },
+    { label: 'Organization admins', value: admins.total, icon: ShieldCheck, query: adminsQuery },
+    { label: 'Users across organizations', value: users.total, icon: Users, query: usersQuery },
+    { label: 'Posts across organizations', value: posts.total, icon: FileText, query: postsQuery },
   ];
 
   return (
@@ -125,15 +130,15 @@ export function SuperAdminDashboardPage() {
 
       {/* Live platform overview */}
       <section aria-label="Platform overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {overviewStats.map(({ label, value, icon: Icon }) => (
+        {overviewStats.map(({ label, value, icon: Icon, query }) => (
           <Card key={label} className="!p-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-slate-500">{label}</p>
                 <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-                  {organizationsQuery.isLoading || organizationsQuery.isError ? '—' : Number(value).toLocaleString()}
+                  {query.isLoading || query.isError ? '—' : Number(value).toLocaleString()}
                 </p>
-                {organizationsQuery.isError && <p className="mt-1 text-xs text-red-600">Could not load organization data</p>}
+                {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
               </div>
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
                 <Icon size={19} aria-hidden="true" />

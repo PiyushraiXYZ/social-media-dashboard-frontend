@@ -21,10 +21,11 @@ export function Sidebar() {
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
   );
 
-  const isAdmin = user?.role === 'admin';
-  const isSuperAdmin = user?.role === 'superadmin';
+  const normalizedRole = String(user?.role || '').toLowerCase().replace(/[\s_-]/g, '');
+  const isAdmin = normalizedRole === 'admin';
+  const isSuperAdmin = normalizedRole === 'superadmin';
 
-  const items = [
+  const workspaceItems = [
     { to: PATHS.overview, label: 'Overview', icon: Home },
     { to: PATHS.brands, label: 'Brands', icon: Building2 },
     { to: PATHS.accounts, label: 'Social Accounts', icon: Users },
@@ -33,8 +34,13 @@ export function Sidebar() {
     { to: PATHS.brandSettings, label: 'Brand Settings', icon: Settings },
     ...(isAdmin ? [{ to: PATHS.approval, label: 'Approval Center', icon: CheckSquare }] : []),
     ...(isAdmin ? [{ to: PATHS.admin, label: 'Admin Panel', icon: Shield }] : []),
-    ...(isSuperAdmin ? [{ to: PATHS.superadmin, label: 'SuperAdmin', icon: Crown }] : []),
   ];
+  const items = isSuperAdmin
+    ? [
+        { to: PATHS.overview, label: 'Overview', icon: Home },
+        { to: PATHS.superadmin, label: 'Superadmin', icon: Crown },
+      ]
+    : workspaceItems;
 
   return (
     <aside className={`relative z-40 flex h-full shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'w-20' : 'w-56 sm:w-64'}`}>

@@ -2,6 +2,8 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { PATHS } from './routePaths.js';
 import { ProtectedRoute } from './ProtectedRoute.jsx';
 import { AdminOnlyRoute } from './AdminOnlyRoute.jsx';
+import { WorkspaceOnlyRoute } from './WorkspaceOnlyRoute.jsx';
+import { SuperAdminOnlyRoute } from './SuperAdminOnlyRoute.jsx';
 
 import { AppShell } from '../components/layout/AppShell/AppShell.jsx';
 import { AuthLayout } from '../components/layout/AuthLayout/AuthLayout.jsx';
@@ -87,87 +89,87 @@ export function AppRoutes() {
       >
         <Route path="/" element={<Navigate to={PATHS.overview} replace />} />
         <Route path={PATHS.overview} element={<WorkspaceOverviewPage />} />
-        <Route path={PATHS.firstUse} element={<FirstUsePage />} />
+        <Route path={PATHS.firstUse} element={<WorkspaceOnlyRoute><FirstUsePage /></WorkspaceOnlyRoute>} />
 
         {/* ⭐ Brands */}
-        <Route path={PATHS.brands} element={<BrandsListPage />} />
+        <Route path={PATHS.brands} element={<WorkspaceOnlyRoute><BrandsListPage /></WorkspaceOnlyRoute>} />
 
         {/* Posts */}
-        <Route path={PATHS.posts} element={<PostsListPage />} />
-        <Route path={PATHS.createPost} element={<CreatePostPage />} />
+        <Route path={PATHS.posts} element={<WorkspaceOnlyRoute><PostsListPage /></WorkspaceOnlyRoute>} />
+        <Route path={PATHS.createPost} element={<WorkspaceOnlyRoute><CreatePostPage /></WorkspaceOnlyRoute>} />
         <Route
           path="/posts/generation/:taskId"
-          element={<GenerationStatusPage />}
+          element={<WorkspaceOnlyRoute><GenerationStatusPage /></WorkspaceOnlyRoute>}
         />
-        <Route path="/posts/:postId/edit" element={<PostEditorPage />} />
-        <Route path="/posts/:postId/branding" element={<BrandingEditorPage />} />
+        <Route path="/posts/:postId/edit" element={<WorkspaceOnlyRoute><PostEditorPage /></WorkspaceOnlyRoute>} />
+        <Route path="/posts/:postId/branding" element={<WorkspaceOnlyRoute><BrandingEditorPage /></WorkspaceOnlyRoute>} />
 
         {/* Approval */}
-        <Route path={PATHS.approval} element={<ApprovalCenterPage />} />
+        <Route path={PATHS.approval} element={<WorkspaceOnlyRoute><ApprovalCenterPage /></WorkspaceOnlyRoute>} />
         <Route
           path="/approval-center/:postId/request"
-          element={<RequestApprovalPage />}
+          element={<WorkspaceOnlyRoute><RequestApprovalPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/approval-center/:postId/decision"
-          element={<ApprovalDecisionPage />}
+          element={<WorkspaceOnlyRoute><ApprovalDecisionPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/approval-center/:postId/expired"
-          element={<ExpiredApprovalPage />}
+          element={<WorkspaceOnlyRoute><ExpiredApprovalPage /></WorkspaceOnlyRoute>}
         />
 
         {/* Scheduling */}
-        <Route path={PATHS.calendar} element={<CalendarPage />} />
+        <Route path={PATHS.calendar} element={<WorkspaceOnlyRoute><CalendarPage /></WorkspaceOnlyRoute>} />
         <Route
           path="/calendar/schedule/:postId"
-          element={<ScheduleDateTimePage />}
+          element={<WorkspaceOnlyRoute><ScheduleDateTimePage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/calendar/schedule/:postId/confirm"
-          element={<ScheduleConfirmationPage />}
+          element={<WorkspaceOnlyRoute><ScheduleConfirmationPage /></WorkspaceOnlyRoute>}
         />
 
         {/* Publication */}
         <Route
           path="/publish/:postId/confirm"
-          element={<PublishConfirmPage />}
+          element={<WorkspaceOnlyRoute><PublishConfirmPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/progress"
-          element={<PublicationProgressPage />}
+          element={<WorkspaceOnlyRoute><PublicationProgressPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/result"
-          element={<PublicationResultPage />}
+          element={<WorkspaceOnlyRoute><PublicationResultPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/activity"
-          element={<ActivityDetailPage />}
+          element={<WorkspaceOnlyRoute><ActivityDetailPage /></WorkspaceOnlyRoute>}
         />
 
         {/* Accounts */}
-        <Route path={PATHS.accounts} element={<SocialAccountsPage />} />
+        <Route path={PATHS.accounts} element={<WorkspaceOnlyRoute><SocialAccountsPage /></WorkspaceOnlyRoute>} />
         <Route
           path={PATHS.facebookSelect}
-          element={<FacebookPageSelectPage />}
+          element={<WorkspaceOnlyRoute><FacebookPageSelectPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path={PATHS.instagramSelect}
-          element={<InstagramAccountSelectPage />}
+          element={<WorkspaceOnlyRoute><InstagramAccountSelectPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path={PATHS.linkedinConnect}
-          element={<LinkedInConnectPage />}
+          element={<WorkspaceOnlyRoute><LinkedInConnectPage /></WorkspaceOnlyRoute>}
         />
         <Route
           path={PATHS.accountRecovery}
-          element={<ConnectionRecoveryPage />}
+          element={<WorkspaceOnlyRoute><ConnectionRecoveryPage /></WorkspaceOnlyRoute>}
         />
 
         {/* Misc */}
-        <Route path={PATHS.profile} element={<ProfilePage />} />
-        <Route path={PATHS.brandSettings} element={<BrandSettingsPage />} />
+        <Route path={PATHS.profile} element={<WorkspaceOnlyRoute><ProfilePage /></WorkspaceOnlyRoute>} />
+        <Route path={PATHS.brandSettings} element={<WorkspaceOnlyRoute><BrandSettingsPage /></WorkspaceOnlyRoute>} />
 
         {/* ⭐ Admin */}
         <Route path={PATHS.admin} element={<AdminOnlyRoute><AdminDashboardPage /></AdminOnlyRoute>} />
@@ -176,7 +178,7 @@ export function AppRoutes() {
         {/* ⭐ SuperAdmin */}
         <Route
           path={PATHS.superadmin}
-          element={<SuperAdminDashboardPage />}
+          element={<SuperAdminOnlyRoute><SuperAdminDashboardPage /></SuperAdminOnlyRoute>}
         />
       </Route>
 

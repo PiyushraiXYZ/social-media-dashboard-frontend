@@ -15,8 +15,11 @@ import {
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useListOrganizationsQuery } from '../../superadmin/api.js';
-import { useListAllPostsQuery } from '../../superadmin/api.js';
+import {
+  useListAllPostsQuery,
+  useListAllUsersQuery,
+  useListOrganizationsQuery,
+} from '../../superadmin/api.js';
 
 function getOrganizations(data) {
   if (Array.isArray(data)) return data;
@@ -30,6 +33,10 @@ function getPosts(data) {
   if (Array.isArray(data?.posts)) return data.posts;
   if (Array.isArray(data?.data?.posts)) return data.data.posts;
   return [];
+}
+
+function getTotal(data, key) {
+  return Number(data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? data?.[key]?.length ?? data?.data?.[key]?.length ?? 0);
 }
 
 function normalizeStatus(status) {
@@ -58,14 +65,17 @@ export function SuperAdminWorkspaceOverview() {
     refetchOnFocus: true,
     pollingInterval: 30_000,
   });
+  const countsQueryOptions = {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 30_000,
+  };
+  const usersQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'USER' }, countsQueryOptions);
+  const adminsQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'ADMIN' }, countsQueryOptions);
 
   const organizations = getOrganizations(data);
   const organizationCount = Number(
     data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? organizations.length,
-  );
-  const userCount = organizations.reduce(
-    (total, organization) => total + (Number(organization.user_count) || 0),
-    0,
   );
   const allPosts = getPosts(postsQuery.data);
   const countStatus = (statuses) => allPosts.filter((post) => statuses.includes(normalizeStatus(post.status))).length;
@@ -123,10 +133,10 @@ export function SuperAdminWorkspaceOverview() {
   const analyticsData = chartData.map((item) => ({ name: item.name, value: item.posts, color: POST_STATUS_COLORS[item.name] }));
 
   const stats = [
-    { label: 'Organizations', value: organizationCount, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50' },
-    { label: 'Organization admins', value: organizationCount, icon: ShieldCheck, color: 'text-violet-600', background: 'bg-violet-50' },
-    { label: 'Users across organizations', value: userCount, icon: Users, color: 'text-blue-600', background: 'bg-blue-50' },
-    { label: 'Posts across organizations', value: totalPosts, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50' },
+    { label: 'Organizations', value: organizationCount, query: { isLoading, isError }, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50' },
+    { label: 'Organization admins', value: getTotal(adminsQuery.data, 'users'), query: adminsQuery, icon: ShieldCheck, color: 'text-violet-600', background: 'bg-violet-50' },
+    { label: 'Users across organizations', value: getTotal(usersQuery.data, 'users'), query: usersQuery, icon: Users, color: 'text-blue-600', background: 'bg-blue-50' },
+    { label: 'Posts across organizations', value: totalPosts, query: postsQuery, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50' },
   ];
 
   return (
@@ -207,12 +217,13 @@ export function SuperAdminWorkspaceOverview() {
           </section>
 
           <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {stats.map(({ label, value, icon: Icon, color, background }) => (
+            {stats.map(({ label, value, query, icon: Icon, color, background }) => (
               <Card key={label}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{value.toLocaleString()}</p>
+                    <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{query.isLoading || query.isError ? '—' : value.toLocaleString()}</p>
+                    {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
                   </div>
                   <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${background} ${color}`}>
                     <Icon size={20} aria-hidden="true" />
@@ -241,8 +252,8 @@ export function SuperAdminWorkspaceOverview() {
                       <tr key={organization.id ?? organization.admin_id ?? organization.email ?? index} className="border-b border-slate-50 last:border-0">
                         <td className="px-3 py-3 font-semibold text-slate-800">{organization.org_name || 'Unnamed organization'}</td>
                         <td className="px-3 py-3 text-slate-600">{organization.email || '—'}</td>
-                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{(Number(organization.user_count) || 0).toLocaleString()}</td>
-                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{(Number(organization.post_count) || 0).toLocaleString()}</td>
+                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{organization.user_count == null ? '—' : Number(organization.user_count).toLocaleString()}</td>
+                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{organization.post_count == null ? '—' : Number(organization.post_count).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>

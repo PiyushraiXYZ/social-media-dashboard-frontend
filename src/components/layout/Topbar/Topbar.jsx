@@ -30,6 +30,7 @@ export function Topbar() {
   const dispatch = useDispatch();
 
   const user = useSelector(selectUser);
+  const isSuperAdmin = String(user?.role || '').toLowerCase().replace(/[\s_-]/g, '') === 'superadmin';
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -111,7 +112,7 @@ export function Topbar() {
       {/* LEFT: BRAND SWITCHER */}
 
       <div className="flex min-w-0 items-center gap-4">
-        {location.pathname !== PATHS.overview && (
+        {!isSuperAdmin && location.pathname !== PATHS.overview && (
           <BrandSwitcher />
         )}
       </div>
@@ -121,7 +122,7 @@ export function Topbar() {
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
 
-        <OverviewNotificationBell />
+        {!isSuperAdmin && <OverviewNotificationBell />}
 
 
         {/* ACCOUNT MENU */}
@@ -329,6 +330,7 @@ export function Topbar() {
 
 
                 {/* PROFILE */}
+                {!isSuperAdmin && (
 
                 <button
                   type="button"
@@ -399,6 +401,7 @@ export function Topbar() {
                   />
 
                 </button>
+                )}
 
               </div>
 

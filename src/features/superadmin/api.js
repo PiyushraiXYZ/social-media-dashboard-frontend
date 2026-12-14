@@ -31,8 +31,52 @@ export const superadminApi = apiClient.injectEndpoints({
 
     // ─── USERS / POSTS ───
     listAllUsers: b.query({
-      query: () => '/superadmin/users',
-      providesTags: ['AdminUser'],
+      query: ({ page = 1, limit = 10, role, status, search } = {}) => ({
+        url: '/superadmin/users',
+        params: {
+          page,
+          limit,
+          ...(role && role !== 'ALL' ? { role } : {}),
+          ...(status && status !== 'ALL' ? { status } : {}),
+          ...(search?.trim() ? { search: search.trim() } : {}),
+        },
+      }),
+      providesTags: (result) => [
+        'AdminUser',
+        ...(result?.users || result?.data?.users || []).map(({ id }) => ({ type: 'AdminUser', id })),
+      ],
+    }),
+
+    getManagedUser: b.query({
+      query: (id) => `/superadmin/users/${id}`,
+      providesTags: (result, error, id) => [{ type: 'AdminUser', id }],
+    }),
+
+    updateManagedUserStatus: b.mutation({
+      query: ({ id, isActive }) => ({
+        url: `/superadmin/users/${id}/status`,
+        method: 'PATCH',
+        body: { isActive },
+      }),
+      invalidatesTags: (result, error, { id }) => ['AdminUser', { type: 'AdminUser', id }],
+    }),
+
+    updateManagedUserRole: b.mutation({
+      query: ({ id, role }) => ({
+        url: `/superadmin/users/${id}/role`,
+        method: 'PATCH',
+        body: { role },
+      }),
+      invalidatesTags: (result, error, { id }) => ['AdminUser', { type: 'AdminUser', id }],
+    }),
+
+    deleteManagedUser: b.mutation({
+      query: (id) => ({
+        url: `/superadmin/users/${id}`,
+        method: 'DELETE',
+      }),
+      // Deleting an organization admin can also change organization summaries.
+      invalidatesTags: ['AdminUser', 'Organization'],
     }),
 
     listAllPosts: b.query({
@@ -50,5 +94,9 @@ export const {
   useGetOrganizationDetailQuery,
   useCreateAdminAccountMutation,
   useListAllUsersQuery,
+  useGetManagedUserQuery,
+  useUpdateManagedUserStatusMutation,
+  useUpdateManagedUserRoleMutation,
+  useDeleteManagedUserMutation,
   useListAllPostsQuery,
 } = superadminApi;
