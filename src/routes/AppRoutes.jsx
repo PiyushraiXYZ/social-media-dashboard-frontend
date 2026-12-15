@@ -4,6 +4,7 @@ import { ProtectedRoute } from './ProtectedRoute.jsx';
 import { AdminOnlyRoute } from './AdminOnlyRoute.jsx';
 import { WorkspaceOnlyRoute } from './WorkspaceOnlyRoute.jsx';
 import { SuperAdminOnlyRoute } from './SuperAdminOnlyRoute.jsx';
+import { UserOwnedPostRoute } from './UserOwnedPostRoute.jsx';
 
 import { AppShell } from '../components/layout/AppShell/AppShell.jsx';
 import { AuthLayout } from '../components/layout/AuthLayout/AuthLayout.jsx';
@@ -74,7 +75,7 @@ export function AppRoutes() {
         path={PATHS.postView()}
         element={
           <ProtectedRoute>
-            <PostViewPage />
+            <UserOwnedPostRoute><PostViewPage /></UserOwnedPostRoute>
           </ProtectedRoute>
         }
       />
@@ -101,51 +102,51 @@ export function AppRoutes() {
           path="/posts/generation/:taskId"
           element={<WorkspaceOnlyRoute><GenerationStatusPage /></WorkspaceOnlyRoute>}
         />
-        <Route path="/posts/:postId/edit" element={<WorkspaceOnlyRoute><PostEditorPage /></WorkspaceOnlyRoute>} />
-        <Route path="/posts/:postId/branding" element={<WorkspaceOnlyRoute><BrandingEditorPage /></WorkspaceOnlyRoute>} />
+        <Route path="/posts/:postId/edit" element={<WorkspaceOnlyRoute><UserOwnedPostRoute><PostEditorPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>} />
+        <Route path="/posts/:postId/branding" element={<WorkspaceOnlyRoute><UserOwnedPostRoute><BrandingEditorPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>} />
 
         {/* Approval */}
         <Route path={PATHS.approval} element={<WorkspaceOnlyRoute><ApprovalCenterPage /></WorkspaceOnlyRoute>} />
         <Route
           path="/approval-center/:postId/request"
-          element={<WorkspaceOnlyRoute><RequestApprovalPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><RequestApprovalPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/approval-center/:postId/decision"
-          element={<WorkspaceOnlyRoute><ApprovalDecisionPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ApprovalDecisionPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/approval-center/:postId/expired"
-          element={<WorkspaceOnlyRoute><ExpiredApprovalPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ExpiredApprovalPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
 
         {/* Scheduling */}
         <Route path={PATHS.calendar} element={<WorkspaceOnlyRoute><CalendarPage /></WorkspaceOnlyRoute>} />
         <Route
           path="/calendar/schedule/:postId"
-          element={<WorkspaceOnlyRoute><ScheduleDateTimePage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ScheduleDateTimePage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/calendar/schedule/:postId/confirm"
-          element={<WorkspaceOnlyRoute><ScheduleConfirmationPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ScheduleConfirmationPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
 
         {/* Publication */}
         <Route
           path="/publish/:postId/confirm"
-          element={<WorkspaceOnlyRoute><PublishConfirmPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><PublishConfirmPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/progress"
-          element={<WorkspaceOnlyRoute><PublicationProgressPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><PublicationProgressPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/result"
-          element={<WorkspaceOnlyRoute><PublicationResultPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><PublicationResultPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
         <Route
           path="/publish/:postId/activity"
-          element={<WorkspaceOnlyRoute><ActivityDetailPage /></WorkspaceOnlyRoute>}
+          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ActivityDetailPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
         />
 
         {/* Accounts */}
@@ -168,7 +169,7 @@ export function AppRoutes() {
         />
 
         {/* Misc */}
-        <Route path={PATHS.profile} element={<WorkspaceOnlyRoute><ProfilePage /></WorkspaceOnlyRoute>} />
+        <Route path={PATHS.profile} element={<ProfilePage />} />
         <Route path={PATHS.brandSettings} element={<WorkspaceOnlyRoute><BrandSettingsPage /></WorkspaceOnlyRoute>} />
 
         {/* ⭐ Admin */}

@@ -46,6 +46,14 @@ const detailIcons = {
   },
 };
 
+function formatAccountRole(role) {
+  const normalized = String(role || '').toLowerCase().replace(/[\s_-]/g, '');
+  if (normalized === 'superadmin') return 'Super Admin';
+  if (normalized === 'admin') return 'Admin';
+  if (normalized === 'user') return 'User';
+  return String(role || 'Member').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 
 export function ProfilePage() {
   const user = useSelector(selectUser);
@@ -62,9 +70,12 @@ export function ProfilePage() {
 
   const displayName = user?.name || 'User';
 
-  const formattedRole = user?.role
-    ? String(user.role).replace(/\b\w/g, (letter) => letter.toUpperCase())
-    : 'Member';
+  const formattedRole = formatAccountRole(user?.role);
+  const accountTypeLabel = formattedRole === 'Super Admin'
+    ? 'Super Admin account'
+    : formattedRole === 'Admin'
+      ? 'Admin account'
+      : 'Personal account';
 
 
   return (
@@ -240,7 +251,7 @@ export function ProfilePage() {
                 text-[10px] font-semibold
                 uppercase tracking-widest text-slate-400
               ">
-                Personal account
+                {accountTypeLabel}
               </span>
             </div>
 
@@ -339,10 +350,7 @@ export function ProfilePage() {
 
                 const displayValue =
                   label === 'Account role'
-                    ? String(value).replace(
-                        /\b\w/g,
-                        (letter) => letter.toUpperCase()
-                      )
+                    ? formatAccountRole(value)
                     : String(value);
 
                 return (

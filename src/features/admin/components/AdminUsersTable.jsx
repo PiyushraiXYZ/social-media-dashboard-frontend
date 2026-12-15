@@ -80,7 +80,9 @@ export function AdminUsersTable({ onCreateClick }) {
   } = useListAdminUsersQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
-    pollingInterval: 30_000,
+    refetchOnReconnect: true,
+    pollingInterval: 10_000,
+    skipPollingIfUnfocused: true,
   });
 
   const users = Array.isArray(data?.users)

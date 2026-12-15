@@ -1,6 +1,7 @@
 
 import { useDispatch, useSelector } from 'react-redux';
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   LayoutDashboard,
@@ -9,6 +10,7 @@ import {
   Activity,
   PieChart as PieChartIcon,
   BarChart3,
+  Tags,
 } from 'lucide-react';
 
 import {
@@ -30,6 +32,7 @@ import { RecentActivity } from '../components/RecentActivity.jsx';
 import { useGetAnalyticsQuery } from '../api.js';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
+import { Card } from '../../../components/ui/Card/Card.jsx';
 
 import {
   setStats,
@@ -46,7 +49,10 @@ import {
 
 import { BrandSwitcher } from '../../brands/components/BrandSwitcher.jsx';
 import { isUpcomingApprovedPost } from '../scheduleUtils.js';
+import { isPostOwnedByUser } from '../../posts/postOwnership.js';
 import { SuperAdminWorkspaceOverview } from './SuperAdminWorkspaceOverview.jsx';
+import { useListPendingCategoryRequestsQuery } from '../../admin/api.js';
+import { PATHS } from '../../../routes/routePaths.js';
 
 const OVERVIEW_STATUS = {
   published: new Set(['posted', 'published', 'publication_success']),
@@ -270,12 +276,28 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
 
 function WorkspaceOverviewContent() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
 
-  const role = String(
-    useSelector((state) => state.auth.user?.role) || ''
-  ).toLowerCase();
+  const user = useSelector((state) => state.auth.user);
+  const role = String(user?.role || '').toLowerCase();
 
   const showHrQueue = role === 'user' || role === 'hr';
+  const {
+    data: pendingCategoryData,
+    isLoading: isPendingCategoryLoading,
+    isError: isPendingCategoryError,
+  } = useListPendingCategoryRequestsQuery(undefined, {
+    skip: role !== 'admin',
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+  });
+  const pendingCategoryResponse = pendingCategoryData?.data ?? pendingCategoryData ?? {};
+  const pendingCategoryRequests = Array.isArray(pendingCategoryResponse?.requests)
+    ? pendingCategoryResponse.requests
+    : Array.isArray(pendingCategoryResponse) ? pendingCategoryResponse : [];
+  const pendingCategoryCount = Number.isFinite(pendingCategoryResponse?.count)
+    ? pendingCategoryResponse.count
+    : pendingCategoryRequests.length;
 
   const {
     data: hrPendingData,
@@ -330,14 +352,20 @@ function WorkspaceOverviewContent() {
       ? postsData
       : [];
 
-  const upcomingPosts = Array.isArray(upcomingData?.upcoming)
+  const visibleListedPosts = role === 'user'
+    ? listedPosts.filter((post) => isPostOwnedByUser(post, user))
+    : listedPosts;
+  const upcomingPostsRaw = Array.isArray(upcomingData?.upcoming)
     ? upcomingData.upcoming
     : [];
+  const upcomingPosts = role === 'user'
+    ? upcomingPostsRaw.filter((post) => isPostOwnedByUser(post, user))
+    : upcomingPostsRaw;
 
   const postsById = new Map();
   const postsWithoutId = [];
 
-  [...upcomingPosts, ...listedPosts].forEach((post) => {
+  [...upcomingPosts, ...visibleListedPosts].forEach((post) => {
     const key = post.id ?? post.post_id;
     if (key == null) {
       postsWithoutId.push(post);
@@ -455,6 +483,28 @@ function WorkspaceOverviewContent() {
             pendingReviewCount={showHrQueue ? pendingReviewCount : undefined}
             isAdmin={role === 'admin'}
           />
+        )}
+        {role === 'admin' && (
+          <Card
+            onClick={() => navigate(PATHS.admin, { state: { activeTab: 'categories' } })}
+            ariaLabel="Open pending category requests"
+            className="group mt-3 w-full max-w-[420px] cursor-pointer overflow-hidden rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+          >
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
+                  <Tags size={19} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-slate-800">Category Requests</span>
+                  <span className="mt-0.5 block truncate text-xs text-slate-500">Review custom categories requested by your users</span>
+                </span>
+              </div>
+              <span className="shrink-0 rounded-full bg-white px-3 py-1 text-sm font-bold tabular-nums text-indigo-700 shadow-sm ring-1 ring-indigo-100">
+                {isPendingCategoryLoading ? '…' : isPendingCategoryError ? '—' : pendingCategoryCount}
+              </span>
+            </div>
+          </Card>
         )}
       </section>
 

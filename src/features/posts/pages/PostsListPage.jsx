@@ -37,6 +37,7 @@ import { fmtLocal, parseServerDate } from '../../../utils/date.js';
 import { format } from 'date-fns';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { getPostDisplayTitle } from '../generationUtils.js';
+import { isPostOwnedByUser } from '../postOwnership.js';
 import { AllPostsTable } from '../../superadmin/components/AllPostsTable.jsx';
 
 const FILTERS = [
@@ -437,19 +438,6 @@ function PostActionsMenu({
   );
 }
 
-function isOwnedByUser(post, user) {
-  if (!user) return false;
-  const postOwnerId = post.user_id ?? post.owner_id ?? post.author_id ?? post.created_by_id
-    ?? (post.created_by && typeof post.created_by === 'object'
-      ? post.created_by.id ?? post.created_by.user_id
-      : null);
-  const postOwnerEmail = post.author_email || post.user_email
-    || (post.created_by && typeof post.created_by === 'object' ? post.created_by.email : null);
-  if (postOwnerId != null && user.id != null) return String(postOwnerId) === String(user.id);
-  return Boolean(postOwnerEmail && user.email
-    && String(postOwnerEmail).toLowerCase() === String(user.email).toLowerCase());
-}
-
 function PostsListContent({ role, user }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -481,7 +469,9 @@ function PostsListContent({ role, user }) {
   const [resumeTemplate, { isLoading: isResuming }] =
     useResumeTemplateMutation();
 
-  const allPosts = [...(data?.posts || [])].sort((a, b) => {
+  const allPosts = [...(data?.posts || [])]
+    .filter((post) => role !== 'user' || isPostOwnedByUser(post, user))
+    .sort((a, b) => {
     const createdA = parseServerDate(a.created_at || '').getTime();
     const createdB = parseServerDate(b.created_at || '').getTime();
 
@@ -738,7 +728,7 @@ function PostsListContent({ role, user }) {
         const templateId = getTemplateId(row);
         const paused = getDisplayedPausedState(row);
         const automationLoading = isPausing || isResuming;
-        const adminReadOnly = role === 'admin' && !isOwnedByUser(row, user);
+        const adminReadOnly = role === 'admin' && !isPostOwnedByUser(row, user);
 
         return (
           <div className="flex items-center justify-center">

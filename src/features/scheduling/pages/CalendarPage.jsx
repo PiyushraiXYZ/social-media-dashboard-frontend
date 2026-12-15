@@ -1,5 +1,6 @@
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSelector } from 'react-redux';
 import {
   CalendarDays,
   CalendarCheck2,
@@ -15,8 +16,11 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { useListPostsQuery } from '../../posts/api.js';
 import { parseServerDate } from '../../../utils/date.js';
+import { isPostOwnedByUser } from '../../posts/postOwnership.js';
 
 export function CalendarPage() {
+  const user = useSelector((state) => state.auth.user);
+  const role = String(user?.role || '').toLowerCase();
   const [selectedDate, setSelectedDate] = useState(() => new Date());
 
   const [month, setMonth] = useState(
@@ -48,7 +52,9 @@ export function CalendarPage() {
     refetchOnMountOrArgChange: true,
   });
 
-  const allPosts = data?.posts || [];
+  const allPosts = (data?.posts || []).filter(
+    (post) => role !== 'user' || isPostOwnedByUser(post, user),
+  );
 
   // Future scheduled posts only.
   const scheduledPosts = useMemo(() => {

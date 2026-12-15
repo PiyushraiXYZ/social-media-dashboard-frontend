@@ -1,27 +1,31 @@
 
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
 import {
   Users,
   Clock3,
-  UserPlus,
+  Tags,
   ShieldCheck,
   Plus,
 } from 'lucide-react';
 
 import { AdminUsersTable } from '../components/AdminUsersTable.jsx';
 import { AdminPendingTable } from '../components/AdminPendingTable.jsx';
+import { AdminCategoryRequests } from '../components/AdminCategoryRequests.jsx';
 import { CreateUserModal } from '../components/CreateUserModal.jsx';
 
 import { PATHS } from '../../../routes/routePaths.js';
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const user = useSelector((s) => s.auth.user);
 
-  const [tab, setTab] = useState('users');
+  const [tab, setTab] = useState(
+    location.state?.activeTab === 'categories' ? 'categories' : 'users',
+  );
   const [createOpen, setCreateOpen] = useState(false);
 
   const isSuperAdmin = String(user?.role || '')
@@ -48,6 +52,12 @@ export function AdminDashboardPage() {
       label: 'Pending Posts',
       description: 'Review and manage posts awaiting approval.',
       Icon: Clock3,
+    },
+    {
+      value: 'categories',
+      label: 'Category Requests',
+      description: 'Approve or reject custom persona and industry categories requested by users.',
+      Icon: Tags,
     },
   ];
 
@@ -429,7 +439,7 @@ export function AdminDashboardPage() {
 
               <div>
                 <h2 className="admin-section-title">
-                  {tab === 'users' ? 'User Management' : 'Post Approval Center'}
+                  {tab === 'users' ? 'User Management' : tab === 'pending' ? 'Post Approval Center' : 'Category Request Review'}
                 </h2>
 
                 <p className="admin-section-description">
@@ -481,8 +491,10 @@ export function AdminDashboardPage() {
               <AdminUsersTable
                 onCreateClick={() => setCreateOpen(true)}
               />
-            ) : (
+            ) : tab === 'pending' ? (
               <AdminPendingTable />
+            ) : (
+              <AdminCategoryRequests />
             )}
           </div>
 

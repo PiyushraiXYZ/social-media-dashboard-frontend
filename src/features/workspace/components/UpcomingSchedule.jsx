@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { format } from 'date-fns';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
@@ -11,6 +12,7 @@ import { CalendarDays } from 'lucide-react';
 import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 import { getPostDisplayTitle } from '../../posts/generationUtils.js';
 import { isUpcomingApprovedPost } from '../scheduleUtils.js';
+import { isPostOwnedByUser } from '../../posts/postOwnership.js';
 
 function formatScheduledTime(value) {
   const date = parseServerDate(value);
@@ -19,12 +21,20 @@ function formatScheduledTime(value) {
 
 export function UpcomingSchedule() {
   const navigate = useNavigate();
+  const user = useSelector((state) => state.auth.user);
+  const role = String(user?.role || '').toLowerCase();
   const postsQuery = useListPostsQuery(undefined, { refetchOnMountOrArgChange: true, refetchOnFocus: true });
   const upcomingQuery = useUpcomingPostsQuery(undefined, { refetchOnMountOrArgChange: true, refetchOnFocus: true });
-  const listPosts = Array.isArray(postsQuery.data?.posts)
+  const listPostsRaw = Array.isArray(postsQuery.data?.posts)
     ? postsQuery.data.posts
     : Array.isArray(postsQuery.data) ? postsQuery.data : [];
-  const upcomingPosts = Array.isArray(upcomingQuery.data?.upcoming) ? upcomingQuery.data.upcoming : [];
+  const upcomingPostsRaw = Array.isArray(upcomingQuery.data?.upcoming) ? upcomingQuery.data.upcoming : [];
+  const listPosts = role === 'user'
+    ? listPostsRaw.filter((post) => isPostOwnedByUser(post, user))
+    : listPostsRaw;
+  const upcomingPosts = role === 'user'
+    ? upcomingPostsRaw.filter((post) => isPostOwnedByUser(post, user))
+    : upcomingPostsRaw;
   const allPostsById = new Map();
   [...upcomingPosts, ...listPosts].forEach((post) => {
     const key = post.id ?? post.post_id ?? post.scheduled_at;

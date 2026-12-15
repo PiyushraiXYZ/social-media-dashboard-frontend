@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
-import { useSaveProfileMutation } from '../api.js';
+import {
+  useGetUserCategoriesQuery,
+  useGetUserCategoryRequestsQuery,
+  useSaveProfileMutation,
+  useSubmitUserCategoryRequestMutation,
+} from '../api.js';
 import { setProfile } from '../brandSlice.js';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, CirclePlus, Send } from 'lucide-react';
 
 /* ═══════════════════════════════════════════════════════
    Static Options
@@ -107,6 +112,18 @@ function pillClass(active) {
   }`;
 }
 
+function responseArray(data, key) {
+  const response = data?.data ?? data ?? {};
+  return Array.isArray(response) ? response : Array.isArray(response[key]) ? response[key] : [];
+}
+
+function statusClass(status) {
+  const value = String(status || '').toLowerCase();
+  if (value === 'approved') return 'bg-emerald-50 text-emerald-700 ring-emerald-100';
+  if (value === 'rejected') return 'bg-rose-50 text-rose-700 ring-rose-100';
+  return 'bg-amber-50 text-amber-700 ring-amber-100';
+}
+
 /* ═══════════════════════════════════════════════════════
    Section — better styling
    ═══════════════════════════════════════════════════════ */
@@ -183,12 +200,68 @@ function Section({ title, emoji, count, summary, isOpen, onToggle, children }) {
 
 export function CompanyProfileForm() {
   const profile = useSelector((s) => s.brand.profile);
+  const currentRole = String(useSelector((s) => s.auth.user?.role) || '').toLowerCase();
+  const canRequestCategories = currentRole === 'user';
   const dispatch = useDispatch();
 
   const [saveProfile, { isLoading }] = useSaveProfileMutation();
+  const [submitCategoryRequest, { isLoading: isSubmittingCategoryRequest }] = useSubmitUserCategoryRequestMutation();
+  const {
+    data: personaCategoryData,
+    isLoading: isPersonaCategoriesLoading,
+    isError: isPersonaCategoriesError,
+    error: personaCategoriesError,
+    refetch: refetchPersonaCategories,
+  } = useGetUserCategoriesQuery('persona', { skip: !canRequestCategories, refetchOnFocus: true, pollingInterval: 30_000 });
+  const {
+    data: industryCategoryData,
+    isLoading: isIndustryCategoriesLoading,
+    isError: isIndustryCategoriesError,
+    error: industryCategoriesError,
+    refetch: refetchIndustryCategories,
+  } = useGetUserCategoriesQuery('industry', { skip: !canRequestCategories, refetchOnFocus: true, pollingInterval: 30_000 });
+  const {
+    data: categoryRequestData,
+    isLoading: areRequestsLoading,
+    isError: areRequestsError,
+    error: categoryRequestsError,
+    refetch: refetchCategoryRequests,
+  } = useGetUserCategoryRequestsQuery(undefined, { skip: !canRequestCategories, refetchOnFocus: true, pollingInterval: 30_000 });
   const [feedback, setFeedback] = useState(null);
   const [openSection, setOpenSection] = useState('persona');
+  const [requestPanelOpen, setRequestPanelOpen] = useState(false);
+  const [requestCategoryType, setRequestCategoryType] = useState('persona');
+  const [requestType, setRequestType] = useState('category');
+  const [requestName, setRequestName] = useState('');
+  const [parentSelection, setParentSelection] = useState('');
+  const [requestFeedback, setRequestFeedback] = useState(null);
+  const requestPanelRef = useRef(null);
 
+  const personaCustomCategories = responseArray(personaCategoryData, 'categories');
+  const industryCustomCategories = responseArray(industryCategoryData, 'categories');
+  const categoryRequests = responseArray(categoryRequestData, 'requests');
+  const approvedRequestIds = categoryRequests
+    .filter((request) => String(request.status).toLowerCase() === 'approved')
+    .map((request) => request.id)
+    .join(',');
+
+  useEffect(() => {
+    if (!approvedRequestIds) return;
+    refetchPersonaCategories();
+    refetchIndustryCategories();
+  }, [approvedRequestIds, refetchPersonaCategories, refetchIndustryCategories]);
+
+  useEffect(() => {
+    if (requestPanelOpen) {
+      requestPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [requestPanelOpen]);
+
+  const builtInParents = requestCategoryType === 'persona'
+    ? PERSONAS.map((item) => item.value)
+    : INDUSTRIES.map((item) => item.value);
+  const customParents = (requestCategoryType === 'persona' ? personaCustomCategories : industryCustomCategories)
+    .filter((category) => category.parent_category_id == null);
   const toggleSection = (key) => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
@@ -237,6 +310,61 @@ export function CompanyProfileForm() {
     }
   };
 
+  const openCategoryRequest = (categoryType) => {
+    setRequestCategoryType(categoryType);
+    setRequestPanelOpen(true);
+    setRequestFeedback(null);
+    setOpenSection(categoryType);
+  };
+
+  const handleCategoryRequestSubmit = async (event) => {
+    event.preventDefault();
+    setRequestFeedback(null);
+
+    const name = requestName.trim();
+    if (!name) {
+      setRequestFeedback({ tone: 'danger', message: 'Enter a category name.' });
+      return;
+    }
+    if (name.length > 80) {
+      setRequestFeedback({ tone: 'danger', message: 'Category names can be up to 80 characters.' });
+      return;
+    }
+    if (requestType === 'subcategory' && !parentSelection) {
+      setRequestFeedback({ tone: 'danger', message: 'Choose a parent category for your subcategory request.' });
+      return;
+    }
+
+    const body = {
+      category_type: requestCategoryType,
+      request_type: requestType,
+      name,
+    };
+    if (requestType === 'subcategory') {
+      if (parentSelection.startsWith('custom:')) {
+        body.parent_category_id = Number(parentSelection.slice('custom:'.length));
+      } else {
+        body.parent_category_name = parentSelection.slice('builtin:'.length);
+      }
+    }
+
+    try {
+      const result = await submitCategoryRequest(body).unwrap();
+      setRequestFeedback({
+        tone: 'success',
+        message: result?.message || 'Your request has been submitted and is pending admin approval.',
+      });
+      setRequestName('');
+      setParentSelection('');
+      refetchCategoryRequests();
+    } catch (requestError) {
+      setRequestFeedback({
+        tone: 'danger',
+        message: requestError?.data?.detail || requestError?.error || 'Could not submit your request. Please try again.',
+      });
+    }
+  };
+
   const personaCount = parseList(profile.persona).length;
   const industryCount = parseList(profile.industry).length;
   const toneCount = parseList(profile.tone).length;
@@ -281,6 +409,39 @@ export function CompanyProfileForm() {
                 </button>
               );
             })}
+            {personaCustomCategories.map((category) => {
+              const active = isInList(profile.persona, category.name);
+              return (
+                <button
+                  key={`custom-persona-${category.id}`}
+                  type="button"
+                  onClick={() => togglePersona(category.name)}
+                  className={cardClass(active)}
+                  title={category.parent_category_name ? `Subcategory of ${category.parent_category_name}` : 'Approved custom category'}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-base">✨</span>
+                    <span className="min-w-0 text-left text-xs font-medium">
+                      <span className="block truncate">{category.name}</span>
+                      {category.parent_category_name && <span className="block truncate text-[10px] text-slate-500">{category.parent_category_name}</span>}
+                    </span>
+                    {active && <span className="ml-auto grid h-4 w-4 shrink-0 place-items-center rounded-full bg-brand-500 text-[9px] text-white">✓</span>}
+                  </div>
+                </button>
+              );
+            })}
+            {isPersonaCategoriesLoading && <p className="col-span-full text-xs text-slate-500">Loading approved custom personas…</p>}
+            {isPersonaCategoriesError && <p className="col-span-full text-xs text-rose-600">{personaCategoriesError?.data?.detail || 'Could not load approved custom personas.'}</p>}
+            {canRequestCategories && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="col-span-full justify-center border border-dashed border-brand-200 text-brand-700"
+                onClick={() => openCategoryRequest('persona')}
+              >
+                <CirclePlus size={15} /> Request a category or subcategory
+              </Button>
+            )}
           </div>
         </Section>
 
@@ -312,6 +473,36 @@ export function CompanyProfileForm() {
                 </button>
               );
             })}
+            {industryCustomCategories.map((category) => {
+              const active = isInList(profile.industry, category.name);
+              return (
+                <button
+                  key={`custom-industry-${category.id}`}
+                  type="button"
+                  onClick={() => toggleIndustry(category.name)}
+                  className={cardClass(active)}
+                  title={category.parent_category_name ? `Subcategory of ${category.parent_category_name}` : 'Approved custom category'}
+                >
+                  <div className="flex min-w-0 flex-col items-center gap-1 py-1">
+                    <span className="text-base">✨</span>
+                    <span className="max-w-full truncate text-center text-[11px] font-medium">{category.name}</span>
+                    {category.parent_category_name && <span className="max-w-full truncate text-center text-[9px] text-slate-500">{category.parent_category_name}</span>}
+                  </div>
+                </button>
+              );
+            })}
+            {isIndustryCategoriesLoading && <p className="col-span-full text-xs text-slate-500">Loading approved custom industries…</p>}
+            {isIndustryCategoriesError && <p className="col-span-full text-xs text-rose-600">{industryCategoriesError?.data?.detail || 'Could not load approved custom industries.'}</p>}
+            {canRequestCategories && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="col-span-full justify-center border border-dashed border-brand-200 text-brand-700"
+                onClick={() => openCategoryRequest('industry')}
+              >
+                <CirclePlus size={15} /> Request a category or subcategory
+              </Button>
+            )}
           </div>
         </Section>
 
@@ -469,6 +660,142 @@ export function CompanyProfileForm() {
           </div>
         </Section>
       </div>
+
+      {canRequestCategories && requestPanelOpen && (
+        <section ref={requestPanelRef} className="mt-4 rounded-xl border border-brand-100 bg-brand-50/40 p-4 sm:p-5" aria-label="Request a profile category">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900">Request a category or subcategory</h3>
+              <p className="mt-1 text-xs text-slate-500">Your admin will review the request before it becomes available in your profile.</p>
+            </div>
+            <button type="button" onClick={() => setRequestPanelOpen(false)} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-white hover:text-slate-800">
+              Close
+            </button>
+          </div>
+
+          {requestFeedback && <div className="mb-3"><Alert tone={requestFeedback.tone}>{requestFeedback.message}</Alert></div>}
+
+          <form onSubmit={handleCategoryRequestSubmit} className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="category-request-type" className="mb-1 block text-xs font-semibold text-slate-700">Category type</label>
+              <select
+                id="category-request-type"
+                value={requestCategoryType}
+                onChange={(event) => {
+                  setRequestCategoryType(event.target.value);
+                  setParentSelection('');
+                }}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              >
+                <option value="persona">Persona</option>
+                <option value="industry">Industry</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="category-request-kind" className="mb-1 block text-xs font-semibold text-slate-700">Request type</label>
+              <select
+                id="category-request-kind"
+                value={requestType}
+                onChange={(event) => {
+                  setRequestType(event.target.value);
+                  setParentSelection('');
+                }}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              >
+                <option value="category">Category</option>
+                <option value="subcategory">Subcategory</option>
+              </select>
+            </div>
+            <div className={requestType === 'subcategory' ? '' : 'sm:col-span-2'}>
+              <label htmlFor="category-request-name" className="mb-1 block text-xs font-semibold text-slate-700">Name</label>
+              <input
+                id="category-request-name"
+                type="text"
+                value={requestName}
+                onChange={(event) => setRequestName(event.target.value.slice(0, 80))}
+                maxLength={80}
+                required
+                placeholder={requestType === 'subcategory' ? 'e.g. Technical Recruiter' : 'e.g. Nonprofit'}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+              />
+              <p className="mt-1 text-right text-[10px] text-slate-400">{requestName.length}/80</p>
+            </div>
+            {requestType === 'subcategory' && (
+              <div>
+                <label htmlFor="category-request-parent" className="mb-1 block text-xs font-semibold text-slate-700">Parent category</label>
+                <select
+                  id="category-request-parent"
+                  value={parentSelection}
+                  onChange={(event) => setParentSelection(event.target.value)}
+                  required
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+                >
+                  <option value="">Choose a parent</option>
+                  {builtInParents.map((name) => <option key={`builtin-${name}`} value={`builtin:${name}`}>{name} (built in)</option>)}
+                  {customParents.map((category) => <option key={`custom-${category.id}`} value={`custom:${category.id}`}>{category.name} (approved custom)</option>)}
+                </select>
+                {customParents.length === 0 && (
+                  <p className="mt-1 text-[10px] text-slate-500">No approved custom parent categories yet. You can choose a built-in parent.</p>
+                )}
+              </div>
+            )}
+            <div className="flex items-end sm:col-span-2 sm:justify-end">
+              <Button type="submit" loading={isSubmittingCategoryRequest} disabled={isSubmittingCategoryRequest} className="w-full justify-center sm:w-auto">
+                <Send size={14} /> Submit request
+              </Button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {canRequestCategories && <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Your category requests">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Your category requests</h3>
+            <p className="mt-1 text-xs text-slate-500">Check review status and any feedback from your admin.</p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              refetchCategoryRequests();
+              refetchPersonaCategories();
+              refetchIndustryCategories();
+            }}
+          >
+            Refresh status
+          </Button>
+        </div>
+        {areRequestsLoading && <p className="text-xs text-slate-500">Loading requests…</p>}
+        {areRequestsError && <Alert tone="danger">{categoryRequestsError?.data?.detail || 'Could not load your category requests.'}</Alert>}
+        {!areRequestsLoading && !areRequestsError && categoryRequests.length === 0 && (
+          <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-xs text-slate-500">You have not requested any custom categories yet.</p>
+        )}
+        {categoryRequests.length > 0 && (
+          <ul className="space-y-2">
+            {categoryRequests.map((request) => (
+              <li key={request.id} className="flex flex-col gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <p className="break-words text-xs font-semibold text-slate-800">{request.name}</p>
+                  <p className="mt-1 text-[11px] capitalize text-slate-500">
+                    {request.category_type} · {request.request_type}
+                    {(request.parent_category_name || request.parent_category_id) && ` · Parent: ${request.parent_category_name || `#${request.parent_category_id}`}`}
+                  </p>
+                  {request.status === 'rejected' && request.rejection_reason && (
+                    <p className="mt-2 rounded-md border border-rose-100 bg-rose-50 px-2.5 py-2 text-[11px] text-rose-700">
+                      <span className="font-semibold">Admin feedback: </span>{request.rejection_reason}
+                    </p>
+                  )}
+                </div>
+                <span className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ring-1 ${statusClass(request.status)}`}>
+                  {request.status || 'pending'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>}
 
       {/* Feedback */}
       {feedback && (

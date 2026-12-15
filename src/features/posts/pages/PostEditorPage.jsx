@@ -49,6 +49,7 @@ import {
 } from '../captionUtils.js';
 
 import { getPostGenerationTitle } from '../generationUtils.js';
+import { isPostOwnedByUser } from '../postOwnership.js';
 
 const MAX_REGENERATION_FEEDBACK_LENGTH = 1000;
 
@@ -390,20 +391,11 @@ export function PostEditorPage() {
   }
 
   const currentRole = String(currentUser?.role || '').toLowerCase();
-  const postOwnerId = post.user_id ?? post.owner_id ?? post.author_id ?? post.created_by_id
-    ?? (post.created_by && typeof post.created_by === 'object'
-      ? post.created_by.id ?? post.created_by.user_id
-      : null);
-  const postOwnerEmail = post.author_email || post.user_email
-    || (post.created_by && typeof post.created_by === 'object' ? post.created_by.email : null);
-  const isOwnAdminPost = postOwnerId != null && currentUser?.id != null
-    ? String(postOwnerId) === String(currentUser.id)
-    : Boolean(postOwnerEmail && currentUser?.email
-      && String(postOwnerEmail).toLowerCase() === String(currentUser.email).toLowerCase());
+  const isOwnPost = isPostOwnedByUser(post, currentUser);
 
   // Keep admin-owned users' posts read-only, including when someone opens the
   // editor URL directly instead of using the posts list action menu.
-  if (currentRole === 'admin' && !isOwnAdminPost) {
+  if (currentRole === 'admin' && !isOwnPost) {
     return (
       <Navigate
         to={PATHS.adminPostView(post.id || postId)}
@@ -411,6 +403,9 @@ export function PostEditorPage() {
         state={{ post, from: 'posts' }}
       />
     );
+  }
+  if (currentRole === 'user' && !isOwnPost) {
+    return <Navigate to={PATHS.posts} replace />;
   }
 
   // Safe post values.

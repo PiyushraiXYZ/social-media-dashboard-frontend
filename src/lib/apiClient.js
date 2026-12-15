@@ -40,6 +40,9 @@ export const apiClient = createApi({
     'Organization',
     'AdminUser',
     'AdminPost',
+    'ProfileCategory',
+    'CategoryRequest',
+    'AdminCategoryRequest',
   ],
   endpoints: () => ({}),
 });

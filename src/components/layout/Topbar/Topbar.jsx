@@ -330,8 +330,6 @@ export function Topbar() {
 
 
                 {/* PROFILE */}
-                {!isSuperAdmin && (
-
                 <button
                   type="button"
                   onClick={() => handleNavigate(PATHS.profile)}
@@ -401,7 +399,6 @@ export function Topbar() {
                   />
 
                 </button>
-                )}
 
               </div>
 

@@ -26,6 +26,28 @@ export const adminApi = apiClient.injectEndpoints({
       providesTags: ['AdminPost'],
     }),
 
+    listPendingCategoryRequests: b.query({
+      query: () => '/admin/category-requests/pending',
+      providesTags: ['AdminCategoryRequest'],
+    }),
+
+    approveCategoryRequest: b.mutation({
+      query: (requestId) => ({
+        url: `/admin/category-requests/${requestId}/approve`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['AdminCategoryRequest'],
+    }),
+
+    rejectCategoryRequest: b.mutation({
+      query: ({ requestId, reason }) => ({
+        url: `/admin/category-requests/${requestId}/reject`,
+        method: 'POST',
+        body: { reason: reason?.trim() || null },
+      }),
+      invalidatesTags: ['AdminCategoryRequest'],
+    }),
+
     adminApprovePost: b.mutation({
       query: (postId) => ({
         url: `/admin/posts/${postId}/approve`,
@@ -49,6 +71,9 @@ export const {
   useListAdminUsersQuery,
   useCreateManagedUserMutation,
   useListAdminPendingQuery,
+  useListPendingCategoryRequestsQuery,
+  useApproveCategoryRequestMutation,
+  useRejectCategoryRequestMutation,
   useAdminApprovePostMutation,
   useAdminRejectPostMutation,
 } = adminApi;

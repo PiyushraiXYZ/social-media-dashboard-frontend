@@ -8,6 +8,28 @@ export const brandApi = apiClient.injectEndpoints({
       providesTags: ['Brand'],
     }),
 
+    getUserCategories: b.query({
+      query: (categoryType) => ({
+        url: '/user/categories',
+        params: categoryType ? { category_type: categoryType } : undefined,
+      }),
+      providesTags: ['ProfileCategory'],
+    }),
+
+    getUserCategoryRequests: b.query({
+      query: () => '/user/category-requests',
+      providesTags: ['CategoryRequest'],
+    }),
+
+    submitUserCategoryRequest: b.mutation({
+      query: (body) => ({
+        url: '/user/category-requests',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['CategoryRequest'],
+    }),
+
     saveProfile: b.mutation({
       query: (body) => ({
         url: '/user/profile',
@@ -76,6 +98,9 @@ export const brandApi = apiClient.injectEndpoints({
 
 export const {
   useGetProfileQuery,
+  useGetUserCategoriesQuery,
+  useGetUserCategoryRequestsQuery,
+  useSubmitUserCategoryRequestMutation,
   useSaveProfileMutation,
   useUploadLogoMutation,
   useUploadFooterMutation,
