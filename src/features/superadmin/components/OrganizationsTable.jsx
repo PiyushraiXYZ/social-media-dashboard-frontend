@@ -128,7 +128,7 @@ export function OrganizationsTable() {
   const columns = [
     {
       key: 'org',
-      title: 'ORGANIZATION',
+      title: 'ADMIN',
       render: (organization) => (
         <div className="flex min-w-[230px] items-center gap-3 py-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
@@ -215,10 +215,10 @@ export function OrganizationsTable() {
             Workspace overview
           </div>
           <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Organizations
+            Admin Management
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Monitor registered organizations, their teams, content activity and connected social channels.
+            Monitor admin accounts, manage access permissions, oversee user activities and track platform content.
           </p>
         </div>
 
@@ -241,7 +241,7 @@ export function OrganizationsTable() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <OverviewCard
           icon={Building2}
-          label="Total organizations"
+          label="Total Admins"
           value={totalOrganizations}
           helper="Registered workspaces"
           tone="indigo"
@@ -282,9 +282,9 @@ export function OrganizationsTable() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">All organizations</h3>
+            <h3 className="text-sm font-bold text-slate-900">All admins</h3>
             <p className="mt-1 text-xs text-slate-500">
-              A complete list of organizations registered on the platform.
+              A complete list of admins registered on the platform.
             </p>
           </div>
           <Badge tone="info">{orgs.length} records</Badge>

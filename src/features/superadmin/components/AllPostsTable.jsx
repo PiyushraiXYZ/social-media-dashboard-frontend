@@ -148,6 +148,10 @@ function postPreview(post) {
   return caption.trim().replace(/\s+/g, ' ');
 }
 
+function postBrandName(brand) {
+  return typeof brand === 'string' ? brand : brand?.name;
+}
+
 function statusConfig(status) {
   const value = normalizeStatus(status);
 
@@ -304,6 +308,34 @@ export function AllPostsTable() {
                 ) : post.user_id != null ? (
                   <span>Account #{post.user_id}</span>
                 ) : null}
+              </div>
+              <div className="mt-1 space-y-1 text-[10px] leading-4 text-slate-500">
+                <p>
+                  <span className="font-semibold text-slate-600">Admin:</span>{' '}
+                  {post.admin ? (
+                    <>
+                      {post.admin.name || 'Name unavailable'}
+                      {post.admin.email && <span>{post.admin.name ? ` · ${post.admin.email}` : ` (${post.admin.email})`}</span>}
+                    </>
+                  ) : post.admin === null ? 'Unassigned' : 'Admin data unavailable'}
+                </p>
+                <div className="flex flex-wrap items-start gap-x-1 gap-y-0.5">
+                  <span className="shrink-0 font-semibold text-slate-600">Brand:</span>
+                  {Array.isArray(post.brands) ? (
+                    post.brands.length ? (
+                      <ul aria-label={`Brands for post ${post.id ?? ''}`} className="flex flex-wrap gap-1">
+                        {post.brands.map((brand, index) => {
+                          const name = postBrandName(brand);
+                          return name ? (
+                            <li key={brand?.id ?? `${name}-${index}`} className="break-words rounded bg-indigo-50 px-1.5 text-indigo-700">
+                              {name}
+                            </li>
+                          ) : null;
+                        })}
+                      </ul>
+                    ) : <span>No brands</span>
+                  ) : <span>Brand data unavailable</span>}
+                </div>
               </div>
             </div>
           </div>

@@ -328,6 +328,7 @@ export function CreatePostPage() {
       creative_direction: direction,
       platforms: [...selectedPlatforms],
       generate_image: Boolean(generateImage),
+      ...(activeBrand?.id != null ? { brand_id: activeBrand.id } : {}),
     };
 
     const generationRequest = {

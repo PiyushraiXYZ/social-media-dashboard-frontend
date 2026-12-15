@@ -1,4 +1,4 @@
-import { Building2, FileText, ShieldCheck, Users } from 'lucide-react';
+import { Building2, FileText, Users } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -71,7 +71,6 @@ export function SuperAdminWorkspaceOverview() {
     pollingInterval: 30_000,
   };
   const usersQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'USER' }, countsQueryOptions);
-  const adminsQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'ADMIN' }, countsQueryOptions);
 
   const organizations = getOrganizations(data);
   const organizationCount = Number(
@@ -133,10 +132,9 @@ export function SuperAdminWorkspaceOverview() {
   const analyticsData = chartData.map((item) => ({ name: item.name, value: item.posts, color: POST_STATUS_COLORS[item.name] }));
 
   const stats = [
-    { label: 'Organizations', value: organizationCount, query: { isLoading, isError }, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50' },
-    { label: 'Organization admins', value: getTotal(adminsQuery.data, 'users'), query: adminsQuery, icon: ShieldCheck, color: 'text-violet-600', background: 'bg-violet-50' },
-    { label: 'Users across organizations', value: getTotal(usersQuery.data, 'users'), query: usersQuery, icon: Users, color: 'text-blue-600', background: 'bg-blue-50' },
-    { label: 'Posts across organizations', value: totalPosts, query: postsQuery, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50' },
+    { label: 'Admins Managed', value: organizationCount, query: { isLoading, isError }, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50' },
+    { label: 'Users Managed', value: getTotal(usersQuery.data, 'users'), query: usersQuery, icon: Users, color: 'text-blue-600', background: 'bg-blue-50' },
+    { label: 'Posts Managed', value: totalPosts, query: postsQuery, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50' },
   ];
 
   return (
@@ -216,7 +214,7 @@ export function SuperAdminWorkspaceOverview() {
             )}
           </section>
 
-          <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {stats.map(({ label, value, query, icon: Icon, color, background }) => (
               <Card key={label}>
                 <div className="flex items-center justify-between gap-3">
@@ -233,7 +231,7 @@ export function SuperAdminWorkspaceOverview() {
             ))}
           </section>
 
-          <Card title="Organizations you manage" subtitle="User and post totals for each organization">
+          <Card title="Organizations you manage" subtitle="User totals for each organization">
             {organizations.length === 0 ? (
               <p className="text-sm text-slate-500">No organizations have been created yet.</p>
             ) : (
@@ -244,7 +242,6 @@ export function SuperAdminWorkspaceOverview() {
                       <th className="px-3 pb-3 font-semibold">Organization</th>
                       <th className="px-3 pb-3 font-semibold">Admin</th>
                       <th className="px-3 pb-3 text-right font-semibold">Users</th>
-                      <th className="px-3 pb-3 text-right font-semibold">Posts</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -253,7 +250,6 @@ export function SuperAdminWorkspaceOverview() {
                         <td className="px-3 py-3 font-semibold text-slate-800">{organization.org_name || 'Unnamed organization'}</td>
                         <td className="px-3 py-3 text-slate-600">{organization.email || '—'}</td>
                         <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{organization.user_count == null ? '—' : Number(organization.user_count).toLocaleString()}</td>
-                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{organization.post_count == null ? '—' : Number(organization.post_count).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>

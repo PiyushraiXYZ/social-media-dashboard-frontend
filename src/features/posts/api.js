@@ -10,6 +10,7 @@ export function buildGeneratePostPayload(body) {
       ? { regeneration_feedback: body.regeneration_feedback.trim() }
       : {}),
     ...(body.post_id !== undefined && body.post_id !== null ? { post_id: body.post_id } : {}),
+    ...(body.brand_id !== undefined && body.brand_id !== null ? { brand_id: body.brand_id } : {}),
     ...(Array.isArray(body.platforms) && body.platforms.length ? { platforms: body.platforms } : {}),
     generate_image: Boolean(body.generate_image),
     ...(body.scheduled_at ? { scheduled_at: body.scheduled_at } : {}),

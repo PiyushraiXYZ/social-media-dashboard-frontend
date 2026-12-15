@@ -60,6 +60,56 @@ function accountName(user) {
   );
 }
 
+function userBrands(user) {
+  return Array.isArray(user?.brands) ? user.brands : null;
+}
+
+function brandName(brand) {
+  return typeof brand === 'string' ? brand : brand?.name;
+}
+
+function AdminIdentity({ admin }) {
+  if (admin === null) return <span className="text-xs text-slate-500">Unassigned</span>;
+  if (!admin) return <span className="text-xs text-slate-500">Admin details unavailable</span>;
+
+  return (
+    <div className="min-w-[160px]">
+      <p className="text-xs font-semibold text-slate-700">{admin.name || 'Name unavailable'}</p>
+      <p className="mt-1 break-all text-xs text-slate-500">{admin.email || 'Email unavailable'}</p>
+    </div>
+  );
+}
+
+function BrandList({ brands }) {
+  if (!Array.isArray(brands)) return <span className="text-xs text-slate-500">Brand data unavailable</span>;
+  if (!brands.length) return <span className="text-xs text-slate-500">No brands</span>;
+
+  return (
+    <ul aria-label="Associated brands" className="flex min-w-[120px] flex-wrap gap-1.5">
+      {brands.map((brand, index) => {
+        const name = brandName(brand);
+        return name ? (
+          <li key={brand?.id ?? `${name}-${index}`} className="max-w-[180px] break-words rounded-md bg-indigo-50 px-2 py-1 text-xs text-indigo-700">
+            {name}
+          </li>
+        ) : null;
+      })}
+    </ul>
+  );
+}
+
+function ManagedByCell({ user }) {
+  return (
+    <div className="space-y-2">
+      <AdminIdentity admin={user.admin} />
+      <div className="space-y-1">
+        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Brands</p>
+        <BrandList brands={userBrands(user)} />
+      </div>
+    </div>
+  );
+}
+
 function formatDate(value, includeTime = false) {
   if (!value) return '—';
   const date = parseServerDate(value);
@@ -301,6 +351,18 @@ export function AllUsersTable() {
           </Badge>
         );
       },
+    },
+    {
+      key: 'admin',
+      title: 'MANAGED BY',
+      minWidth: 220,
+      render: (user) => <ManagedByCell user={user} />,
+    },
+    {
+      key: 'total_posts',
+      title: 'POSTS',
+      width: 85,
+      render: (user) => <span className="text-xs font-semibold text-slate-700">{user.total_posts ?? 0}</span>,
     },
     {
       key: 'status',
@@ -713,17 +775,23 @@ export function AllUsersTable() {
                 </div>
 
                 <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <DetailField icon={UserRound} label="Name / organization" value={accountName(selectedUser)} />
                   <DetailField icon={Mail} label="Email address" value={selectedUser.email} />
                   <DetailField icon={ShieldCheck} label="Role" value={selectedRole === 'admin' ? 'Admin' : 'User'} />
                   <DetailField icon={Activity} label="Account status" value={selectedUser.is_active ? 'Active' : 'Inactive'} />
                   <DetailField icon={Building2} label="Organization" value={selectedUser.org_name} />
+                  <DetailField icon={UserCheck} label="Managed by" value={<AdminIdentity admin={selectedUser.admin} />} />
                   <DetailField icon={Building2} label="Address" value={selectedUser.address} />
                   <DetailField icon={CalendarDays} label="Created" value={formatDate(selectedUser.created_at, true)} />
                   <DetailField icon={Clock3} label="Last login" value={formatDate(selectedUser.last_login_at || selectedUser.last_login, true)} />
                   <DetailField label="Persona" value={selectedUser.persona} />
                   <DetailField label="Industry" value={selectedUser.industry} />
-                  <DetailField label="Brand" value={selectedUser.brand_name} />
+                  <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
+                    <div className="mb-2 flex items-center gap-2 text-slate-400">
+                      <Building2 size={14} />
+                      <dt className="text-[10px] font-bold uppercase tracking-[0.1em]">Brands</dt>
+                    </div>
+                    <dd><BrandList brands={userBrands(selectedUser)} /></dd>
+                  </div>
                   <DetailField label="Connected platforms" value={Array.isArray(selectedUser.connected_platforms) ? selectedUser.connected_platforms.join(', ') : selectedUser.connected_platforms} />
                   <DetailField label="Templates" value={selectedUser.total_templates} />
                   <DetailField label="Posts" value={selectedUser.total_posts} />

@@ -220,6 +220,43 @@ function getTemplateId(post) {
   );
 }
 
+function PostAttribution({ post }) {
+  const brands = Array.isArray(post.brands) ? post.brands : null;
+
+  return (
+    <div className="mt-1.5 space-y-1 text-left text-[10px] leading-4 text-slate-500">
+      <p>
+        <span className="font-semibold text-slate-600">Created by:</span>{' '}
+        {post.creator ? (
+          <>
+            <span className="font-medium text-slate-700">
+              {String(post.creator.role || '').toLowerCase() === 'admin' ? 'Admin' : 'User'}
+            </span>
+            {post.creator.email && <span> · {post.creator.email}</span>}
+          </>
+        ) : 'Creator data unavailable'}
+      </p>
+      <div className="flex flex-wrap items-start gap-x-1 gap-y-0.5">
+        <span className="shrink-0 font-semibold text-slate-600">Brand:</span>
+        {brands ? (
+          brands.length ? (
+            <ul aria-label={`Brands for post ${post.id ?? ''}`} className="flex flex-wrap gap-1">
+              {brands.map((brand, index) => {
+                const name = typeof brand === 'string' ? brand : brand?.name;
+                return name ? (
+                  <li key={brand?.id ?? `${name}-${index}`} className="break-words rounded bg-indigo-50 px-1.5 text-indigo-700">
+                    {name}
+                  </li>
+                ) : null;
+              })}
+            </ul>
+          ) : <span>No brand associated</span>
+        ) : <span>Brand data unavailable</span>}
+      </div>
+    </div>
+  );
+}
+
 function isTemplatePaused(post) {
   const status = normalizeStatus(
     post.template?.status ||
@@ -658,6 +695,8 @@ function PostsListContent({ role, user }) {
                   </span>
                 )}
               </div>
+
+              <PostAttribution post={row} />
 
               <PostRejectionNote post={row} />
             </div>

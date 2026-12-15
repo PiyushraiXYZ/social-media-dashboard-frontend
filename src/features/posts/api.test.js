@@ -41,6 +41,18 @@ describe('generate post request payload', () => {
     })).toEqual({ platforms: ['linkedin'], generate_image: false });
   });
 
+  it('includes the selected brand so generated posts retain their brand attribution', () => {
+    expect(buildGeneratePostPayload({
+      title: 'Brand campaign',
+      brand_id: 14,
+      generate_image: false,
+    })).toEqual({
+      title: 'Brand campaign',
+      brand_id: 14,
+      generate_image: false,
+    });
+  });
+
   it('trims and includes regeneration feedback without mixing it with creative direction', () => {
     expect(buildGeneratePostPayload({
       post_id: 63,

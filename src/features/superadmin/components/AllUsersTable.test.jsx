@@ -22,7 +22,7 @@ vi.mock('../api.js', () => ({
 import { AllUsersTable } from './AllUsersTable.jsx';
 
 const accounts = [
-  { id: 1, name: 'Ada Writer', email: 'ada@example.test', role: 'USER', is_active: true, created_at: '2026-01-02T00:00:00Z' },
+  { id: 1, name: 'Ada Writer', email: 'ada@example.test', role: 'USER', is_active: true, created_at: '2026-01-02T00:00:00Z', admin: { id: 7, name: 'Morgan Manager', email: 'morgan@example.test' }, total_posts: 12, brands: [{ id: 3, name: 'Northstar Studio' }, { id: 4, name: 'Exact Brand Two' }] },
   { id: 2, name: 'Grace Org', email: 'grace@example.test', org_name: 'Grace Org', role: 'ADMIN', is_active: false },
   { id: 900, name: 'Root', email: 'root@example.test', role: 'SUPERADMIN', is_active: true },
 ];
@@ -69,6 +69,22 @@ describe('Superadmin account management', () => {
     expect(screen.getByText('Forbidden')).toBeInTheDocument();
   });
 
+  it('shows admin identity, post count, and every associated brand', () => {
+    renderTable();
+    expect(screen.getByText('Morgan Manager')).toBeInTheDocument();
+    expect(screen.getByText('morgan@example.test')).toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('Northstar Studio')).toBeInTheDocument();
+    expect(screen.getByText('Exact Brand Two')).toBeInTheDocument();
+  });
+
+  it('shows explicit fallbacks for unassigned users and empty brand arrays', () => {
+    mocks.list.mockReturnValue({ data: { users: [{ ...accounts[0], id: 8, admin: null, brands: [], total_posts: 0 }], total: 1, page: 1, limit: 10 }, isLoading: false, isError: false, refetch: vi.fn() });
+    render(<AllUsersTable />);
+    expect(screen.getByText('Unassigned')).toBeInTheDocument();
+    expect(screen.getByText('No brands')).toBeInTheDocument();
+  });
+
   it('shows safe account details and excludes authentication secrets', async () => {
     renderTable();
     fireEvent.click(screen.getByRole('button', { name: 'View ada@example.test' }));
@@ -76,6 +92,9 @@ describe('Superadmin account management', () => {
     expect(dialog).toHaveClass('max-h-[calc(100dvh-1.5rem)]');
     expect(dialog.querySelector('.overflow-y-auto')).toBeInTheDocument();
     expect(within(dialog).getByText('Creator')).toBeInTheDocument();
+    expect(within(dialog).getByText('Morgan Manager')).toBeInTheDocument();
+    expect(within(dialog).getByText('Northstar Studio')).toBeInTheDocument();
+    expect(within(dialog).getByText('Exact Brand Two')).toBeInTheDocument();
     expect(within(dialog).queryByText('must never render')).not.toBeInTheDocument();
   });
 

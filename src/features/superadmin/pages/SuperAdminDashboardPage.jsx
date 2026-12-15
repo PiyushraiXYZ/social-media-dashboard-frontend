@@ -9,7 +9,6 @@ import {
   Users,
   FileText,
   Plus,
-  ChevronRight,
   Sparkles,
   Globe2,
   ArrowUpRight,
@@ -35,7 +34,7 @@ import { PATHS } from '../../../routes/routePaths.js';
 const tabConfig = [
   {
     value: 'organizations',
-    label: 'Organizations',
+    label: 'Admin',
     icon: Building2,
     description: 'Manage platform organizations and administrators.',
   },
@@ -81,7 +80,6 @@ export function SuperAdminDashboardPage() {
     refetchOnFocus: true,
     pollingInterval: 30_000,
   };
-  const adminsQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'ADMIN' }, countsQueryOptions);
   const usersQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'USER' }, countsQueryOptions);
   const postsQuery = useListAllPostsQuery(undefined, countsQueryOptions);
 
@@ -98,14 +96,12 @@ export function SuperAdminDashboardPage() {
   const activeTab = tabConfig.find((item) => item.value === tab);
   const ActiveIcon = activeTab?.icon || Building2;
   const organizations = getRecordsAndTotal(organizationsQuery.data, 'organizations');
-  const admins = getRecordsAndTotal(adminsQuery.data, 'users');
   const users = getRecordsAndTotal(usersQuery.data, 'users');
   const posts = getRecordsAndTotal(postsQuery.data, 'posts');
   const overviewStats = [
-    { label: 'Organizations managed', value: organizations.total, icon: Building2, query: organizationsQuery },
-    { label: 'Organization admins', value: admins.total, icon: ShieldCheck, query: adminsQuery },
-    { label: 'Users across organizations', value: users.total, icon: Users, query: usersQuery },
-    { label: 'Posts across organizations', value: posts.total, icon: FileText, query: postsQuery },
+    { label: 'Admins Managed', value: organizations.total, icon: Building2, query: organizationsQuery },
+    { label: 'Users Managed', value: users.total, icon: Users, query: usersQuery },
+    { label: 'Posts Managed', value: posts.total, icon: FileText, query: postsQuery },
   ];
 
   return (
@@ -117,19 +113,17 @@ export function SuperAdminDashboardPage() {
           eyebrow="PLATFORM CONTROL CENTER"
           title="Super Admin"
           subtitle="Manage your platform, organizations, users and content from one central workspace."
-          actions={
-            tab === 'organizations' ? (
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus size={17} className="mr-2" />
-                Create Admin
-              </Button>
-            ) : null
-          }
+          actions={tab === 'organizations' ? (
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus size={17} className="mr-2" />
+              Create Admin
+            </Button>
+          ) : null}
         />
       </div>
 
       {/* Live platform overview */}
-      <section aria-label="Platform overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Platform overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {overviewStats.map(({ label, value, icon: Icon, query }) => (
           <Card key={label} className="!p-4">
             <div className="flex items-center justify-between gap-3">
@@ -256,19 +250,6 @@ export function SuperAdminDashboardPage() {
 
               </div>
 
-              {tab === 'organizations' && (
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(true)}
-                  className="group/add inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 transition-all duration-200 hover:gap-2.5 hover:text-indigo-800"
-                >
-                  Add organization admin
-                  <ChevronRight
-                    size={15}
-                    className="transition-transform duration-200 group-hover/add:translate-x-1"
-                  />
-                </button>
-              )}
             </div>
 
             {/* Table Content */}
@@ -285,7 +266,6 @@ export function SuperAdminDashboardPage() {
         </Card>
       </div>
 
-      {/* Create Admin Modal */}
       <CreateAdminModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}

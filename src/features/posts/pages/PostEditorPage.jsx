@@ -557,6 +557,7 @@ export function PostEditorPage() {
       const request = {
         post_id: Number(post?.id || postId),
         generate_image: Boolean(generateImage),
+        ...(post?.brand_id != null ? { brand_id: post.brand_id } : {}),
         ...(suppliedTitle.trim()
           ? { title: suppliedTitle.trim() }
           : {}),
