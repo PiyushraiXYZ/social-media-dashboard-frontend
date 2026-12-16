@@ -17,7 +17,7 @@ import {
   selectUser,
 } from '../../../features/auth/authSlice.js';
 
-import { initials } from '../../../utils/format.js';
+import { ProfileAvatar } from '../../ui/Avatar/ProfileAvatar.jsx';
 import { PATHS } from '../../../routes/routePaths.js';
 
 import { BrandSwitcher } from '../../../features/brands/components/BrandSwitcher.jsx';
@@ -157,7 +157,7 @@ export function Topbar() {
             {/* Avatar */}
 
             <span className="
-              relative grid h-9 w-9 shrink-0
+              relative grid h-9 w-9 shrink-0 overflow-hidden
               place-items-center rounded-xl
               bg-gradient-to-br from-indigo-500
               via-indigo-600 to-violet-600
@@ -169,7 +169,11 @@ export function Topbar() {
               group-hover:shadow-md
               group-hover:shadow-indigo-200
             ">
-              {initials(user?.name || user?.email || 'U')}
+              <ProfileAvatar
+                user={user}
+                className="absolute inset-0 overflow-hidden rounded-xl"
+                fallbackClassName="bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-xs font-bold text-white"
+              />
 
               <span className="
                 absolute -bottom-0.5 -right-0.5
@@ -238,7 +242,7 @@ export function Topbar() {
                   {/* Large Avatar */}
 
                   <div className="
-                    relative grid h-14 w-14 shrink-0
+                    relative grid h-14 w-14 shrink-0 overflow-hidden
                     place-items-center rounded-2xl
                     bg-gradient-to-br from-indigo-500
                     via-indigo-600 to-violet-600
@@ -248,7 +252,11 @@ export function Topbar() {
                     transition-transform duration-300
                     hover:rotate-3 hover:scale-105
                   ">
-                    {initials(user?.name || user?.email || 'U')}
+                    <ProfileAvatar
+                      user={user}
+                      className="absolute inset-0 overflow-hidden rounded-2xl"
+                      fallbackClassName="bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-base font-bold text-white"
+                    />
 
                     <span className="
                       absolute -bottom-1 -right-1

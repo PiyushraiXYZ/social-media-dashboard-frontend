@@ -35,6 +35,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { getDeletedAdminIds } from '../deletedAccounts.js';
 import { AllPostsTable } from './AllPostsTable.jsx';
+import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
 const getOrganizationName = (organization) =>
   organization.org_name ||
@@ -146,8 +147,18 @@ export function OrganizationsTable() {
       title: 'ADMIN',
       render: (organization) => (
         <div className="flex min-w-[230px] items-center gap-3 py-1">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
-            <Building2 size={19} strokeWidth={1.8} />
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+            {organization.profile_image || organization.admin?.profile_image ? (
+              <ProfileAvatar
+                user={{
+                  profile_image: organization.profile_image || organization.admin?.profile_image,
+                  name: getOrganizationName(organization),
+                }}
+                alt={`${getOrganizationName(organization)} profile picture`}
+              />
+            ) : (
+              <Building2 size={19} strokeWidth={1.8} />
+            )}
           </div>
           <div className="min-w-0">
             <p className="max-w-[240px] truncate text-sm font-semibold text-slate-800">
@@ -488,7 +499,7 @@ function defaultBrandLabel(user) {
   return name || user?.default_brand_name || 'No default brand';
 }
 
-function ManagedUsersModal({ organization, onClose }) {
+export function ManagedUsersModal({ organization, onClose }) {
   const adminId = organization?.admin_id ?? organization?.admin?.id ?? organization?.id;
   const [page, setPage] = useState(1);
   const pageSize = 10;

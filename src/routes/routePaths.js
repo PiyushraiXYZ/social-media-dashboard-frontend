@@ -58,4 +58,5 @@ export const PATHS = {
 
   // ─── SuperAdmin ───
   superadmin: '/superadmin',
+  superadminManagement: '/superadmin/management',
 };

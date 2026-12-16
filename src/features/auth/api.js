@@ -1,5 +1,9 @@
 import { apiClient } from '../../lib/apiClient.js';
 
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL || '/api';
+const configuredApiBasePath = new URL(configuredApiBaseUrl, 'http://localhost').pathname.replace(/\/+$/, '');
+const profilePictureUploadUrl = `${configuredApiBasePath.endsWith('/api') ? '' : '/api'}/profile/upload-picture`;
+
 export const authApi = apiClient.injectEndpoints({
   endpoints: (b) => ({
     login: b.mutation({
@@ -52,6 +56,15 @@ export const authApi = apiClient.injectEndpoints({
       query: () => '/auth/me',
       providesTags: ['Auth'],
     }),
+
+    uploadProfilePicture: b.mutation({
+      query: (formData) => ({
+        url: profilePictureUploadUrl,
+        method: 'POST',
+        body: formData,
+      }),
+      invalidatesTags: ['Auth'],
+    }),
   }),
 });
 
@@ -62,4 +75,5 @@ export const {
   useResetPasswordMutation,
   useGetMeQuery,
   useLazyGetMeQuery,
+  useUploadProfilePictureMutation,
 } = authApi;

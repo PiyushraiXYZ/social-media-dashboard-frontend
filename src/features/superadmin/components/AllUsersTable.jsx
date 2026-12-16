@@ -36,6 +36,7 @@ import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { Toast } from '../../../components/ui/Toast/Toast.jsx';
+import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 import { parseServerDate } from '../../../utils/date.js';
 import { getDeletedAccountIds, rememberDeletedAccount } from '../deletedAccounts.js';
 
@@ -329,8 +330,15 @@ export function AllUsersTable() {
       minWidth: 240,
       render: (user) => (
         <div className="flex min-w-[220px] items-center gap-3 py-1">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
-            <UserRound size={18} />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+            {user.profile_image || user.profileImage ? (
+              <ProfileAvatar
+                user={{ ...user, name: accountName(user) }}
+                alt={`${accountName(user)} profile picture`}
+              />
+            ) : (
+              <UserRound size={18} />
+            )}
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-800">

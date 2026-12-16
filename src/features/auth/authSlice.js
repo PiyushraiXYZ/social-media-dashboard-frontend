@@ -44,7 +44,7 @@ const slice = createSlice({
   initialState,
   reducers: {
     setCredentials(state, action) {
-      const { access_token, user_id, email, role, admin_id } =
+      const { access_token, user_id, email, role, admin_id, profile_image } =
         action.payload;
 
       const user = {
@@ -52,6 +52,7 @@ const slice = createSlice({
         email,
         role: role || 'user',
         admin_id: admin_id ?? null,
+        profile_image: profile_image ?? action.payload?.data?.profile_image ?? action.payload?.user?.profile_image ?? null,
         name: deriveName(email),
       };
 
@@ -110,12 +111,14 @@ export const selectUser = (s) => s.auth.user;
  * Persist auth to localStorage or sessionStorage depending on `remember`.
  * Called right after successful login/register.
  */
-export function persistAuth({ access_token, user_id, email, role, admin_id }, remember) {
+export function persistAuth(payload, remember) {
+  const { access_token, user_id, email, role, admin_id, profile_image } = payload;
   const user = {
     id: user_id,
     email,
     role: role || 'user',
     admin_id: admin_id ?? null,
+    profile_image: profile_image ?? payload?.data?.profile_image ?? payload?.user?.profile_image ?? null,
     name: deriveName(email),
   };
 

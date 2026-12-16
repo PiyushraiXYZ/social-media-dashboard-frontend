@@ -18,6 +18,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Input } from '../../../components/ui/Input/Input.jsx';
 import { EmptyState } from '../../../components/ui/EmptyState/EmptyState.jsx';
+import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 import { parseServerDate } from '../../../utils/date.js';
 
 const avatarColors = [
@@ -140,11 +141,6 @@ export function AdminUsersTable({ onCreateClick }) {
           user.email ||
           'Unnamed account';
 
-        const initial = String(displayName)
-          .trim()
-          .slice(0, 1)
-          .toUpperCase();
-
         const avatarColor =
           avatarColorByUser.get(getUserKey(user)) ||
           avatarColors[0];
@@ -159,7 +155,11 @@ export function AdminUsersTable({ onCreateClick }) {
                 borderColor: avatarColor.border,
               }}
             >
-              {initial}
+              <ProfileAvatar
+                user={{ ...user, name: displayName }}
+                alt={`${displayName} profile picture`}
+                fallbackClassName="premium-user-avatar-fallback"
+              />
               <span className="premium-avatar-status" />
             </div>
 
@@ -566,6 +566,14 @@ export function AdminUsersTable({ onCreateClick }) {
           font-weight: 750;
           box-shadow: inset 0 1px 2px rgba(255,255,255,.8);
           transition: transform .25s ease, box-shadow .25s ease;
+          overflow: hidden;
+        }
+
+        .premium-user-avatar-fallback {
+          background: transparent;
+          color: inherit;
+          font-size: inherit;
+          font-weight: inherit;
         }
 
         .admin-users-table tbody tr:hover .premium-user-avatar {

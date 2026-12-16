@@ -36,6 +36,7 @@ export function useBootstrapAuth() {
               email: me.email,
               role: me.role,
               admin_id: me.admin_id ?? null,
+              profile_image: me.profile_image ?? me.data?.profile_image ?? me.user?.profile_image ?? null,
             })
           );
         }

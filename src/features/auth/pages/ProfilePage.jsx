@@ -1,5 +1,6 @@
 
-import { useSelector } from 'react-redux';
+import { useEffect, useRef, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 import {
   ContactRound,
   Mail,
@@ -8,11 +9,15 @@ import {
   Sparkles,
   BadgeCheck,
   ArrowUpRight,
+  Camera,
+  X,
 } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
-import { initials } from '../../../utils/format.js';
-import { selectUser } from '../authSlice.js';
+import { selectUser, setUser } from '../authSlice.js';
+import { useUploadProfilePictureMutation } from '../api.js';
+import { Button } from '../../../components/ui/Button/Button.jsx';
+import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
 
 const detailIcons = {
@@ -56,7 +61,84 @@ function formatAccountRole(role) {
 
 
 export function ProfilePage() {
+  const dispatch = useDispatch();
   const user = useSelector(selectUser);
+  const fileInputRef = useRef(null);
+  const uploadInProgressRef = useRef(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [feedback, setFeedback] = useState(null);
+  const [uploadPicture, uploadState] = useUploadProfilePictureMutation();
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
+  const selectPicture = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const supportedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    const supportedExtensions = /\.(jpe?g|png|webp)$/i;
+    const validType = supportedTypes.includes(file.type) || (!file.type && supportedExtensions.test(file.name));
+    if (!validType) {
+      setFeedback({ type: 'error', message: 'Choose a JPG, JPEG, PNG, or WebP image.' });
+      return;
+    }
+    if (file.size === 0) {
+      setFeedback({ type: 'error', message: 'This file is empty. Choose another image.' });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFeedback({ type: 'error', message: 'The image must be 5 MB or smaller.' });
+      return;
+    }
+
+    setFeedback(null);
+    setSelectedFile(file);
+  };
+
+  const uploadErrorMessage = (error) => {
+    if (error?.status === 401) return 'Your session has expired. Sign in again, then retry.';
+    if (error?.status === 413) return 'The image is too large. Choose an image up to 5 MB.';
+    if (error?.status === 400) return error?.data?.detail || error?.data?.message || 'The image could not be accepted. Choose a valid JPG, PNG, or WebP image.';
+    if (error?.status === 502) return 'The image service is temporarily unavailable. Please try again.';
+    if (error?.status === 500) return 'We could not save your profile picture. Please try again.';
+    return error?.data?.detail || error?.data?.message || error?.error || 'Upload failed. Check your connection and try again.';
+  };
+
+  const submitPicture = async () => {
+    if (!selectedFile || uploadState.isLoading || uploadInProgressRef.current) return;
+    const formData = new FormData();
+    formData.append('profile_picture', selectedFile);
+    uploadInProgressRef.current = true;
+    setFeedback(null);
+    try {
+      const response = await uploadPicture(formData).unwrap();
+      const profileImage = response?.data?.profile_image || response?.profile_image;
+      if (!profileImage) throw new Error('The server did not return a profile picture URL. Please retry.');
+      dispatch(setUser({ profile_image: profileImage }));
+      setSelectedFile(null);
+      setFeedback({ type: 'success', message: 'Profile picture updated successfully.' });
+    } catch (error) {
+      setFeedback({ type: 'error', message: uploadErrorMessage(error) });
+    } finally {
+      uploadInProgressRef.current = false;
+    }
+  };
+
+  const cancelPicture = () => {
+    if (uploadState.isLoading) return;
+    setSelectedFile(null);
+    setFeedback(null);
+  };
 
   const details = [
     ['Full name', user?.name],
@@ -130,10 +212,12 @@ export function ProfilePage() {
 
             {/* Avatar */}
 
-            <div className="relative w-fit shrink-0">
+            <div className="flex w-fit shrink-0 flex-col items-center gap-3">
+
+              <div className="relative">
 
               <div className="
-                grid h-24 w-24 place-items-center
+                relative grid h-24 w-24 place-items-center overflow-hidden
                 rounded-[26px]
                 bg-gradient-to-br from-indigo-500
                 via-indigo-600 to-violet-600
@@ -146,7 +230,11 @@ export function ProfilePage() {
                 group-hover:shadow-xl
                 group-hover:shadow-indigo-200
               ">
-                {initials(user?.name || user?.email || 'U')}
+                <ProfileAvatar
+                  user={previewUrl ? { ...user, profile_image: previewUrl } : user}
+                  className="absolute inset-0 overflow-hidden rounded-[26px]"
+                  fallbackClassName="bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-3xl font-bold text-white"
+                />
               </div>
 
               <span className="
@@ -158,6 +246,35 @@ export function ProfilePage() {
               ">
                 <BadgeCheck size={15} strokeWidth={2.5} />
               </span>
+
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                onChange={selectPicture}
+                className="sr-only"
+                aria-label="Choose a profile picture"
+              />
+              {!selectedFile ? (
+                <Button type="button" size="sm" variant="outline" disabled={uploadState.isLoading} onClick={() => fileInputRef.current?.click()}>
+                  <Camera size={14} />
+                  Change picture
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button type="button" size="sm" loading={uploadState.isLoading} disabled={uploadState.isLoading} onClick={submitPicture}>
+                    Upload
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" disabled={uploadState.isLoading} onClick={cancelPicture}>
+                    <X size={14} />
+                    Cancel
+                  </Button>
+                </div>
+              )}
+              <p className="max-w-40 text-center text-[10px] leading-4 text-slate-400">JPG, JPEG, PNG, or WebP · up to 5 MB</p>
+              {feedback && <p role={feedback.type === 'error' ? 'alert' : 'status'} className={`max-w-48 text-center text-xs ${feedback.type === 'error' ? 'text-rose-600' : 'text-emerald-600'}`}>{feedback.message}</p>}
 
             </div>
 

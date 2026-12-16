@@ -132,38 +132,38 @@ export function SuperAdminWorkspaceOverview() {
   const analyticsData = chartData.map((item) => ({ name: item.name, value: item.posts, color: POST_STATUS_COLORS[item.name] }));
 
   const stats = [
-    { label: 'Admins Managed', value: organizationCount, query: { isLoading, isError }, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50' },
-    { label: 'Users Managed', value: getTotal(usersQuery.data, 'users'), query: usersQuery, icon: Users, color: 'text-blue-600', background: 'bg-blue-50' },
-    { label: 'Posts Managed', value: totalPosts, query: postsQuery, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50' },
+    { label: 'Admins Managed', value: organizationCount, query: { isLoading, isError }, icon: Building2, color: 'text-indigo-600', background: 'bg-indigo-50', accent: 'bg-indigo-500' },
+    { label: 'Users Managed', value: getTotal(usersQuery.data, 'users'), query: usersQuery, icon: Users, color: 'text-blue-600', background: 'bg-blue-50', accent: 'bg-blue-500' },
+    { label: 'Posts Managed', value: totalPosts, query: postsQuery, icon: FileText, color: 'text-emerald-600', background: 'bg-emerald-50', accent: 'bg-emerald-500' },
   ];
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-5 pb-8">
-      <section className="rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-sm sm:px-6">
+    <main className="mx-auto w-full max-w-[1600px] space-y-4 pb-6">
+      <section className="rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-white to-indigo-50/50 px-5 py-3.5 shadow-sm sm:px-6">
         <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-indigo-600">Super Admin</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Organization Overview</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="mt-0.5 text-2xl font-bold tracking-tight text-slate-900">Organization Overview</h1>
+        <p className="mt-0.5 text-sm text-slate-500">
           Live totals for the organizations and admins managed from your superadmin account.
         </p>
       </section>
 
-          <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {stats.map(({ label, value, query, icon: Icon, color, background }) => (
-              <Card key={label}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{query.isLoading || query.isError ? '—' : value.toLocaleString()}</p>
-                    {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
-                  </div>
-                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${background} ${color}`}>
-                    <Icon size={20} aria-hidden="true" />
-                  </span>
-                </div>
-              </Card>
-            ))}
-          </section>
-
+      <section aria-label="Organization totals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {stats.map(({ label, value, query, icon: Icon, color, background, accent }) => (
+          <article key={label} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
+            <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} aria-hidden="true" />
+            <div className="flex items-center justify-between gap-3 pl-1">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-slate-500">{label}</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-900">{query.isLoading || query.isError ? '—' : value.toLocaleString()}</p>
+                {query.isError && <p className="mt-1 text-[11px] text-red-600">Could not load this total</p>}
+              </div>
+              <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-transform duration-200 group-hover:scale-105 ${background} ${color}`}>
+                <Icon size={19} aria-hidden="true" />
+              </span>
+            </div>
+          </article>
+        ))}
+      </section>
       {isError && (
         <Alert tone="danger" title="Could not load organization overview">
           {error?.data?.detail || error?.error || 'Network error'}
@@ -174,7 +174,7 @@ export function SuperAdminWorkspaceOverview() {
         <Skeleton rows={4} />
       ) : !isError && (
         <>
-          <section className="space-y-3">
+          <section className="space-y-2.5">
             <div className="px-1">
               <h2 className="text-sm font-semibold text-slate-800">Platform post performance</h2>
             </div>
@@ -185,9 +185,9 @@ export function SuperAdminWorkspaceOverview() {
                 {postsQuery.error?.data?.detail || postsQuery.error?.error || 'Network error'}
               </Alert>
             ) : (
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-                <Card title="Posts by status" subtitle="All posts created across managed organizations">
-                  <div className="h-[260px] w-full">
+              <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+                <Card className="transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md" title="Posts by status" subtitle="All posts created across managed organizations">
+                  <div className="h-[230px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={chartData} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                         <CartesianGrid stroke="#F1F5F9" strokeDasharray="3 3" vertical={false} />
@@ -201,9 +201,9 @@ export function SuperAdminWorkspaceOverview() {
                     </ResponsiveContainer>
                   </div>
                 </Card>
-                <Card title="Post distribution" subtitle={`${analytics.success_rate}% publishing success rate`}>
+                <Card className="transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md" title="Post distribution" subtitle={`${analytics.success_rate}% publishing success rate`}>
                   <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-6">
-                    <div className="relative h-[240px] w-full max-w-[260px] shrink-0">
+                    <div className="relative h-[215px] w-full max-w-[240px] shrink-0">
                       <ResponsiveContainer width="100%" height="100%">
                         <PieChart>
                           <Pie data={analyticsData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={65} outerRadius={90} paddingAngle={3} stroke="none">

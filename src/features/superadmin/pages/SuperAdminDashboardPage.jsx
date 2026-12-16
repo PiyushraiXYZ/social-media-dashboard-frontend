@@ -4,14 +4,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
 import {
-  ShieldCheck,
   Building2,
   Users,
   FileText,
   Plus,
 } from 'lucide-react';
 
-import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 
@@ -66,68 +64,6 @@ export function SuperAdminDashboardPage() {
   return (
     <div className="superadmin-page space-y-6 pb-8">
 
-      {/* Page Heading */}
-      <div className="sa-animate sa-delay-1">
-        <PageHeader
-          eyebrow="PLATFORM CONTROL CENTER"
-          title="Super Admin"
-          subtitle="Manage your platform, organizations, users and content from one central workspace."
-          actions={tab === 'organizations' ? (
-            <Button onClick={() => setCreateOpen(true)}>
-              <Plus size={17} className="mr-2" />
-              Create Admin
-            </Button>
-          ) : null}
-        />
-      </div>
-
-      {/* Premium Admin Banner */}
-      <div className="sa-banner sa-animate sa-delay-2 group relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/80 to-violet-50/70 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/60 sm:p-6">
-
-        <div className="sa-glow pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-indigo-300/20 blur-3xl" />
-
-        <div className="pointer-events-none absolute -bottom-24 right-1/3 h-48 w-48 rounded-full bg-violet-300/20 blur-3xl transition-transform duration-700 group-hover:scale-150" />
-
-        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-
-          <div className="flex items-start gap-4">
-
-            <div className="sa-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-white text-indigo-600 shadow-sm transition-all duration-300 group-hover:rotate-[-6deg] group-hover:scale-110 group-hover:border-indigo-200 group-hover:shadow-md">
-              <ShieldCheck size={25} />
-            </div>
-
-            <div>
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <h2 className="text-base font-bold tracking-tight text-slate-900 transition-colors group-hover:text-indigo-700">
-                  Platform Administration
-                </h2>
-
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                  Super Admin
-                </span>
-              </div>
-
-              <p className="max-w-xl text-sm leading-relaxed text-slate-500">
-                You have access to the complete platform management
-                workspace. Control Admins, oversee users and
-                monitor content operations.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 self-start rounded-xl border border-white bg-white/80 px-3 py-2 shadow-sm transition-all duration-300 hover:border-emerald-200 hover:bg-emerald-50/70 sm:self-center">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-50" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            </span>
-            <span className="text-xs font-semibold text-slate-600">
-              Super Admin workspace
-            </span>
-          </div>
-
-        </div>
-      </div>
-
       {/* Main Workspace */}
       <div className="sa-animate sa-delay-3">
         <Card>
@@ -154,6 +90,13 @@ export function SuperAdminDashboardPage() {
                 </div>
 
               </div>
+
+              {tab === 'organizations' && (
+                <Button onClick={() => setCreateOpen(true)} className="self-start sm:self-center">
+                  <Plus size={17} className="mr-2" />
+                  Create Admin
+                </Button>
+              )}
 
             </div>
 
