@@ -74,7 +74,7 @@ function getFriendlyStatus(status) {
     .replace(/[\s-]+/g, '_');
 
   if (['failed', 'failure'].includes(value)) return 'Previous attempt failed';
-  if (['posted', 'published'].includes(value)) return 'Published';
+  if (['posted', 'published', 'publication_success'].includes(value)) return 'Published';
   if (['posting', 'publishing', 'in_progress'].includes(value)) return 'Publishing';
   if (value.includes('approval')) return 'Waiting for approval';
   if (value === 'draft') return 'Draft';
@@ -217,6 +217,9 @@ export function PublishConfirmPage() {
   const displayTitle = getDisplayTitle(post, postId);
 
   const failedPreviously = ['failed', 'failure'].includes(
+    String(post?.status || '').toLowerCase()
+  );
+  const alreadyPublished = ['posted', 'published', 'publication_success'].includes(
     String(post?.status || '').toLowerCase()
   );
 
@@ -511,15 +514,15 @@ export function PublishConfirmPage() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    Ready to go live?
+                    {alreadyPublished ? 'This post is already published' : 'Ready to go live?'}
                   </p>
                   <p className="text-xs text-slate-500">
-                    Confirm when everything looks right.
+                    {alreadyPublished ? 'Publishing is complete.' : 'Confirm when everything looks right.'}
                   </p>
                 </div>
               </div>
 
-              <Button
+              {!alreadyPublished && <Button
                 onClick={handlePublish}
                 loading={publishing}
                 disabled={publishing || platforms.length === 0}
@@ -540,7 +543,7 @@ export function PublishConfirmPage() {
                       : `Publish to ${platforms.length} channel${platforms.length !== 1 ? 's' : ''}`}
                   </>
                 )}
-              </Button>
+              </Button>}
 
               <Button
                 variant="ghost"
@@ -551,9 +554,9 @@ export function PublishConfirmPage() {
                 Back to posts
               </Button>
 
-              <p className="text-center text-[11px] leading-5 text-slate-400">
+              {!alreadyPublished && <p className="text-center text-[11px] leading-5 text-slate-400">
                 Please verify your caption and selected channels before publishing.
-              </p>
+              </p>}
             </div>
           </Card>
 

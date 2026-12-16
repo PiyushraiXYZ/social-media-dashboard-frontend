@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), users: vi.fn(), userDetail: vi.fn() }));
 vi.mock('../api.js', () => ({
   useListOrganizationsQuery: mocks.list,
   useGetOrganizationDetailQuery: mocks.detail,
+  useListAllUsersQuery: mocks.users,
+  useGetManagedUserQuery: mocks.userDetail,
 }));
 
 import { OrganizationsTable } from './OrganizationsTable.jsx';
@@ -41,9 +43,19 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   }));
+  mocks.users.mockReturnValue({ data: { users: [] }, isLoading: false, isError: false });
+  mocks.userDetail.mockReturnValue({ isLoading: false, isError: false });
 });
 
 describe('OrganizationsTable details', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('hides organizations whose admin was deleted in this browser', () => {
+    localStorage.setItem('socialdesk.superadmin.deletedAdminIds', JSON.stringify(['42']));
+    render(<OrganizationsTable />);
+    expect(screen.queryByText('Shilsha')).not.toBeInTheDocument();
+  });
+
   it('requests details using admin_id and renders values from the API response', async () => {
     render(<OrganizationsTable />);
     fireEvent.click(screen.getByRole('button', { name: /view/i }));

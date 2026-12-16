@@ -184,13 +184,13 @@ function initialsOf(email) {
    MAIN COMPONENT
 ───────────────────────────────────── */
 
-export function AllPostsTable() {
+export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAllPostsQuery(
-    undefined,
+    adminId == null ? undefined : { adminId },
     {
       refetchOnMountOrArgChange: true,
       refetchOnFocus: true,
@@ -216,7 +216,7 @@ export function AllPostsTable() {
     );
   }
 
-  const posts = Array.isArray(data)
+  const responsePosts = Array.isArray(data)
     ? data
     : Array.isArray(data?.posts)
       ? data.posts
@@ -224,8 +224,22 @@ export function AllPostsTable() {
         ? data.data.posts
         : [];
 
+  const posts = adminId == null
+    ? responsePosts
+    : responsePosts.filter((post) => {
+        const postAdminId = post.admin_id ?? post.admin?.id ?? post.owner_admin_id ??
+          post.user?.admin_id ?? post.user?.admin?.id ?? post.managed_by?.id;
+        if (postAdminId != null) return String(postAdminId) === String(adminId);
+
+        const postAdminEmail = post.admin?.email ?? post.admin_email ?? post.user?.admin?.email;
+        return Boolean(adminEmail && postAdminEmail &&
+          String(postAdminEmail).trim().toLowerCase() === String(adminEmail).trim().toLowerCase());
+      });
+
   const totalPosts =
-    data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? posts.length;
+    adminId == null
+      ? data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? posts.length
+      : posts.length;
 
   // Counts per raw status (for chips)
   const statusCounts = posts.reduce((acc, post) => {
@@ -467,7 +481,7 @@ export function AllPostsTable() {
             <Layers3 size={22} />
           </div>
           <div>
-            <h3 className="text-lg font-bold tracking-tight text-slate-900">Platform Posts</h3>
+            <h3 className="text-lg font-bold tracking-tight text-slate-900">{adminId == null ? 'Platform Posts' : 'Admin Posts'}</h3>
             <p className="mt-0.5 text-sm text-slate-500">
               Monitor content and publishing activity across all organizations.
             </p>

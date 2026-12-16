@@ -309,6 +309,8 @@ export function GenerationStatusPage() {
     savedPostResponse?.post ||
     savedPostResponse?.data ||
     savedPostResponse;
+  const savedPostStatus = String(savedPost?.status || '').toLowerCase();
+  const isPostPublished = ['posted', 'published', 'publication_success'].includes(savedPostStatus);
 
   // ==========================================
   // RETURN TO EDITOR
@@ -1023,7 +1025,8 @@ export function GenerationStatusPage() {
                     postId &&
                     gen.request?.publishMode === 'later' &&
                     scheduledAt &&
-                    !submitSuccess && (
+                    !submitSuccess &&
+                    !isPostPublished && (
                       <Button
                         onClick={() => setConfirmSchedule(true)}
                       >
@@ -1034,7 +1037,8 @@ export function GenerationStatusPage() {
 
                   {!generatedCaptionError &&
                     postId &&
-                    gen.request?.publishMode !== 'later' && (
+                    gen.request?.publishMode !== 'later' &&
+                    !isPostPublished && (
                       <Button
                         onClick={() =>
                           navigate(`/publish/${postId}/confirm`, {

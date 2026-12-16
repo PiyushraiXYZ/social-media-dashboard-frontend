@@ -37,6 +37,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { Toast } from '../../../components/ui/Toast/Toast.jsx';
 import { parseServerDate } from '../../../utils/date.js';
+import { getDeletedAccountIds, rememberDeletedAccount } from '../deletedAccounts.js';
 
 const PAGE_SIZE = 10;
 
@@ -52,9 +53,10 @@ function normalizeRole(value) {
 
 function accountName(user) {
   return (
+    user.org_name ||
+    user.personal_name ||
     user.name ||
     user.full_name ||
-    user.org_name ||
     user.brand_name ||
     'Unnamed account'
   );
@@ -233,7 +235,9 @@ export function AllUsersTable() {
     deleteMutation.isLoading;
 
   const users = unwrapUsers(listQuery.data).filter((user) =>
-    ['user', 'admin'].includes(normalizeRole(user.role)),
+    ['user', 'admin'].includes(normalizeRole(user.role)) &&
+    !getDeletedAccountIds().includes(String(user.id)) &&
+    !user.is_deleted && !user.deleted_at,
   );
 
   const total = Number(
@@ -299,6 +303,7 @@ export function AllUsersTable() {
         });
       } else {
         await deleteUser(action.user.id).unwrap();
+        rememberDeletedAccount(action.user.id, action.user.role);
         setSelectedId(null);
         setNotice({
           tone: 'success',
@@ -775,6 +780,7 @@ export function AllUsersTable() {
                 </div>
 
                 <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <DetailField icon={UserRound} label="Personal name" value={selectedUser.personal_name || selectedUser.name || selectedUser.full_name} />
                   <DetailField icon={Mail} label="Email address" value={selectedUser.email} />
                   <DetailField icon={ShieldCheck} label="Role" value={selectedRole === 'admin' ? 'Admin' : 'User'} />
                   <DetailField icon={Activity} label="Account status" value={selectedUser.is_active ? 'Active' : 'Inactive'} />

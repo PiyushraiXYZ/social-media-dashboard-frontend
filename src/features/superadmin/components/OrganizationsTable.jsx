@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   Building2,
@@ -16,11 +16,15 @@ import {
   ShieldCheck,
   Activity,
   Layers3,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 import {
   useListOrganizationsQuery,
+  useListAllUsersQuery,
   useGetOrganizationDetailQuery,
+  useGetManagedUserQuery,
 } from '../api.js';
 
 import { Table } from '../../../components/ui/Table/Table.jsx';
@@ -29,6 +33,8 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
+import { getDeletedAdminIds } from '../deletedAccounts.js';
+import { AllPostsTable } from './AllPostsTable.jsx';
 
 const getOrganizationName = (organization) =>
   organization.org_name ||
@@ -71,6 +77,8 @@ export function OrganizationsTable() {
   });
 
   const [selectedOrganization, setSelectedOrganization] = useState(null);
+  const [selectedUsersOrganization, setSelectedUsersOrganization] = useState(null);
+  const [selectedPostsOrganization, setSelectedPostsOrganization] = useState(null);
 
   if (isLoading) {
     return (
@@ -102,13 +110,20 @@ export function OrganizationsTable() {
     );
   }
 
-  const orgs = Array.isArray(data)
+  const listedOrganizations = Array.isArray(data)
     ? data
     : Array.isArray(data?.organizations)
       ? data.organizations
       : Array.isArray(data?.data?.organizations)
         ? data.data.organizations
         : [];
+  const deletedAdminIds = new Set(getDeletedAdminIds());
+  const orgs = listedOrganizations.filter((organization) => {
+    const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
+    return !organization.admin?.is_deleted &&
+      !organization.admin?.deleted_at &&
+      (adminId == null || !deletedAdminIds.has(String(adminId)));
+  });
 
   const totalOrganizations =
     data?.total ??
@@ -150,23 +165,13 @@ export function OrganizationsTable() {
       key: 'users',
       title: 'USERS',
       render: (organization) => (
-        <MetricValue
-          icon={Users}
-          value={getUserCount(organization)}
-          tone="blue"
-        />
+        <UserCountButton organization={organization} onClick={() => setSelectedUsersOrganization(organization)} />
       ),
     },
     {
       key: 'posts',
       title: 'POSTS',
-      render: (organization) => (
-        <MetricValue
-          icon={FileText}
-          value={getPostCount(organization)}
-          tone="emerald"
-        />
-      ),
+      render: (organization) => <PostsCountButton organization={organization} onClick={() => setSelectedPostsOrganization(organization)} />,
     },
     {
       key: 'social',
@@ -328,6 +333,27 @@ export function OrganizationsTable() {
         />
       )}
 
+      <ManagedUsersModal
+        organization={selectedUsersOrganization}
+        onClose={() => setSelectedUsersOrganization(null)}
+      />
+
+      {selectedPostsOrganization && (
+        <Modal
+          open
+          onClose={() => setSelectedPostsOrganization(null)}
+          title={`Posts for ${getOrganizationName(selectedPostsOrganization)}`}
+          panelClassName="max-w-6xl"
+          contentClassName="px-3 py-3 sm:px-5"
+          footer={<Button variant="outline" onClick={() => setSelectedPostsOrganization(null)}>Close</Button>}
+        >
+          <AllPostsTable
+            adminId={selectedPostsOrganization.admin_id ?? selectedPostsOrganization.admin?.id ?? selectedPostsOrganization.id}
+            adminEmail={selectedPostsOrganization.admin_email ?? selectedPostsOrganization.email ?? selectedPostsOrganization.admin?.email}
+          />
+        </Modal>
+      )}
+
       <style>{`
         .org-management {
           animation: orgManagementEnter 260ms ease-out both;
@@ -409,6 +435,146 @@ function MetricValue({ icon: Icon, value, tone }) {
       <span className="text-sm font-semibold tabular-nums text-slate-700">
         {value ?? '—'}
       </span>
+    </div>
+  );
+}
+
+function UserCountButton({ organization, onClick }) {
+  const count = getUserCount(organization);
+  const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={adminId == null}
+      aria-label={`View ${count ?? 'managed'} users for ${getOrganizationName(organization)}`}
+      className="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed"
+    >
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600"><Users size={15} /></span>
+      <span className="text-sm font-semibold tabular-nums text-slate-700">{count ?? '—'}</span>
+    </button>
+  );
+}
+
+function PostsCountButton({ organization, onClick }) {
+  const count = getPostCount(organization);
+  const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={adminId == null}
+      aria-label={`View ${count ?? 'admin'} posts for ${getOrganizationName(organization)}`}
+      className="inline-flex items-center gap-2 rounded-lg px-1 py-1 text-left transition hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:cursor-not-allowed"
+    >
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600"><FileText size={15} /></span>
+      <span className="text-sm font-semibold tabular-nums text-slate-700">{count ?? '—'}</span>
+    </button>
+  );
+}
+
+function unwrapUsers(data) {
+  if (Array.isArray(data?.users)) return data.users;
+  if (Array.isArray(data?.data?.users)) return data.data.users;
+  return Array.isArray(data) ? data : [];
+}
+
+function defaultBrandLabel(user) {
+  const brands = Array.isArray(user?.brands) ? user.brands : [];
+  const brand = user?.default_brand || user?.defaultBrand ||
+    brands.find((item) => item && typeof item === 'object' && item.is_default) ||
+    brands[0];
+  const name = typeof brand === 'string' ? brand : brand?.name;
+  return name || user?.default_brand_name || 'No default brand';
+}
+
+function ManagedUsersModal({ organization, onClose }) {
+  const adminId = organization?.admin_id ?? organization?.admin?.id ?? organization?.id;
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  useEffect(() => setPage(1), [adminId]);
+  const list = useListAllUsersQuery(
+    { page, limit: pageSize, role: 'USER', adminId },
+    { skip: !organization || adminId == null },
+  );
+  const users = unwrapUsers(list.data).filter((user) => user && typeof user === 'object' && (() => {
+    const managedBy = user.admin_id ?? user.admin?.id ?? user.managed_by?.id ?? user.organization_admin_id;
+    return managedBy != null && String(managedBy) === String(adminId);
+  })());
+  const [selectedId, setSelectedId] = useState(null);
+  const detailQuery = useGetManagedUserQuery(selectedId, { skip: selectedId == null });
+  const selectedUser = detailQuery.data?.user || detailQuery.data?.data?.user || detailQuery.data?.data || detailQuery.data;
+  const detailFields = selectedUser && typeof selectedUser === 'object' ? [
+    ['Organization', selectedUser.org_name],
+    ['Address', selectedUser.address],
+    ['Persona', selectedUser.persona],
+    ['Industry', selectedUser.industry],
+    ['Default brand', defaultBrandLabel(selectedUser)],
+    ['Connected platforms', Array.isArray(selectedUser.connected_platforms) ? selectedUser.connected_platforms.join(', ') : selectedUser.connected_platforms],
+    ['Posts', selectedUser.total_posts],
+    ['Templates', selectedUser.total_templates],
+    ['Joined', formatUserDate(selectedUser.created_at)],
+    ['Last active', formatUserDate(selectedUser.last_login_at || selectedUser.last_login)],
+  ].filter(([, value]) => value != null && value !== '') : [];
+  const totalUsers = Number(list.data?.total ?? list.data?.data?.total ?? users.length);
+  const pageCount = Math.max(1, Math.ceil(totalUsers / pageSize));
+  const columns = [
+    { key: 'email', title: 'EMAIL', render: (user) => <span className="break-all text-xs font-medium text-slate-700 sm:text-sm">{user.email || 'No email available'}</span> },
+    { key: 'default_brand', title: 'DEFAULT BRAND', render: (user) => <span className="inline-flex rounded-md bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700">{defaultBrandLabel(user)}</span> },
+    { key: 'action', title: '', render: (user) => <Button variant="ghost" size="sm" onClick={() => setSelectedId(user.id)}>View details</Button> },
+  ];
+
+  return <>
+    {organization && <Modal open onClose={onClose} title={`Users managed by ${getOrganizationName(organization)}`} panelClassName="max-w-3xl" contentClassName="px-3 py-3 sm:px-4" footer={<Button variant="outline" size="sm" onClick={onClose}>Close</Button>}>
+      {list.isLoading ? <Skeleton rows={4} /> : list.isError ? <Alert tone="danger" title="Could not load managed users">{list.error?.data?.detail || list.error?.error || 'Please try again.'}</Alert> : users.length ? <>
+        <div className="mb-2 flex items-center justify-between gap-3 px-1">
+          <p className="text-xs text-slate-500">{totalUsers.toLocaleString()} {totalUsers === 1 ? 'user' : 'users'}</p>
+          <p className="text-[11px] text-slate-400">Default brand</p>
+        </div>
+        <div className="max-h-[48vh] overflow-y-auto rounded-lg border border-slate-100">
+          <Table columns={columns} rows={users} compact tableClassName="min-w-[540px] w-full" />
+        </div>
+        {pageCount > 1 && <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="text-xs text-slate-500">Page {page} of {pageCount}</p>
+          <div className="flex gap-1">
+            <Button variant="ghost" size="sm" disabled={page <= 1 || list.isFetching} onClick={() => setPage((value) => Math.max(1, value - 1))}><ChevronLeft size={15} />Previous</Button>
+            <Button variant="ghost" size="sm" disabled={page >= pageCount || list.isFetching} onClick={() => setPage((value) => Math.min(pageCount, value + 1))}>Next<ChevronRight size={15} /></Button>
+          </div>
+        </div>}
+      </> : <p className="py-8 text-center text-sm text-slate-500">No users found for this admin.</p>}
+    </Modal>}
+    {selectedId != null && <Modal open onClose={() => setSelectedId(null)} title="User details" panelClassName="max-w-xl" contentClassName="px-3 py-3 sm:px-4" footer={<Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>Back to users</Button>}>
+      {detailQuery.isLoading ? <Skeleton rows={3} /> : detailQuery.isError ? <Alert tone="danger" title="Could not load user details">{detailQuery.error?.data?.detail || detailQuery.error?.error || 'Please try again.'}</Alert> : selectedUser && typeof selectedUser === 'object' && <div className="space-y-3">
+        <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-indigo-600 shadow-sm"><Users size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900">{selectedUser.personal_name || selectedUser.name || selectedUser.full_name || selectedUser.email || 'User account'}</p>
+            <p className="truncate text-xs text-slate-500">{selectedUser.email || 'No email available'}</p>
+          </div>
+          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${selectedUser.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{selectedUser.is_active ? 'Active' : 'Inactive'}</span>
+        </div>
+        <dl className="grid grid-cols-2 gap-2">
+          <CompactDetail label="Role" value={selectedUser.role} />
+          {detailFields.map(([label, value]) => <CompactDetail key={label} label={label} value={value} />)}
+        </dl>
+      </div>}
+    </Modal>}
+  </>;
+}
+
+function formatUserDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, {
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
+}
+
+function CompactDetail({ label, value }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2">
+      <dt className="text-[9px] font-bold uppercase tracking-[0.1em] text-slate-400">{label}</dt>
+      <dd className="mt-1 break-words text-xs font-medium text-slate-700">{String(value)}</dd>
     </div>
   );
 }
@@ -535,18 +701,19 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
       open
       onClose={onClose}
       title="Organization details"
-      panelClassName="max-w-3xl"
+      panelClassName="max-w-2xl"
+      contentClassName="px-3 py-3 sm:px-4"
       footer={
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" size="sm" onClick={onClose}>
           Close
         </Button>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-4">
         {isLoading && (
           <div className="space-y-3">
-            <div className="h-20 animate-pulse rounded-xl bg-slate-100" />
-            <Skeleton rows={2} />
+            <div className="h-16 animate-pulse rounded-xl bg-slate-100" />
+            <Skeleton rows={1} />
           </div>
         )}
 
@@ -556,35 +723,35 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
           </Alert>
         )}
 
-        <div className="flex items-center gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 sm:p-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
-            <Building2 size={22} />
+        <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-violet-50/60 p-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+            <Building2 size={19} />
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-base font-bold text-slate-900">
               {organizationName}
             </h3>
-            <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-indigo-700">
+            <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-indigo-700">
               <ShieldCheck size={13} />
               Organization administrator
             </p>
           </div>
-          <span className="hidden rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 sm:inline-flex">
+          <span className="hidden rounded-full border border-emerald-100 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700 sm:inline-flex">
             Organization
           </span>
         </div>
 
         <div>
-          <SectionHeading title="Contact information" subtitle="Administrator and organization details" />
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <SectionHeading title="Contact information" subtitle="Admin and organization" />
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <DetailItem icon={Mail} label="Admin email" value={adminEmail} />
             <DetailItem icon={MapPin} label="Address" value={address} />
           </div>
         </div>
 
         <div>
-          <SectionHeading title="Organization activity" subtitle="Current usage overview" />
-          <div className="mt-3 grid grid-cols-2 gap-3">
+          <SectionHeading title="Organization activity" subtitle="Current usage" />
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <DetailMetric icon={Users} label="Total users" value={userCount} color="blue" />
             <DetailMetric icon={FileText} label="Total posts" value={postCount} color="emerald" />
           </div>
@@ -597,18 +764,18 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
 function SectionHeading({ title, subtitle }) {
   return (
     <div>
-      <h4 className="text-sm font-semibold text-slate-800">{title}</h4>
-      <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+      <h4 className="text-xs font-bold text-slate-800">{title}</h4>
+      <p className="mt-0.5 text-[10px] text-slate-500">{subtitle}</p>
     </div>
   );
 }
 
 function DetailItem({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-      <div className="mb-2 flex items-center gap-2 text-slate-400">
-        <Icon size={14} />
-        <span className="text-[10px] font-bold uppercase tracking-[0.1em]">{label}</span>
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="mb-1.5 flex items-center gap-2 text-slate-400">
+        <Icon size={13} />
+        <span className="text-[9px] font-bold uppercase tracking-[0.1em]">{label}</span>
       </div>
       <p className="break-words text-sm font-semibold text-slate-800">{value || '—'}</p>
     </div>
@@ -622,11 +789,11 @@ function DetailMetric({ icon: Icon, label, value, color }) {
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-lg ${colors[color]}`}>
-        <Icon size={17} />
+    <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
+      <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${colors[color]}`}>
+        <Icon size={15} />
       </div>
-      <p className="text-2xl font-bold tabular-nums tracking-tight text-slate-900">
+      <p className="text-xl font-bold tabular-nums tracking-tight text-slate-900">
         {value ?? '—'}
       </p>
       <p className="mt-1 text-xs font-medium text-slate-500">{label}</p>

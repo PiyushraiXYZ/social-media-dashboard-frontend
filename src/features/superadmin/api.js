@@ -21,6 +21,7 @@ export const superadminApi = apiClient.injectEndpoints({
         body: {
           email: body.email,
           password: body.password,
+          personal_name: body.personal_name,
           org_name: body.org_name,
           address: body.address || null,
           invite_code: body.invite_code || null,
@@ -31,7 +32,7 @@ export const superadminApi = apiClient.injectEndpoints({
 
     // ─── USERS / POSTS ───
     listAllUsers: b.query({
-      query: ({ page = 1, limit = 10, role, status, search } = {}) => ({
+      query: ({ page = 1, limit = 10, role, status, search, adminId } = {}) => ({
         url: '/superadmin/users',
         params: {
           page,
@@ -39,6 +40,7 @@ export const superadminApi = apiClient.injectEndpoints({
           ...(role && role !== 'ALL' ? { role } : {}),
           ...(status && status !== 'ALL' ? { status } : {}),
           ...(search?.trim() ? { search: search.trim() } : {}),
+          ...(adminId != null ? { admin_id: adminId } : {}),
         },
       }),
       providesTags: (result) => [
@@ -80,10 +82,15 @@ export const superadminApi = apiClient.injectEndpoints({
     }),
 
     listAllPosts: b.query({
-      query: (status) =>
-        status
-          ? `/superadmin/posts?status=${status}`
-          : '/superadmin/posts',
+      query: (arg) => {
+        // Keep supporting the existing status string while allowing scoped requests.
+        const params = typeof arg === 'string' ? { status: arg } : (arg || {});
+        const search = new URLSearchParams();
+        if (params.status) search.set('status', params.status);
+        if (params.adminId != null) search.set('admin_id', params.adminId);
+        const query = search.toString();
+        return query ? `/superadmin/posts?${query}` : '/superadmin/posts';
+      },
       providesTags: ['Post'],
     }),
   }),

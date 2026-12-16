@@ -147,6 +147,23 @@ export function SuperAdminWorkspaceOverview() {
         </p>
       </section>
 
+          <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {stats.map(({ label, value, query, icon: Icon, color, background }) => (
+              <Card key={label}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-500">{label}</p>
+                    <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{query.isLoading || query.isError ? '—' : value.toLocaleString()}</p>
+                    {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
+                  </div>
+                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${background} ${color}`}>
+                    <Icon size={20} aria-hidden="true" />
+                  </span>
+                </div>
+              </Card>
+            ))}
+          </section>
+
       {isError && (
         <Alert tone="danger" title="Could not load organization overview">
           {error?.data?.detail || error?.error || 'Network error'}
@@ -214,49 +231,7 @@ export function SuperAdminWorkspaceOverview() {
             )}
           </section>
 
-          <section aria-label="Organization totals" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {stats.map(({ label, value, query, icon: Icon, color, background }) => (
-              <Card key={label}>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{query.isLoading || query.isError ? '—' : value.toLocaleString()}</p>
-                    {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
-                  </div>
-                  <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${background} ${color}`}>
-                    <Icon size={20} aria-hidden="true" />
-                  </span>
-                </div>
-              </Card>
-            ))}
-          </section>
 
-          <Card title="Organizations you manage" subtitle="User totals for each organization">
-            {organizations.length === 0 ? (
-              <p className="text-sm text-slate-500">No organizations have been created yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-xs uppercase tracking-wide text-slate-400">
-                      <th className="px-3 pb-3 font-semibold">Organization</th>
-                      <th className="px-3 pb-3 font-semibold">Admin</th>
-                      <th className="px-3 pb-3 text-right font-semibold">Users</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {organizations.map((organization, index) => (
-                      <tr key={organization.id ?? organization.admin_id ?? organization.email ?? index} className="border-b border-slate-50 last:border-0">
-                        <td className="px-3 py-3 font-semibold text-slate-800">{organization.org_name || 'Unnamed organization'}</td>
-                        <td className="px-3 py-3 text-slate-600">{organization.email || '—'}</td>
-                        <td className="px-3 py-3 text-right font-semibold tabular-nums text-slate-700">{organization.user_count == null ? '—' : Number(organization.user_count).toLocaleString()}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
 
         </>
       )}

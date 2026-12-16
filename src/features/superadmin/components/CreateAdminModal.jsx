@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import {
   Mail,
+  UserRound,
   LockKeyhole,
-  Eye,
-  EyeOff,
   Wand2,
   Building2,
   MapPin,
@@ -55,6 +54,25 @@ function getStrength(pw = '') {
   if (/\d/.test(pw)) score += 1;
   if (/[^A-Za-z0-9]/.test(pw)) score += 1;
   return pw ? Math.max(score, 1) : 0;
+}
+
+function getCreateErrorMessage(err) {
+  const detail = err?.data?.detail;
+  if (Array.isArray(detail)) {
+    return detail.map((item) => {
+      const field = Array.isArray(item.loc) ? item.loc.at(-1) : '';
+      const label = { email: 'Email', password: 'Password', personal_name: 'Personal name', org_name: 'Organization name' }[field];
+      return `${label ? `${label}: ` : ''}${item.msg || 'Invalid value'}`;
+    }).join(' ');
+  }
+  if (typeof detail === 'string' && detail.trim()) {
+    if (/already|duplicate|exists/i.test(detail)) return 'An account with this email already exists.';
+    return detail;
+  }
+  if (err?.status === 401 || err?.status === 403) return 'You are not authorized to create admin accounts. Sign in with a SuperAdmin account and try again.';
+  if (err?.status === 422) return 'Some submitted details are invalid. Check the required fields and try again.';
+  if (err?.status === 409) return 'An account with this email already exists.';
+  return 'Could not create the admin account. Please try again.';
 }
 
 const STRENGTH_META = [
@@ -143,8 +161,8 @@ function TextField({ id, label, optional, icon: Icon, children }) {
 
 export function CreateAdminModal({ open, onClose }) {
   const [email, setEmail] = useState('');
+  const [personalName, setPersonalName] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(true);
   const [orgName, setOrgName] = useState('');
   const [address, setAddress] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -159,8 +177,8 @@ export function CreateAdminModal({ open, onClose }) {
 
   const reset = () => {
     setEmail('');
+    setPersonalName('');
     setPassword('');
-    setShowPassword(true);
     setOrgName('');
     setAddress('');
     setInviteCode('');
@@ -178,27 +196,35 @@ export function CreateAdminModal({ open, onClose }) {
     setFeedback(null);
     setCreated(null);
 
-    if (!email.includes('@')) {
-      setFeedback({ tone: 'danger', message: 'Invalid email' });
+    const trimmedEmail = email.trim();
+    const trimmedPersonalName = personalName.trim();
+    const trimmedOrgName = orgName.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFeedback({ tone: 'danger', message: 'Enter a valid email address.' });
       return;
     }
-    if (password.length < 8) {
+    if (!password.trim()) {
       setFeedback({
         tone: 'danger',
-        message: 'Password min 8 characters',
+        message: 'Password is required.',
       });
       return;
     }
-    if (!orgName.trim()) {
-      setFeedback({ tone: 'danger', message: 'Organization name required' });
+    if (!trimmedPersonalName) {
+      setFeedback({ tone: 'danger', message: 'Personal name is required.' });
+      return;
+    }
+    if (!trimmedOrgName) {
+      setFeedback({ tone: 'danger', message: 'Organization name is required.' });
       return;
     }
 
     try {
       const res = await createAdmin({
-        email: email.trim().toLowerCase(),
+        email: trimmedEmail.toLowerCase(),
         password,
-        org_name: orgName.trim(),
+        personal_name: trimmedPersonalName,
+        org_name: trimmedOrgName,
         address: address.trim() || null,
         invite_code: inviteCode.trim() || null,
       }).unwrap();
@@ -213,7 +239,7 @@ export function CreateAdminModal({ open, onClose }) {
     } catch (err) {
       setFeedback({
         tone: 'danger',
-        message: err?.data?.detail || 'Failed to create admin',
+        message: getCreateErrorMessage(err),
       });
     }
   };
@@ -325,7 +351,7 @@ export function CreateAdminModal({ open, onClose }) {
               <LockKeyhole size={17} className={iconBase} />
               <input
                 id="admin-password"
-                type={showPassword ? 'text' : 'password'}
+                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={onKeyDown}
@@ -363,17 +389,22 @@ export function CreateAdminModal({ open, onClose }) {
                     className="transition-transform duration-200 group-hover/gen:rotate-12 group-hover/gen:scale-110"
                   />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="rounded-lg p-1.5 text-slate-400 transition-all hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
               </div>
             </div>
           </div>
+
+          <TextField id="admin-personal-name" label="Personal name" icon={UserRound}>
+            <input
+              id="admin-personal-name"
+              value={personalName}
+              onChange={(e) => setPersonalName(e.target.value)}
+              onKeyDown={onKeyDown}
+              placeholder="Admin Name"
+              disabled={isLoading}
+              autoComplete="name"
+              className={[fieldBase, 'border-slate-200 pr-4'].join(' ')}
+            />
+          </TextField>
 
           {/* Organization */}
           <TextField id="admin-org" label="Organization name" icon={Building2}>

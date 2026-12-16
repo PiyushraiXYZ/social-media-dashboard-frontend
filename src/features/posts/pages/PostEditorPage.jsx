@@ -421,6 +421,7 @@ export function PostEditorPage() {
     .trim()
     .toLowerCase()
     .replaceAll('_', ' ');
+  const isPublishedPost = ['posted', 'published', 'publication success'].includes(normalizedPostStatus);
 
   const friendlyPostStatus = normalizedPostStatus.startsWith('awaiting ')
     ? normalizedPostStatus
@@ -903,13 +904,13 @@ export function PostEditorPage() {
                     Regeneration feedback is hidden.
                   </div>
 
-                  <Button
+                  {!isPublishedPost && <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setShowRegenerationFeedbackForm(true)}
                   >
                     Add feedback
-                  </Button>
+                  </Button>}
                 </div>
               )}
 
@@ -974,7 +975,7 @@ export function PostEditorPage() {
               {/* ACTIONS */}
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <Button
+                  {!isPublishedPost && <Button
                     variant="ghost"
                     loading={isSaving}
                     disabled={isSaving || captionLengthInvalid}
@@ -982,10 +983,10 @@ export function PostEditorPage() {
                   >
                     <Save size={14} className="mr-1.5" />
                     {isSaving ? 'Saving…' : imageRemoved ? 'Save changes' : 'Save caption'}
-                  </Button>
+                  </Button>}
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button
+                    {!isPublishedPost && <Button
                       variant="ghost"
                       loading={isRegenerating}
                       disabled={regenerationDisabled}
@@ -993,9 +994,9 @@ export function PostEditorPage() {
                     >
                       <RefreshCw size={13} className="mr-1.5" />
                       Regenerate caption
-                    </Button>
+                    </Button>}
 
-                    <Button
+                    {!isPublishedPost && <Button
                       variant="ghost"
                       loading={isSaving}
                       disabled={isSaving || isRegenerating || captionLengthInvalid}
@@ -1003,7 +1004,7 @@ export function PostEditorPage() {
                     >
                       <CalendarDays size={14} className="mr-1.5" />
                       Schedule
-                    </Button>
+                    </Button>}
 
                     <Button
                       variant="subtle"
@@ -1014,7 +1015,7 @@ export function PostEditorPage() {
                       Back
                     </Button>
 
-                    <Button
+                    {!isPublishedPost && <Button
                       loading={isSaving}
                       disabled={
                         isSaving
@@ -1025,7 +1026,7 @@ export function PostEditorPage() {
                     >
                       <Send size={14} className="mr-1.5" />
                       Publish now
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               </div>
@@ -1131,7 +1132,7 @@ export function PostEditorPage() {
                   </p>
 
                   <p className="mt-1 text-xs leading-5 text-slate-500">
-                    You can still publish this as a text-only post.
+                    {isPublishedPost ? 'This post has already been published.' : 'You can still publish this as a text-only post.'}
                   </p>
                 </div>
               )}
@@ -1208,10 +1209,10 @@ export function PostEditorPage() {
 
                 <div>
                   <p className="text-xs font-semibold text-slate-800">
-                    Before you publish
+                    {isPublishedPost ? 'Published post' : 'Before you publish'}
                   </p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    Review your caption, verify the creative, and make sure the selected platforms are correct.
+                    {isPublishedPost ? 'This post is live. Publishing actions are no longer available.' : 'Review your caption, verify the creative, and make sure the selected platforms are correct.'}
                   </p>
                 </div>
               </div>

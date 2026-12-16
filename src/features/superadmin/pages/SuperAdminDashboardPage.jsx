@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 
 import {
@@ -9,26 +9,16 @@ import {
   Users,
   FileText,
   Plus,
-  Sparkles,
-  Globe2,
-  ArrowUpRight,
 } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
-import { Tabs } from '../../../components/ui/Tabs/Tabs.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 
 import { OrganizationsTable } from '../components/OrganizationsTable.jsx';
 import { AllUsersTable } from '../components/AllUsersTable.jsx';
 import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { CreateAdminModal } from '../components/CreateAdminModal.jsx';
-import {
-  useListOrganizationsQuery,
-  useListAllUsersQuery,
-  useListAllPostsQuery,
-} from '../api.js';
-
 import { PATHS } from '../../../routes/routePaths.js';
 
 const tabConfig = [
@@ -52,36 +42,14 @@ const tabConfig = [
   },
 ];
 
-function getRecordsAndTotal(data, key) {
-  const records = Array.isArray(data)
-    ? data
-    : Array.isArray(data?.[key])
-      ? data[key]
-      : Array.isArray(data?.data?.[key])
-        ? data.data[key]
-        : [];
-  const total = data?.total ?? data?.count ?? data?.data?.total ?? data?.data?.count ?? records.length;
-  return { records, total };
-}
-
 export function SuperAdminDashboardPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const user = useSelector((s) => s.auth.user);
 
-  const [tab, setTab] = useState('organizations');
+  const requestedTab = searchParams.get('tab');
+  const tab = tabConfig.some((item) => item.value === requestedTab) ? requestedTab : 'organizations';
   const [createOpen, setCreateOpen] = useState(false);
-  const organizationsQuery = useListOrganizationsQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-    pollingInterval: 30_000,
-  });
-  const countsQueryOptions = {
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-    pollingInterval: 30_000,
-  };
-  const usersQuery = useListAllUsersQuery({ page: 1, limit: 1, role: 'USER' }, countsQueryOptions);
-  const postsQuery = useListAllPostsQuery(undefined, countsQueryOptions);
 
   useEffect(() => {
     if (user && String(user.role || '').toLowerCase().replace(/[\s_-]/g, '') !== 'superadmin') {
@@ -95,15 +63,6 @@ export function SuperAdminDashboardPage() {
 
   const activeTab = tabConfig.find((item) => item.value === tab);
   const ActiveIcon = activeTab?.icon || Building2;
-  const organizations = getRecordsAndTotal(organizationsQuery.data, 'organizations');
-  const users = getRecordsAndTotal(usersQuery.data, 'users');
-  const posts = getRecordsAndTotal(postsQuery.data, 'posts');
-  const overviewStats = [
-    { label: 'Admins Managed', value: organizations.total, icon: Building2, query: organizationsQuery },
-    { label: 'Users Managed', value: users.total, icon: Users, query: usersQuery },
-    { label: 'Posts Managed', value: posts.total, icon: FileText, query: postsQuery },
-  ];
-
   return (
     <div className="superadmin-page space-y-6 pb-8">
 
@@ -121,26 +80,6 @@ export function SuperAdminDashboardPage() {
           ) : null}
         />
       </div>
-
-      {/* Live platform overview */}
-      <section aria-label="Platform overview" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {overviewStats.map(({ label, value, icon: Icon, query }) => (
-          <Card key={label} className="!p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-slate-500">{label}</p>
-                <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-                  {query.isLoading || query.isError ? '—' : Number(value).toLocaleString()}
-                </p>
-                {query.isError && <p className="mt-1 text-xs text-red-600">Could not load this total</p>}
-              </div>
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-            </div>
-          </Card>
-        ))}
-      </section>
 
       {/* Premium Admin Banner */}
       <div className="sa-banner sa-animate sa-delay-2 group relative overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/80 to-violet-50/70 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg hover:shadow-indigo-100/60 sm:p-6">
@@ -170,7 +109,7 @@ export function SuperAdminDashboardPage() {
 
               <p className="max-w-xl text-sm leading-relaxed text-slate-500">
                 You have access to the complete platform management
-                workspace. Control organizations, oversee users and
+                workspace. Control Admins, oversee users and
                 monitor content operations.
               </p>
             </div>
@@ -193,40 +132,6 @@ export function SuperAdminDashboardPage() {
       <div className="sa-animate sa-delay-3">
         <Card>
           <div className="space-y-5">
-
-            {/* Workspace Header */}
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold tracking-tight text-slate-900">
-                    Management Workspace
-                  </h2>
-                  <Sparkles size={15} className="sa-sparkle text-indigo-500" />
-                </div>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Access and manage different areas of your platform.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 self-start rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-all duration-200 hover:bg-indigo-50 hover:text-indigo-600">
-                <Globe2 size={15} />
-                Global platform
-                <ArrowUpRight size={13} />
-              </div>
-            </div>
-
-            {/* Navigation Tabs */}
-            <div className="overflow-x-auto border-b border-slate-100">
-              <Tabs
-                active={tab}
-                onChange={setTab}
-                tabs={tabConfig.map(({ value, label }) => ({
-                  value,
-                  label,
-                }))}
-              />
-            </div>
 
             {/* Active Tab Details */}
             <div

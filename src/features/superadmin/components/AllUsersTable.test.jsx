@@ -23,7 +23,7 @@ import { AllUsersTable } from './AllUsersTable.jsx';
 
 const accounts = [
   { id: 1, name: 'Ada Writer', email: 'ada@example.test', role: 'USER', is_active: true, created_at: '2026-01-02T00:00:00Z', admin: { id: 7, name: 'Morgan Manager', email: 'morgan@example.test' }, total_posts: 12, brands: [{ id: 3, name: 'Northstar Studio' }, { id: 4, name: 'Exact Brand Two' }] },
-  { id: 2, name: 'Grace Org', email: 'grace@example.test', org_name: 'Grace Org', role: 'ADMIN', is_active: false },
+  { id: 2, name: 'Grace Org', personal_name: 'Grace Admin', email: 'grace@example.test', org_name: 'Grace Org', role: 'ADMIN', is_active: false },
   { id: 900, name: 'Root', email: 'root@example.test', role: 'SUPERADMIN', is_active: true },
 ];
 
@@ -35,6 +35,7 @@ function renderTable(overrides = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   mocks.currentUser = { id: 900, email: 'root@example.test', role: 'superadmin' };
   mocks.updateStatus.mockReturnValue({ unwrap: () => Promise.resolve({}) });
   mocks.updateRole.mockReturnValue({ unwrap: () => Promise.resolve({}) });
@@ -98,6 +99,13 @@ describe('Superadmin account management', () => {
     expect(within(dialog).queryByText('must never render')).not.toBeInTheDocument();
   });
 
+  it('shows an Admin personal name in the account details modal', async () => {
+    renderTable();
+    fireEvent.click(screen.getByRole('button', { name: 'View grace@example.test' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Account details' });
+    expect(within(dialog).getAllByText('Grace Admin')).toHaveLength(2);
+  });
+
   it('requires confirmation before deactivating and reports confirmed success', async () => {
     renderTable();
     fireEvent.click(screen.getByRole('button', { name: 'View ada@example.test' }));
@@ -142,6 +150,8 @@ describe('Superadmin account management', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(mocks.deleteUser).toHaveBeenCalledWith(1));
     expect(await screen.findByText('Account deleted from normal management views.')).toBeInTheDocument();
+    expect(screen.queryByText('ada@example.test')).not.toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('socialdesk.superadmin.deletedAccountIds'))).toContain('1');
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Home,
@@ -16,6 +16,7 @@ import {
 import { PATHS } from '../../../routes/routePaths.js';
 
 export function Sidebar() {
+  const navigate = useNavigate();
   const user = useSelector((s) => s.auth.user);
   const [collapsed, setCollapsed] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
@@ -39,6 +40,7 @@ export function Sidebar() {
     ? [
         { to: PATHS.overview, label: 'Overview', icon: Home },
         { to: PATHS.superadmin, label: 'Superadmin', icon: Crown },
+
       ]
     : workspaceItems;
 
@@ -99,6 +101,28 @@ export function Sidebar() {
             </span>
           </NavLink>
         ))}
+        {!collapsed && isSuperAdmin && (
+          <div className="pt-2">
+            <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Management Workspace
+            </p>
+            <div className="space-y-1">
+              {[
+                { value: 'users', label: 'All Users' },
+                { value: 'posts', label: 'All Posts' },
+              ].map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => navigate({ pathname: PATHS.superadmin, search: `?tab=${value}` })}
+                  className="flex h-9 w-full items-center rounded-lg px-3 pl-6 text-left text-sm font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
 
       <div className={`overflow-hidden border-t border-slate-100 py-3 text-xs text-slate-500 transition-all duration-200 ${collapsed ? 'px-2 text-center' : 'px-5'}`}>
