@@ -14,7 +14,6 @@ export const adminApi = apiClient.injectEndpoints({
         method: 'POST',
         body: {
           email: body.email,
-          password: body.password,
         },
       }),
       invalidatesTags: ['AdminUser'],

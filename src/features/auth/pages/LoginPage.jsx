@@ -77,6 +77,7 @@ export function LoginPage() {
   const selectedLabel = ROLES[selectedIndex].label;
 
   const redirectTo = location.state?.from?.pathname || PATHS.overview;
+  const onboardingMessage = location.state?.onboardingMessage;
 
   const onSubmit = async (values) => {
     setServerError('');
@@ -87,6 +88,11 @@ export function LoginPage() {
         password: values.password,
         role: values.role,
       }).unwrap();
+
+      if (res?.otp_required === true) {
+        navigate('/onboarding/verify-email', { replace: true, state: { email: values.email.trim().toLowerCase(), role: values.role } });
+        return;
+      }
 
       persistAuth(res, values.keepSignedIn);
       dispatch(setCredentials(res));
@@ -142,6 +148,8 @@ export function LoginPage() {
               Sign in to continue to your workspace.
             </p>
           </div>
+
+          {onboardingMessage && <div className="mb-4" role="status"><Alert tone="success">{onboardingMessage}</Alert></div>}
 
           {serverError && (
             <div className="error-enter mb-4">

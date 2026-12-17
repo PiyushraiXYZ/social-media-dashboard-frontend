@@ -1,6 +1,8 @@
 export const PATHS = {
   // ─── Auth ───
   login: '/login',
+  onboardingVerify: '/onboarding/verify-email',
+  onboardingPassword: '/onboarding/create-password',
   register: '/register',
   forgotPassword: '/forgot-password',
   resetPassword: '/reset-password',

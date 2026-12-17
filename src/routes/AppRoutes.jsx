@@ -15,6 +15,7 @@ import { ForgotPasswordPage } from '../features/auth/pages/ForgotPasswordPage.js
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage.jsx';
 import { ConfirmEmailPage } from '../features/auth/pages/ConfirmEmailPage.jsx';
 import { ProfilePage } from '../features/auth/pages/ProfilePage.jsx';
+import { VerifyEmailPage, CreateOnboardingPasswordPage } from '../features/auth/pages/OnboardingPages.jsx';
 
 import { WorkspaceOverviewPage } from '../features/workspace/pages/WorkspaceOverviewPage.jsx';
 import { FirstUsePage } from '../features/workspace/pages/FirstUsePage.jsx';
@@ -62,6 +63,8 @@ export function AppRoutes() {
       {/* ─── Auth (public) ─── */}
       <Route element={<AuthLayout />}>
         <Route path={PATHS.login} element={<LoginPage />} />
+        <Route path={PATHS.onboardingVerify} element={<VerifyEmailPage />} />
+        <Route path={PATHS.onboardingPassword} element={<CreateOnboardingPasswordPage />} />
         <Route path={PATHS.register} element={<RegisterPage />} />
         <Route path={PATHS.forgotPassword} element={<ForgotPasswordPage />} />
         <Route path={PATHS.resetPassword} element={<ResetPasswordPage />} />
