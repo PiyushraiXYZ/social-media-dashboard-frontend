@@ -20,7 +20,6 @@ export const superadminApi = apiClient.injectEndpoints({
         method: 'POST',
         body: {
           email: body.email,
-          password: body.password,
           personal_name: body.personal_name,
           org_name: body.org_name,
           address: body.address || null,

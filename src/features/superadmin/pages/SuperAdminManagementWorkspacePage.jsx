@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Users } from 'lucide-react';
+import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Trash2, Users } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -10,7 +10,7 @@ import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useGetOrganizationDetailQuery, useListOrganizationsQuery } from '../api.js';
+import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery } from '../api.js';
 import { ManagedUsersModal } from '../components/OrganizationsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
@@ -111,8 +111,11 @@ function AdminDetailsList({ query }) {
 
 function AdminDetailCard({ organization }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [usersOpen, setUsersOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
+  const [deleteAdmin, { isLoading: isDeleting }] = useDeleteManagedUserMutation();
   const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
   const detailQuery = useGetOrganizationDetailQuery(adminId, { skip: adminId == null });
   const response = detailQuery.data?.data ?? detailQuery.data ?? {};
@@ -124,6 +127,17 @@ function AdminDetailCard({ organization }) {
   const address = detail.address || detail.org_address || detail.organization_address || detail.organization?.address || detail.admin?.address || organization.address;
   const userCount = detail.user_count ?? detail.total_users ?? detail.users_count ?? detail.metrics?.users ?? organization.user_count ?? organization.total_users;
   const postCount = detail.post_count ?? detail.total_posts ?? detail.posts_count ?? detail.metrics?.posts ?? organization.post_count ?? organization.total_posts;
+
+  const handleDeleteAdmin = async () => {
+    if (adminId == null || isDeleting) return;
+    setDeleteError('');
+    try {
+      await deleteAdmin(adminId).unwrap();
+      setDetailsOpen(false);
+    } catch (error) {
+      setDeleteError(error?.data?.detail || error?.error || 'Could not delete this admin. Please try again.');
+    }
+  };
 
   return (
     <article className="grid items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-indigo-200 hover:shadow-md lg:grid-cols-[minmax(210px,1.1fr)_minmax(0,3fr)_auto]">
@@ -155,9 +169,22 @@ function AdminDetailCard({ organization }) {
         onClose={() => setDetailsOpen(false)}
         title="Admin details"
         panelClassName="max-w-xl"
-        footer={<Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)}>Close</Button>}
+        footer={<div className="flex w-full items-center justify-between gap-3">
+          <Button variant="danger" size="sm" onClick={() => { setDeleteError(''); setConfirmDelete(true); }} disabled={isDeleting}>
+            <Trash2 size={14} /> Delete admin
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)} disabled={isDeleting}>Close</Button>
+        </div>}
       >
         <div className="space-y-3">
+          {deleteError && <Alert tone="danger" title="Could not delete admin">{deleteError}</Alert>}
+          {confirmDelete && <Alert tone="danger" title="Delete this admin?">
+            <p>This removes the admin account and its organization access. This action cannot be undone.</p>
+            <div className="mt-3 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(false)} disabled={isDeleting}>Cancel</Button>
+              <Button variant="danger" size="sm" onClick={handleDeleteAdmin} loading={isDeleting} disabled={isDeleting}>Confirm delete</Button>
+            </div>
+          </Alert>}
           <div className="flex items-center gap-3 rounded-xl bg-indigo-50/70 p-3">
             <AdminAvatar image={profileImage} name={name} rounded="rounded-lg" />
             <div className="min-w-0">

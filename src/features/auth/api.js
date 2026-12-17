@@ -18,6 +18,10 @@ export const authApi = apiClient.injectEndpoints({
       }),
     }),
 
+    verifyOnboardingOtp: b.mutation({
+      query: (body) => ({ url: '/auth/onboarding/verify-otp', method: 'POST', body }),
+    }),
+
     register: b.mutation({
       query: (body) => ({
         url: '/auth/register',
