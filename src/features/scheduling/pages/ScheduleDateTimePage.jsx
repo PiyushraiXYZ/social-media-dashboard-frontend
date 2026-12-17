@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
@@ -34,11 +35,19 @@ function toLocalDateTimeValue(value) {
 export function ScheduleDateTimePage() {
   const { postId } = useParams();
   const navigate = useNavigate();
+  const currentUser = useSelector((state) => state.auth?.user);
   const [scheduledAt, setScheduledAt] = useState(defaultScheduleValue);
   const [errorMessage, setErrorMessage] = useState('');
   const { data, isLoading, isError, error } = useGetPostQuery(postId, { skip: !postId });
   const [submitPost, { isLoading: isSubmitting }] = useSubmitPostForApprovalMutation();
   const post = data?.post || data?.data || data;
+  const postOwnerId = post?.user_id ?? post?.owner_id ?? post?.author_id;
+  const postCreatorRole = String(post?.creator_role || post?.creator?.role || post?.created_by?.role || '').toLowerCase();
+  const isAdminCreator = postCreatorRole
+    ? postCreatorRole === 'admin'
+    : String(currentUser?.role || '').toLowerCase() === 'admin'
+      && postOwnerId != null
+      && String(postOwnerId) === String(currentUser?.id);
   const scheduledDate = useMemo(() => new Date(scheduledAt), [scheduledAt]);
   const isSavingSchedule = isSubmitting;
 
@@ -76,7 +85,7 @@ export function ScheduleDateTimePage() {
     <PageHeader
       eyebrow="Scheduling · Date and time"
       title="Schedule this post."
-      subtitle={`Post #${post.id || postId} · Choose a future time. An admin must approve it before publication.`}
+      subtitle={`Post #${post.id || postId} · Choose a future publication time.${isAdminCreator ? '' : ' An admin must approve it first.'}`}
     />
     <Card title="Schedule publication" className="mt-4">
       {errorMessage && <div className="mb-4"><Alert tone="danger" title="Could not schedule post">{errorMessage}</Alert></div>}
@@ -93,7 +102,7 @@ export function ScheduleDateTimePage() {
       <p className="mt-3 text-sm text-slate-500">Time is shown in your device timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'}).</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" disabled={isSavingSchedule} onClick={() => navigate(PATHS.postEditor(postId))}>Cancel</Button>
-        <Button loading={isSavingSchedule} disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? 'Submitting…' : 'Submit for admin approval'}</Button>
+        <Button loading={isSavingSchedule} disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? (isAdminCreator ? 'Scheduling…' : 'Submitting…') : (isAdminCreator ? 'Schedule post' : 'Submit for admin approval')}</Button>
       </div>
     </Card>
   </>;

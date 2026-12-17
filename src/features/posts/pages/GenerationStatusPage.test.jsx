@@ -8,12 +8,12 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import postsReducer, { setGeneration } from '../postsSlice.js';
 import { apiClient } from '../../../lib/apiClient.js';
 
-const mocks = vi.hoisted(() => ({ statusResponse: null, post: null, fetchStatus: vi.fn(), updatePost: vi.fn(), generatePost: vi.fn(), publishPost: vi.fn() }));
+const mocks = vi.hoisted(() => ({ statusResponse: null, post: null, fetchStatus: vi.fn(), updatePost: vi.fn(), generatePost: vi.fn(), publishPost: vi.fn(), submitPost: vi.fn() }));
 
 vi.mock('../api.js', () => ({
   useLazyGetGenerateStatusQuery: () => [mocks.fetchStatus],
   useGetPostQuery: () => ({ data: mocks.post || { id: 86, content_text: 'saved caption', platforms: ['linkedin'], status: 'draft' } }),
-  useSubmitPostForApprovalMutation: () => [vi.fn(), { isLoading: false }],
+  useSubmitPostForApprovalMutation: () => [mocks.submitPost, { isLoading: false }],
   useUpdatePostMutation: () => [mocks.updatePost, { isLoading: false }],
   useGeneratePostMutation: () => [mocks.generatePost, { isLoading: false }],
 }));
@@ -27,9 +27,13 @@ import { PostEditorPage } from './PostEditorPage.jsx';
 import { PublishConfirmPage } from '../../publication/pages/PublishConfirmPage.jsx';
 import { ActivityDetailPage } from '../../publication/pages/ActivityDetailPage.jsx';
 
-function setup(initialEntry = '/posts/generation/task-1') {
+function setup(initialEntry = '/posts/generation/task-1', user = { id: 7, role: 'user' }) {
   const store = configureStore({
-    reducer: { posts: postsReducer, [apiClient.reducerPath]: apiClient.reducer },
+    reducer: {
+      posts: postsReducer,
+      auth: (state = { user: undefined }) => state,
+      [apiClient.reducerPath]: apiClient.reducer,
+    },
     middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(apiClient.middleware),
   });
   store.dispatch(setGeneration({
@@ -84,6 +88,8 @@ describe('generated caption handoff', () => {
     mocks.generatePost.mockImplementation(() => ({ unwrap: () => Promise.resolve({ task_id: 'task-retry' }) }));
     mocks.publishPost.mockReset();
     mocks.publishPost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
+    mocks.submitPost.mockReset();
+    mocks.submitPost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
     vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
@@ -411,8 +417,9 @@ describe('generated caption handoff', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish now' }));
     await waitFor(() => expect(document.querySelector('p.whitespace-pre-wrap')?.textContent).toBe(regeneratedCaption));
     expect(screen.getByRole('img', { name: 'Publication media' })).toHaveAttribute('src', 'https://example.com/new-image.png');
-    fireEvent.click(screen.getByRole('button', { name: 'Publish to 1 channel' }));
-    await waitFor(() => expect(mocks.publishPost).toHaveBeenCalledWith('86'));
+    fireEvent.click(screen.getByRole('button', { name: 'Submit for admin approval' }));
+    await waitFor(() => expect(mocks.submitPost).toHaveBeenCalledWith(expect.objectContaining({ id: '86' })));
+    expect(mocks.publishPost).not.toHaveBeenCalled();
     expect(mocks.generatePost).toHaveBeenCalledTimes(1);
     expect(mocks.updatePost).toHaveBeenCalledTimes(2);
     expect(mocks.updatePost).toHaveBeenLastCalledWith({
@@ -502,5 +509,53 @@ describe('generated caption handoff', () => {
 
     expect(await screen.findByText('The post cannot be regenerated.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Regenerate post' })).toBeInTheDocument();
+  });
+});
+
+describe('publish now creator routing', () => {
+  beforeEach(() => {
+    mocks.post = {
+      id: 86,
+      user_id: 7,
+      creator_role: 'admin',
+      content_text: 'A post created by an admin',
+      platforms: ['linkedin'],
+      status: 'draft',
+    };
+    mocks.publishPost.mockReset();
+    mocks.publishPost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
+    mocks.submitPost.mockReset();
+    mocks.submitPost.mockImplementation(() => ({ unwrap: () => Promise.resolve({}) }));
+  });
+
+  afterEach(cleanup);
+
+  it('publishes an admin-created post immediately without an approval prompt', async () => {
+    setup('/publish/86/confirm', { id: 7, role: 'admin', admin_id: 9 });
+
+    expect(screen.getByRole('button', { name: /publish now/i })).toBeInTheDocument();
+    expect(screen.queryByText(/admin must approve/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /publish now/i }));
+
+    await waitFor(() => expect(mocks.publishPost).toHaveBeenCalledWith('86'));
+    expect(mocks.submitPost).not.toHaveBeenCalled();
+  });
+
+  it('keeps approval submission for regular-user posts assigned to an admin', async () => {
+    mocks.post = { ...mocks.post, creator_role: 'user' };
+    setup('/publish/86/confirm', { id: 7, role: 'user', admin_id: 9 });
+
+    expect(screen.getByRole('button', { name: /submit for admin approval/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /submit for admin approval/i }));
+
+    await waitFor(() => expect(mocks.submitPost).toHaveBeenCalledWith(expect.objectContaining({ id: '86' })));
+    expect(mocks.publishPost).not.toHaveBeenCalled();
+  });
+
+  it('uses the post creator role when an admin views a regular-user post', () => {
+    mocks.post = { ...mocks.post, user_id: 7, creator_role: 'user' };
+    setup('/publish/86/confirm', { id: 9, role: 'admin' });
+
+    expect(screen.getByRole('button', { name: /submit for admin approval/i })).toBeInTheDocument();
   });
 });

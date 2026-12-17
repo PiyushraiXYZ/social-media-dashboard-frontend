@@ -40,6 +40,7 @@ export function ScheduleConfirmationPage() {
   const navigate = useNavigate();
   const { data, isLoading, isError, error } = useGetPostQuery(postId, { skip: !postId });
   const post = data?.post || data?.data || data;
+  const isApproved = String(post?.status || '').toLowerCase() === 'approved';
   const scheduledAt = location.state?.scheduledAt || post?.scheduled_at;
   const postTitle = post ? getPostDisplayTitle(post) : '';
   const caption = post?.content_text || post?.caption || '';
@@ -57,8 +58,10 @@ export function ScheduleConfirmationPage() {
   return <>
     <PageHeader
       eyebrow="Schedule confirmed"
-      title="Submitted for admin approval"
-      subtitle={scheduledAt ? `If approved, it will publish ${formatPublishTime(scheduledAt)}` : 'Your post is awaiting admin approval.'}
+      title={isApproved ? 'Your post is scheduled' : 'Submitted for admin approval'}
+      subtitle={scheduledAt
+        ? isApproved ? `Approved to publish ${formatPublishTime(scheduledAt)}` : `If approved, it will publish ${formatPublishTime(scheduledAt)}`
+        : isApproved ? 'Your post is approved and will publish shortly.' : 'Your post is awaiting admin approval.'}
     />
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <Card title={hasSeparateTitle ? postTitle : 'Post preview'}>

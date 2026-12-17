@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -12,6 +13,8 @@ import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIc
 
 import { useGetPostQuery } from '../../posts/api.js';
 import { useSubmitPostForApprovalMutation } from '../../posts/api.js';
+import { usePublishPostMutation } from '../api.js';
+import { isPostOwnedByUser } from '../../posts/postOwnership.js';
 
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
@@ -122,6 +125,7 @@ export function PublishConfirmPage() {
   const { postId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const currentUser = useSelector((state) => state.auth?.user);
 
   const [serverError, setServerError] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -143,15 +147,27 @@ export function PublishConfirmPage() {
   } = useGetPostQuery(postId);
 
   const [submitPost, { isLoading: publishing }] = useSubmitPostForApprovalMutation();
+  const [publishNow, { isLoading: publishingNow }] = usePublishPostMutation();
+  const isPublishing = publishing || publishingNow;
+  const postCreatorRole = String(post?.creator_role || post?.creator?.role || post?.created_by?.role || '').toLowerCase();
+  const isAdminCreator = postCreatorRole
+    ? postCreatorRole === 'admin'
+    : String(currentUser?.role || '').toLowerCase() === 'admin'
+      && isPostOwnedByUser(post, currentUser);
 
   const handlePublish = async () => {
     setServerError('');
 
     try {
-      await submitPost({ id: postId, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }).unwrap();
-      setSubmitted(true);
+      if (isAdminCreator) {
+        await publishNow(postId).unwrap();
+        navigate(`/publish/${postId}/progress`, { replace: true });
+      } else {
+        await submitPost({ id: postId, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }).unwrap();
+        setSubmitted(true);
+      }
     } catch (err) {
-      let message = 'Could not submit this post for admin approval.';
+      let message = isAdminCreator ? 'Could not publish this post.' : 'Could not submit this post for admin approval.';
 
       if (err?.data?.detail) {
         message = Array.isArray(err.data.detail)
@@ -286,13 +302,13 @@ export function PublishConfirmPage() {
 
       {serverError && (
         <div className="animate-in fade-in duration-200">
-          <Alert tone="danger" title="Could not submit post">
+          <Alert tone="danger" title={isAdminCreator ? 'Could not publish post' : 'Could not submit post'}>
             {serverError}
           </Alert>
         </div>
       )}
 
-      {submitted && (
+      {submitted && !isAdminCreator && (
         <Alert tone="success" title="Submitted for admin approval">
           This post will publish as soon as an admin approves it.
         </Alert>
@@ -513,20 +529,20 @@ export function PublishConfirmPage() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    {alreadyPublished ? 'This post is already published' : submitted ? 'Awaiting admin approval' : 'Ready to submit?'}
+                    {alreadyPublished ? 'This post is already published' : submitted ? 'Awaiting admin approval' : isAdminCreator ? 'Ready to publish now?' : 'Ready to submit?'}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {alreadyPublished ? 'Publishing is complete.' : submitted ? 'An admin will review this post before it goes live.' : 'An admin must approve this post before it goes live.'}
+                    {alreadyPublished ? 'Publishing is complete.' : submitted ? 'An admin will review this post before it goes live.' : isAdminCreator ? 'This admin-created post will publish immediately.' : 'An admin must approve this post before it goes live.'}
                   </p>
                 </div>
               </div>
 
               {!alreadyPublished && !submitted && <Button
                 onClick={handlePublish}
-                loading={publishing}
-                disabled={publishing || platforms.length === 0}
+                loading={isPublishing}
+                disabled={isPublishing || platforms.length === 0}
               >
-                {publishing ? (
+                {isPublishing ? (
                   <>
                     <LoaderCircle
                       size={15}
@@ -537,7 +553,7 @@ export function PublishConfirmPage() {
                 ) : (
                   <>
                     <Send size={15} className="mr-2" />
-                    'Submit for admin approval'
+                    {isAdminCreator ? 'Publish now' : 'Submit for admin approval'}
                   </>
                 )}
               </Button>}
@@ -545,13 +561,13 @@ export function PublishConfirmPage() {
               <Button
                 variant="ghost"
                 onClick={cancelPublishing}
-                disabled={publishing}
+                disabled={isPublishing}
               >
                 <ArrowLeft size={15} className="mr-2" />
                 Back to posts
               </Button>
 
-              {!alreadyPublished && <p className="text-center text-[11px] leading-5 text-slate-400">
+              {!alreadyPublished && !isAdminCreator && <p className="text-center text-[11px] leading-5 text-slate-400">
                 After approval, this post will publish immediately.
               </p>}
             </div>
@@ -566,7 +582,9 @@ export function PublishConfirmPage() {
             />
 
             <p className="text-xs leading-5 text-emerald-800">
-              Your post will be sent to the selected social channels after admin approval.
+              {isAdminCreator
+                ? 'This post was created by an admin and will publish immediately after confirmation.'
+                : 'Your post will be sent to the selected social channels after admin approval.'}
             </p>
           </div>
         </div>

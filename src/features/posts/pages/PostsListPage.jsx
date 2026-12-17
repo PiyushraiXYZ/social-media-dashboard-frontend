@@ -44,7 +44,6 @@ const FILTERS = [
   { value: '', label: 'All posts' },
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'awaiting_admin_approval', label: 'Awaiting admin approval' },
-  { value: 'approval', label: 'Awaiting admin approval' },
   { value: 'posted', label: 'Published' },
   { value: 'failed', label: 'Failed' },
   { value: 'expired', label: 'Expired' },

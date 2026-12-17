@@ -25,7 +25,6 @@ import {
   useGeneratePostMutation,
   useUploadPostMediaMutation,
   useCreatePostMutation,
-  useSubmitPostForApprovalMutation,
 } from '../api.js';
 
 import { setGeneration } from '../postsSlice.js';
@@ -106,6 +105,8 @@ export function CreatePostPage() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const activeBrand = useSelector(selectActiveBrand);
+  const currentUser = useSelector((state) => state.auth.user);
+  const isAdminCreator = String(currentUser?.role || '').toLowerCase() === 'admin';
 
   const [mode, setMode] = useState('ai');
 
@@ -159,9 +160,7 @@ export function CreatePostPage() {
 
   const [createPost, { isLoading: creating }] =
     useCreatePostMutation();
-  const [submitPostForApproval, { isLoading: submitting }] = useSubmitPostForApprovalMutation();
-
-  const isBusy = generating || creating || submitting || isUploading;
+  const isBusy = generating || creating || isUploading;
 
   // Account list
   const accounts = useMemo(() => {
@@ -337,6 +336,7 @@ export function CreatePostPage() {
       ...requestBody,
       direction: direction.trim(),
       publishMode,
+      creatorRole: currentUser?.role,
       scheduledAt: publishMode === 'later' ? scheduledAtISO : null,
       timezone: DEVICE_TIMEZONE,
     };
@@ -525,33 +525,23 @@ export function CreatePostPage() {
         });
       }
 
-      const postIds = createdPosts
-        .map((post) => post?.post_id ?? post?.id)
-        .filter((id) => id != null);
-      await Promise.all(postIds.map((id) => submitPostForApproval({
-        id,
-        scheduled_at: createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.scheduled_at
-          || createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.scheduled_for
-          || createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.start_date
-          || scheduledAtISO,
-        timezone: DEVICE_TIMEZONE,
-      }).unwrap()));
-
       if (recurrenceType !== 'ONE_TIME') {
         setCreateSuccess(
-          'Post submitted for admin approval. Approved posts will publish on their scheduled dates.'
+          isAdminCreator
+            ? 'Your posts are scheduled and approved. They will publish on their scheduled dates.'
+            : 'Your posts have been submitted for admin approval and will publish on their scheduled dates after approval.'
         );
       } else if (firstPostId) {
         navigate(PATHS.posts, {
           replace: true,
-          state: { filter: 'awaiting_admin_approval' },
+          state: { filter: isAdminCreator ? 'scheduled' : 'awaiting_admin_approval' },
         });
       } else {
         navigate(PATHS.posts, { replace: true });
       }
     } catch (error) {
       let message = postWasCreated
-        ? 'Post created, but it could not be submitted for admin approval. Please try again from your posts list.'
+        ? 'Post created, but could not be scheduled. Please try again from your posts list.'
         : 'Failed to create post.';
 
       if (error?.data?.detail) {

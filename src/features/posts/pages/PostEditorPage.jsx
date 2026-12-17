@@ -584,6 +584,7 @@ export function PostEditorPage() {
         request: {
           ...request,
           existingPostId: Number(post?.id || postId),
+          creatorRole: currentUser?.role,
           originalTitle:
             suppliedTitle.trim()
             || getOriginalGenerationTitle(postId, post, location),

@@ -144,6 +144,7 @@ export function GenerationStatusPage() {
   const dispatch = useDispatch();
 
   const gen = useSelector((s) => s.posts.generation);
+  const currentUser = useSelector((s) => s.auth?.user);
 
   const activeBrand = useSelector(
     (s) => s.brands?.activeBrand || null
@@ -311,6 +312,16 @@ export function GenerationStatusPage() {
     savedPostResponse;
   const savedPostStatus = String(savedPost?.status || '').toLowerCase();
   const isPostPublished = ['posted', 'published', 'publication_success'].includes(savedPostStatus);
+  const postCreatorRole = String(
+    savedPost?.creator_role || savedPost?.creator?.role || savedPost?.created_by?.role || ''
+  ).toLowerCase();
+  const postOwnerId = savedPost?.user_id ?? savedPost?.owner_id ?? savedPost?.author_id;
+  const isAdminCreator = postCreatorRole
+    ? postCreatorRole === 'admin'
+    : String(gen.request?.creatorRole || '').toLowerCase() === 'admin'
+      || (String(currentUser?.role || '').toLowerCase() === 'admin'
+        && postOwnerId != null
+        && String(postOwnerId) === String(currentUser?.id));
 
   // ==========================================
   // RETURN TO EDITOR
@@ -826,13 +837,15 @@ export function GenerationStatusPage() {
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
                         {submitSuccess
-                          ? 'Awaiting admin approval'
+                          ? isAdminCreator ? 'Scheduled and approved' : 'Awaiting admin approval'
                           : 'Review your scheduled post'}
                       </p>
 
                       <p className="mt-1 text-xs leading-5 text-slate-600">
                         {submitSuccess
-                          ? `The post was submitted for admin approval. If approved, it will publish ${fmtLocal(scheduledAt)}.`
+                          ? isAdminCreator
+                            ? `Your post is approved and will publish ${fmtLocal(scheduledAt)}.`
+                            : `The post was submitted for admin approval. If approved, it will publish ${fmtLocal(scheduledAt)}.`
                           : `The post is still a draft until you confirm its schedule for ${fmtLocal(scheduledAt)}.`}
                       </p>
                     </div>
@@ -1031,7 +1044,7 @@ export function GenerationStatusPage() {
                         onClick={() => setConfirmSchedule(true)}
                       >
                         <CalendarClock size={15} className="mr-2" />
-                        Submit for admin approval
+                        {isAdminCreator ? 'Schedule post' : 'Submit for admin approval'}
                       </Button>
                     )}
 
@@ -1260,7 +1273,7 @@ export function GenerationStatusPage() {
       <Modal
         open={confirmSchedule}
         onClose={() => !isSubmitting && setConfirmSchedule(false)}
-        title="Submit for admin approval?"
+        title={isAdminCreator ? 'Schedule this post?' : 'Submit for admin approval?'}
         footer={
           <>
             <Button
@@ -1276,7 +1289,7 @@ export function GenerationStatusPage() {
               disabled={isSubmitting}
               onClick={handleScheduleSubmit}
             >
-              {isSubmitting ? 'Submitting…' : 'Submit post'}
+              {isSubmitting ? (isAdminCreator ? 'Scheduling…' : 'Submitting…') : (isAdminCreator ? 'Schedule post' : 'Submit post')}
             </Button>
           </>
         }
@@ -1301,7 +1314,9 @@ export function GenerationStatusPage() {
           </div>
 
           <p className="text-sm leading-6 text-slate-600">
-            An admin will review this post. If approved, it will publish at the selected time.
+            {isAdminCreator
+              ? 'This admin-created post will be approved and published at the selected time.'
+              : 'An admin will review this post. If approved, it will publish at the selected time.'}
           </p>
         </div>
       </Modal>
