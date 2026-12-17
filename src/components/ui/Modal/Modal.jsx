@@ -1,4 +1,5 @@
 import { useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 
 export function Modal({ open, onClose, title, children, footer, panelClassName = '', contentClassName = '' }) {
   const titleId = useId();
@@ -9,7 +10,7 @@ export function Modal({ open, onClose, title, children, footer, panelClassName =
   }, [open, onClose]);
 
   if (!open) return null;
-  return (
+  return createPortal((
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain p-3 sm:p-4">
       <div className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={`relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full min-h-0 flex-col overflow-hidden rounded-xl bg-white shadow-xl sm:max-h-[calc(100dvh-2rem)] ${panelClassName || 'max-w-lg'}`}>
@@ -20,5 +21,5 @@ export function Modal({ open, onClose, title, children, footer, panelClassName =
         {footer && <footer className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-4 py-3 sm:px-5">{footer}</footer>}
       </div>
     </div>
-  );
+  ), document.body);
 }

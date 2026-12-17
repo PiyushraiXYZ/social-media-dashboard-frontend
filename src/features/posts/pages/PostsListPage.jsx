@@ -23,6 +23,7 @@ import { Table } from '../../../components/ui/Table/Table.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
+import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 
 import {
   useGetPostQuery,
@@ -483,6 +484,8 @@ function PostsListContent({ role, user }) {
   const [filter, setFilter] = useState(location.state?.filter || '');
   const [platformFilter, setPlatformFilter] = useState('all');
   const [selectedPostId, setSelectedPostId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   // Stores the latest local pause/resume state by template ID.
   const [automationStates, setAutomationStates] = useState({});
@@ -620,20 +623,16 @@ function PostsListContent({ role, user }) {
     }
   };
 
-  const handleDelete = async post => {
-    const confirmed = window.confirm(
-      'Are you sure you want to delete this post? This action cannot be undone.'
-    );
-
-    if (!confirmed) return;
-
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteError('');
     try {
-      await deletePost(post.id).unwrap();
+      await deletePost(deleteTarget.id).unwrap();
+      setDeleteTarget(null);
       await refetch();
     } catch (err) {
       console.error('Post deletion failed:', err);
-
-      window.alert(
+      setDeleteError(
         err?.data?.detail ||
         err?.data?.message ||
         'Unable to delete post. Please try again.'
@@ -783,7 +782,7 @@ function PostsListContent({ role, user }) {
                 ? navigate(PATHS.adminPostView(row.id), { state: { post: row, from: 'posts' } })
                 : navigate(PATHS.postEditor(row.id))}
               onAutomation={() => handleAutomation(row)}
-              onDelete={() => handleDelete(row)}
+              onDelete={() => { setDeleteError(''); setDeleteTarget(row); }}
             />
           </div>
         );
@@ -1174,6 +1173,55 @@ function PostsListContent({ role, user }) {
           }
         }
       `}</style>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (isDeleting) return;
+          setDeleteTarget(null);
+          setDeleteError('');
+        }}
+        title="Delete post?"
+        panelClassName="max-w-sm rounded-2xl"
+        contentClassName="space-y-3 !px-4 !py-4 sm:!px-4 sm:!py-4"
+        footer={(
+          <>
+            <Button
+              variant="ghost"
+              disabled={isDeleting}
+              onClick={() => { setDeleteTarget(null); setDeleteError(''); }}
+              className="!rounded-lg !px-3 !py-2 !text-sm"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={isDeleting}
+              disabled={isDeleting}
+              onClick={handleDelete}
+              className="!rounded-lg !bg-rose-600 !px-3 !py-2 !text-sm hover:!bg-rose-700"
+            >
+              {isDeleting ? 'Deleting…' : 'Delete post'}
+            </Button>
+          </>
+        )}
+      >
+        <div className="flex items-start gap-3">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+            <Trash2 size={16} aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {deleteTarget ? getPostDisplayTitle(deleteTarget) : 'Selected post'}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-slate-500">
+              This post will be permanently deleted. This action can’t be undone.
+            </p>
+          </div>
+        </div>
+        {deleteError && <Alert tone="danger" title="Could not delete post">{deleteError}</Alert>}
+      </Modal>
+
     </div>
   );
 }
