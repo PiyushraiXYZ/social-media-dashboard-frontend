@@ -18,7 +18,7 @@ import { ChevronDown, CirclePlus, Send } from 'lucide-react';
 
 const PERSONAS = [
   { value: 'Influencer / Creator', label: 'Influencer / Creator', emoji: '🎥' },
-  { value: 'HR Professional', label: 'User Professional', emoji: '👥' },
+  { value: 'HR Professional', label: 'HR Professional', emoji: '👥' },
   { value: 'Founder / CEO', label: 'Founder / CEO', emoji: '🚀' },
   { value: 'Marketer', label: 'Marketer', emoji: '📣' },
   { value: 'Professional', label: 'Professional', emoji: '💼' },

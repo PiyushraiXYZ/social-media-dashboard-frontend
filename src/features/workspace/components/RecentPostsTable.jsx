@@ -19,10 +19,11 @@ function normalizeStatus(status) {
 function formatStatus(status) {
   const normalized = normalizeStatus(status);
   const labels = {
-    awaiting_hr_approval: 'User review',
-    pending_hr_approval: 'User review',
-    awaiting_admin_approval: 'Admin review',
-    pending_admin_approval: 'Admin review',
+    awaiting_hr_approval: 'Awaiting admin approval',
+    pending_hr_approval: 'Awaiting admin approval',
+    awaiting_admin_approval: 'Awaiting admin approval',
+    pending_admin_approval: 'Awaiting admin approval',
+    rejected: 'Rejected',
     posted: 'Published',
     publication_success: 'Published',
     failed: 'Failed',

@@ -10,7 +10,7 @@ export function OnboardingChecklist() {
         <li className="flex items-start justify-between gap-4">
           <div>
             <div className="font-medium text-slate-800">Create your first draft</div>
-            <div className="text-xs text-slate-500">Use AI or a manual draft. Approve now or plan ahead.</div>
+            <div className="text-xs text-slate-500">Create a draft, then submit it for admin approval to publish now or on a schedule.</div>
           </div>
           <Link to={PATHS.createPost} className="btn-primary">Create draft</Link>
         </li>

@@ -43,9 +43,8 @@ import { AllPostsTable } from '../../superadmin/components/AllPostsTable.jsx';
 const FILTERS = [
   { value: '', label: 'All posts' },
   { value: 'scheduled', label: 'Scheduled' },
-  { value: 'awaiting_hr_approval', label: 'Needs your review' },
-  { value: 'awaiting_admin_approval', label: 'Needs admin review' },
-  { value: 'approval', label: 'Awaiting approval' },
+  { value: 'awaiting_admin_approval', label: 'Awaiting admin approval' },
+  { value: 'approval', label: 'Awaiting admin approval' },
   { value: 'posted', label: 'Published' },
   { value: 'failed', label: 'Failed' },
   { value: 'expired', label: 'Expired' },
@@ -62,14 +61,14 @@ const PLATFORMS = [
 const FILTER_STATUSES = {
   scheduled: new Set(['scheduled', 'approved']),
 
-  awaiting_hr_approval: new Set([
+  awaiting_admin_approval: new Set([
     'awaiting_hr_approval',
     'pending_hr_approval',
     'hr_approval_pending',
     'awaiting_hr',
-  ]),
-
-  awaiting_admin_approval: new Set([
+    'awaiting_approval',
+    'pending_approval',
+    'pending',
     'awaiting_admin_approval',
     'pending_admin_approval',
     'admin_approval_pending',
@@ -85,6 +84,9 @@ const FILTER_STATUSES = {
     'pending_admin_approval',
     'admin_approval_pending',
     'awaiting_admin',
+    'awaiting_approval',
+    'pending_approval',
+    'pending',
   ]),
 
   posted: new Set(['posted', 'published', 'publication_success']),
@@ -103,10 +105,10 @@ function normalizeStatus(status) {
 function formatStatusLabel(status) {
   const normalized = normalizeStatus(status);
 
-  if (FILTER_STATUSES.awaiting_hr_approval.has(normalized)) return 'User review';
-  if (FILTER_STATUSES.awaiting_admin_approval.has(normalized)) return 'Admin review';
+  if (FILTER_STATUSES.awaiting_admin_approval.has(normalized)) return 'Awaiting admin approval';
   if (FILTER_STATUSES.posted.has(normalized)) return 'Published';
   if (FILTER_STATUSES.failed.has(normalized)) return 'Failed';
+  if (normalized === 'rejected') return 'Rejected';
   if (FILTER_STATUSES.expired.has(normalized)) return 'Expired';
   if (FILTER_STATUSES.scheduled.has(normalized)) return 'Scheduled';
   if (normalized === 'draft') return 'Draft';
@@ -173,7 +175,7 @@ function getRejectionReasons(post) {
 
   if (hrReason) {
     reasons.push({
-      label: 'Your review',
+      label: 'Admin approval',
       text: hrReason.trim(),
     });
   }
@@ -199,9 +201,9 @@ function getRejectionReasons(post) {
 
     reasons.push({
       label: stage.includes('admin')
-        ? 'Admin review'
+        ? 'Admin approval'
         : stage.includes('hr')
-          ? 'Your review'
+          ? 'Admin approval'
           : 'Review reason',
       text: generalReason.trim(),
     });

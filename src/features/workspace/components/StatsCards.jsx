@@ -11,7 +11,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { PATHS } from '../../../routes/routePaths.js';
 
-export function StatsCards({ stats, showPendingReview = false, pendingReviewCount, isAdmin = false }) {
+export function StatsCards({ stats, isAdmin = false }) {
   const navigate = useNavigate();
 
   const items = [
@@ -76,21 +76,6 @@ export function StatsCards({ stats, showPendingReview = false, pendingReviewCoun
       iconBg: 'bg-amber-100',
       border: 'hover:border-amber-300',
       glow: 'group-hover:shadow-amber-100',
-      path: PATHS.approval,
-    });
-  }
-
-  if (showPendingReview) {
-    items.push({
-      label: 'Pending Review',
-      value: pendingReviewCount,
-      hint: 'Waiting for your review',
-      icon: ShieldCheck,
-      gradient: 'from-sky-100/80 to-blue-50',
-      iconColor: 'text-sky-600',
-      iconBg: 'bg-sky-100',
-      border: 'hover:border-sky-300',
-      glow: 'group-hover:shadow-sky-100',
       path: PATHS.approval,
     });
   }

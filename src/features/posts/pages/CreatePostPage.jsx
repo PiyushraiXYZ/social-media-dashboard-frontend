@@ -25,6 +25,7 @@ import {
   useGeneratePostMutation,
   useUploadPostMediaMutation,
   useCreatePostMutation,
+  useSubmitPostForApprovalMutation,
 } from '../api.js';
 
 import { setGeneration } from '../postsSlice.js';
@@ -158,8 +159,9 @@ export function CreatePostPage() {
 
   const [createPost, { isLoading: creating }] =
     useCreatePostMutation();
+  const [submitPostForApproval, { isLoading: submitting }] = useSubmitPostForApprovalMutation();
 
-  const isBusy = generating || creating || isUploading;
+  const isBusy = generating || creating || submitting || isUploading;
 
   // Account list
   const accounts = useMemo(() => {
@@ -496,10 +498,15 @@ export function CreatePostPage() {
         : {}),
     };
 
+    let postWasCreated = false;
     try {
       const response = await createPost(payload).unwrap();
+      postWasCreated = true;
 
-      const firstPostId = response?.upcoming_posts?.[0]?.post_id;
+      const createdPosts = Array.isArray(response?.upcoming_posts)
+        ? response.upcoming_posts
+        : response?.post ? [response.post] : response?.id ? [response] : [];
+      const firstPostId = createdPosts[0]?.post_id ?? createdPosts[0]?.id;
 
       if (manualTitle.trim()) {
         response?.upcoming_posts?.forEach((post) => {
@@ -518,19 +525,34 @@ export function CreatePostPage() {
         });
       }
 
+      const postIds = createdPosts
+        .map((post) => post?.post_id ?? post?.id)
+        .filter((id) => id != null);
+      await Promise.all(postIds.map((id) => submitPostForApproval({
+        id,
+        scheduled_at: createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.scheduled_at
+          || createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.scheduled_for
+          || createdPosts.find((post) => (post?.post_id ?? post?.id) === id)?.start_date
+          || scheduledAtISO,
+        timezone: DEVICE_TIMEZONE,
+      }).unwrap()));
+
       if (recurrenceType !== 'ONE_TIME') {
         setCreateSuccess(
-          'Recurring post automation created successfully.'
+          'Post submitted for admin approval. Approved posts will publish on their scheduled dates.'
         );
       } else if (firstPostId) {
-        navigate(`/posts/${firstPostId}/edit`, {
+        navigate(PATHS.posts, {
           replace: true,
+          state: { filter: 'awaiting_admin_approval' },
         });
       } else {
         navigate(PATHS.posts, { replace: true });
       }
     } catch (error) {
-      let message = 'Failed to create post.';
+      let message = postWasCreated
+        ? 'Post created, but it could not be submitted for admin approval. Please try again from your posts list.'
+        : 'Failed to create post.';
 
       if (error?.data?.detail) {
         message = Array.isArray(error.data.detail)

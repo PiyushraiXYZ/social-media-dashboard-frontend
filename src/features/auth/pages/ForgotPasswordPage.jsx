@@ -13,15 +13,17 @@ const fieldBase =
   'h-11 w-full rounded-xl border bg-white/80 pl-10 text-sm text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-blue-300 hover:bg-white focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15';
 
 const GENERIC_SUCCESS_MESSAGE =
-  'If an account exists for this email, you will receive a password reset link. Please check your registered email.';
+  'If an account exists for this email, we’ll email the next steps.';
 const ADMIN_APPROVAL_MESSAGE =
   'Your password reset request has been sent to the admin for approval. After approval, you will receive a reset link.';
 
 function getSuccessMessage(result, selectedRole) {
   const role = String(result?.role || result?.account_role || selectedRole || '').toLowerCase();
   const status = String(result?.status || result?.request_status || '').toLowerCase();
-  const isElevatedAccount = ['admin', 'superadmin', 'super_admin'].includes(role);
-  if (isElevatedAccount) return GENERIC_SUCCESS_MESSAGE;
+  // The admin confirmation stays neutral regardless of whether the email is registered.
+  if (selectedRole === 'admin') return GENERIC_SUCCESS_MESSAGE;
+  if (['superadmin', 'super_admin'].includes(role)) return GENERIC_SUCCESS_MESSAGE;
+  if (role === 'admin') return GENERIC_SUCCESS_MESSAGE;
 
   // Standard users always need admin approval for a password reset.
   if (['user', 'standard_user', 'standard-user'].includes(role)) return ADMIN_APPROVAL_MESSAGE;
@@ -57,11 +59,9 @@ export function ForgotPasswordPage() {
       // when the public endpoint returns only a generic response.
       setSuccessMessage(getSuccessMessage(result, selectedRole));
     } catch (error) {
-      setServerError(
-        error?.data?.detail ||
-          error?.error ||
-          'We could not process your request. Please try again.',
-      );
+      setServerError(selectedRole === 'admin'
+        ? 'We could not process your request. Please try again.'
+        : error?.data?.detail || error?.error || 'We could not process your request. Please try again.');
     }
   };
 
@@ -83,6 +83,11 @@ export function ForgotPasswordPage() {
             <p role="status" aria-live="polite" className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
               {successMessage}
             </p>
+            {selectedRole === 'admin' && (
+              <p className="text-sm leading-5 text-slate-600">
+                Admin password reset requests require superadmin approval. If approved, you’ll receive a separate password reset link by email.
+              </p>
+            )}
             <Link
               to={PATHS.login}
               className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-800"

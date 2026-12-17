@@ -26,8 +26,13 @@ function prettifyStatus(rawStatus) {
     cancelled: { label: 'Cancelled', tone: 'neutral' },
     skipped: { label: 'Skipped', tone: 'neutral' },
     draft: { label: 'Draft', tone: 'neutral' },
-    awaiting_hr_approval: { label: 'User Approval', tone: 'warning' },
-    awaiting_admin_approval: { label: 'Admin Approval', tone: 'warning' },
+    awaiting_hr_approval: { label: 'Awaiting admin approval', tone: 'warning' },
+    pending_hr_approval: { label: 'Awaiting admin approval', tone: 'warning' },
+    hr_approval_pending: { label: 'Awaiting admin approval', tone: 'warning' },
+    awaiting_admin_approval: { label: 'Awaiting admin approval', tone: 'warning' },
+    pending_admin_approval: { label: 'Awaiting admin approval', tone: 'warning' },
+    admin_approval_pending: { label: 'Awaiting admin approval', tone: 'warning' },
+    rejected: { label: 'Rejected', tone: 'danger' },
     posting: { label: 'Publishing', tone: 'progress' },
   };
   return map[rawStatus] || { label: rawStatus || 'Draft', tone: 'neutral' };

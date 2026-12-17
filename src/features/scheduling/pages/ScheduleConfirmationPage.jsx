@@ -25,8 +25,9 @@ function formatPlatformName(platform) {
 
 function formatReviewStatus(status) {
   const value = String(status || '').toLowerCase().replace(/[\s-]+/g, '_');
-  if (value.includes('hr') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting User review';
-  if (value.includes('admin') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting admin review';
+  if (value.includes('admin') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting admin approval';
+  if (value.includes('hr') && (value.includes('awaiting') || value.includes('pending'))) return 'Awaiting admin approval';
+  if (['awaiting_approval', 'pending_approval', 'pending'].includes(value)) return 'Awaiting admin approval';
   if (['scheduled', 'approved'].includes(value)) return 'Scheduled';
   if (['posted', 'published', 'publication_success'].includes(value)) return 'Published';
   if (value === 'failed') return 'Needs attention';
@@ -56,8 +57,8 @@ export function ScheduleConfirmationPage() {
   return <>
     <PageHeader
       eyebrow="Schedule confirmed"
-      title="Your post is scheduled"
-      subtitle={scheduledAt ? `Set to publish ${formatPublishTime(scheduledAt)}` : 'Your post has been added to the publishing calendar.'}
+      title="Submitted for admin approval"
+      subtitle={scheduledAt ? `If approved, it will publish ${formatPublishTime(scheduledAt)}` : 'Your post is awaiting admin approval.'}
     />
     <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <Card title={hasSeparateTitle ? postTitle : 'Post preview'}>
@@ -71,7 +72,7 @@ export function ScheduleConfirmationPage() {
           {reviewStatus && <div className="flex justify-between gap-4"><dt className="text-slate-500">Status</dt><dd className="text-right font-medium text-slate-800">{reviewStatus}</dd></div>}
         </dl>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Button onClick={() => navigate(PATHS.calendar)}>Open calendar</Button>
+          <Button onClick={() => navigate(PATHS.posts)}>View my posts</Button>
           <Button variant="ghost" onClick={() => navigate(PATHS.postEditor(postId))}>Back to post</Button>
         </div>
       </Card>

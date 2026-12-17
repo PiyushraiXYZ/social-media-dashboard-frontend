@@ -73,7 +73,10 @@ export const postsApi = apiClient.injectEndpoints({
       query: ({ id, scheduled_at, timezone }) => ({
         url: `/posts/${id}/submit`,
         method: 'POST',
-        body: { scheduled_at, ...(timezone ? { timezone } : {}) },
+        body: {
+          scheduled_at: scheduled_at || new Date().toISOString(),
+          ...(timezone ? { timezone } : {}),
+        },
       }),
       invalidatesTags: (result, error, { id }) => [
         'Post',
@@ -163,11 +166,30 @@ export const postsApi = apiClient.injectEndpoints({
     // ─────────────────────────────────────────────
 
     repost: b.mutation({
-      query: ({ id, ...body }) => ({
-        url: `/posts/${id}/repost`,
-        method: 'POST',
-        body,
-      }),
+      async queryFn({ id, ...body }, _api, _extraOptions, baseQuery) {
+        const repostResult = await baseQuery({
+          url: `/posts/${id}/repost`,
+          method: 'POST',
+          body,
+        });
+        if (repostResult.error) return { error: repostResult.error };
+
+        const response = repostResult.data;
+        const repost = response?.post || response?.data || response;
+        const repostId = repost?.post_id ?? repost?.id;
+        if (repostId == null) return { data: response };
+
+        const submission = await baseQuery({
+          url: `/posts/${repostId}/submit`,
+          method: 'POST',
+          body: {
+            scheduled_at: body.scheduled_at || new Date().toISOString(),
+            ...(body.timezone ? { timezone: body.timezone } : {}),
+          },
+        });
+        if (submission.error) return { error: submission.error };
+        return { data: response };
+      },
       invalidatesTags: ['Post'],
     }),
 

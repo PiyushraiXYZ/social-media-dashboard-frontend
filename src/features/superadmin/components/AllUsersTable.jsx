@@ -208,15 +208,14 @@ export function AllUsersTable() {
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
-  const [role, setRole] = useState('ALL');
   const [status, setStatus] = useState('ALL');
   const [selectedId, setSelectedId] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const [notice, setNotice] = useState(null);
 
   const queryArgs = useMemo(
-    () => ({ page, limit: PAGE_SIZE, role, status, search }),
-    [page, role, status, search],
+    () => ({ page, limit: PAGE_SIZE, role: 'USER', status, search }),
+    [page, status, search],
   );
 
   const listQuery = useListAllUsersQuery(queryArgs, {
@@ -236,7 +235,7 @@ export function AllUsersTable() {
     deleteMutation.isLoading;
 
   const users = unwrapUsers(listQuery.data).filter((user) =>
-    ['user', 'admin'].includes(normalizeRole(user.role)) &&
+    normalizeRole(user.role) === 'user' &&
     !getDeletedAccountIds().includes(String(user.id)) &&
     !user.is_deleted && !user.deleted_at,
   );
@@ -467,12 +466,11 @@ export function AllUsersTable() {
 
   const clearFilters = () => {
     setSearch('');
-    setRole('ALL');
     setStatus('ALL');
     setPage(1);
   };
 
-  const hasFilters = search || role !== 'ALL' || status !== 'ALL';
+  const hasFilters = search || status !== 'ALL';
 
   return (
     <section
@@ -490,10 +488,10 @@ export function AllUsersTable() {
             id="account-management-title"
             className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
           >
-            User &amp; Admin Management
+            User Management
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Manage account access, roles and activation status across your platform.
+            Manage end-user accounts and review their organization, status and activity.
           </p>
         </div>
 
@@ -524,8 +522,8 @@ export function AllUsersTable() {
         <StatCard
           icon={ShieldCheck}
           label="Current view"
-          value={role === 'ALL' ? 'All roles' : role === 'ADMIN' ? 'Admins' : 'Users'}
-          helper="User and Admin accounts"
+          value="Users"
+          helper="End-user accounts only"
           tone="amber"
         />
         <StatCard
@@ -566,7 +564,7 @@ export function AllUsersTable() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_180px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
           <label className="relative block">
             <span className="sr-only">Search accounts by name or email</span>
             <Search
@@ -583,23 +581,6 @@ export function AllUsersTable() {
               placeholder="Search by name or email..."
               className="pl-9"
             />
-          </label>
-
-          <label className="text-xs font-semibold text-slate-600">
-            Role
-            <select
-              aria-label="Filter accounts by role"
-              value={role}
-              onChange={(event) => {
-                setRole(event.target.value);
-                setPage(1);
-              }}
-              className="input mt-1.5 w-full"
-            >
-              <option value="ALL">All roles</option>
-              <option value="USER">User</option>
-              <option value="ADMIN">Admin</option>
-            </select>
           </label>
 
           <label className="text-xs font-semibold text-slate-600">

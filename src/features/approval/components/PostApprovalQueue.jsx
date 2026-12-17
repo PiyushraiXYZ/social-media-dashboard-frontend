@@ -60,15 +60,6 @@ function platformLabel(value) {
   return labels[String(value).toLowerCase()] || humanize(value, value);
 }
 
-function getHrStatus(post, waitingForHr, isAdmin) {
-  if (waitingForHr) return 'Waiting for User review';
-  const status = String(post.hr_status || '').toLowerCase().replace(/[\s-]+/g, '_');
-  if (['pending', 'awaiting', 'awaiting_approval', 'awaiting_hr_approval', 'pending_hr_approval'].includes(status)) return isAdmin ? 'Awaiting User review' : 'Needs your review';
-  if (['approved', 'complete', 'completed'].includes(status)) return 'Approved by User';
-  if (['rejected', 'declined'].includes(status)) return 'Rejected by User';
-  return humanize(post.hr_status, 'User review complete');
-}
-
 function getErrorMessage(error) {
   const detail = error?.data?.detail;
   if (typeof detail === 'string') return detail;
@@ -93,7 +84,6 @@ export function PostApprovalQueue({
   const [rejectTarget, setRejectTarget] = useState(null);
   const [reason, setReason] = useState('');
   const [actionState, setActionState] = useState({ loading: false, feedback: null });
-  const canDecide = (post) => !isAdmin || post.can_admin_decide === true;
 
   const handleApprove = async (post) => {
     setActionState({ loading: true, feedback: null });
@@ -135,7 +125,7 @@ export function PostApprovalQueue({
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-slate-600" aria-live="polite">
-          {postCount} {postCount === 1 ? 'post' : 'posts'} {isAdmin ? 'in the review queue' : 'waiting for your review'}
+          {postCount} {postCount === 1 ? 'post' : 'posts'} {isAdmin ? 'awaiting admin approval' : 'in the review queue'}
         </p>
         <Button variant="ghost" size="sm" onClick={() => refetch?.()} loading={isFetching} disabled={isFetching}>
           {isFetching ? 'Refreshing...' : 'Refresh'}
@@ -149,7 +139,7 @@ export function PostApprovalQueue({
       {posts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center">
           <p className="text-sm font-medium text-slate-800">{isAdmin ? 'No posts are waiting for review' : 'You’re all caught up'}</p>
-          <p className="mt-1 text-sm text-slate-500">{isAdmin ? 'New posts will appear here as they enter the approval workflow.' : 'Posts that need your approval will appear here.'}</p>
+          <p className="mt-1 text-sm text-slate-500">{isAdmin ? 'Posts submitted by users will appear here for review.' : 'There are no posts to review.'}</p>
         </div>
       ) : (
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
@@ -159,9 +149,6 @@ export function PostApprovalQueue({
             const platforms = getPlatforms(post);
             const title = getTitle(post);
             const content = post.content_text || post.caption || post.content;
-            const adminCanDecide = canDecide(post);
-            const waitingForHr = isAdmin && !adminCanDecide;
-            const hrStatus = getHrStatus(post, waitingForHr, isAdmin);
             const trigger = [post.trigger_type, post.trigger_name].filter(Boolean).map((value) => humanize(value, '')).join(' · ');
 
             return (
@@ -191,11 +178,7 @@ export function PostApprovalQueue({
                       )}
                       {trigger && <span>{trigger}</span>}
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Badge tone={waitingForHr ? 'warning' : post.hr_status === 'rejected' ? 'danger' : 'info'}>User: {hrStatus}</Badge>
-                      {post.hr_rejection_reason && <span className="text-xs text-red-700">Reason: {post.hr_rejection_reason}</span>}
-                    </div>
-                    {waitingForHr && <p className="mt-2 text-xs text-amber-800">Admin review will be available after User approval.</p>}
+                    {post.rejection_reason && <p className="mt-2 text-xs text-red-700">Rejection reason: {post.rejection_reason}</p>}
                   </div>
                 </div>
 
@@ -209,12 +192,8 @@ export function PostApprovalQueue({
                       View post
                     </Button>
                   )}
-                  {adminCanDecide ? (
-                    <>
-                      <Button size="sm" loading={actionState.loading} disabled={actionState.loading} onClick={() => handleApprove(post)}>Approve</Button>
-                      <Button size="sm" variant="ghost" disabled={actionState.loading} onClick={() => { setRejectTarget(post); setReason(''); setActionState((state) => ({ ...state, feedback: null })); }}>Reject</Button>
-                    </>
-                  ) : <Badge tone="warning">Waiting for User review</Badge>}
+                  <Button size="sm" loading={actionState.loading} disabled={actionState.loading} onClick={() => handleApprove(post)}>Approve</Button>
+                  <Button size="sm" variant="ghost" disabled={actionState.loading} onClick={() => { setRejectTarget(post); setReason(''); setActionState((state) => ({ ...state, feedback: null })); }}>Reject</Button>
                 </div>
               </li>
             );

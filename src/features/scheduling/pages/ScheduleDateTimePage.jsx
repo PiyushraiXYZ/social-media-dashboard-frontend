@@ -5,7 +5,7 @@ import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useGetPostQuery, useSubmitPostForApprovalMutation, useUpdatePostMutation } from '../../posts/api.js';
+import { useGetPostQuery, useSubmitPostForApprovalMutation } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
 
@@ -38,16 +38,14 @@ export function ScheduleDateTimePage() {
   const [errorMessage, setErrorMessage] = useState('');
   const { data, isLoading, isError, error } = useGetPostQuery(postId, { skip: !postId });
   const [submitPost, { isLoading: isSubmitting }] = useSubmitPostForApprovalMutation();
-  const [updatePost, { isLoading: isUpdating }] = useUpdatePostMutation();
   const post = data?.post || data?.data || data;
   const scheduledDate = useMemo(() => new Date(scheduledAt), [scheduledAt]);
-  const isAlreadyScheduled = String(post?.status || '').toLowerCase() === 'scheduled';
-  const isSavingSchedule = isSubmitting || isUpdating;
+  const isSavingSchedule = isSubmitting;
 
   useEffect(() => {
     const existingSchedule = toLocalDateTimeValue(post?.scheduled_at);
-    if (isAlreadyScheduled && existingSchedule) setScheduledAt(existingSchedule);
-  }, [isAlreadyScheduled, post?.scheduled_at]);
+    if (existingSchedule) setScheduledAt(existingSchedule);
+  }, [post?.scheduled_at]);
 
   const confirmSchedule = async () => {
     setErrorMessage('');
@@ -61,13 +59,9 @@ export function ScheduleDateTimePage() {
         scheduled_at: scheduledDate.toISOString(),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       };
-      if (isAlreadyScheduled) {
-        await updatePost(schedulePayload).unwrap();
-      } else {
-        await submitPost(schedulePayload).unwrap();
-      }
+      await submitPost(schedulePayload).unwrap();
       navigate(PATHS.scheduleConfirm(postId), {
-        state: { scheduledAt: scheduledDate.toISOString() },
+        state: { scheduledAt: scheduledDate.toISOString(), awaitingAdminApproval: true },
       });
     } catch (submitError) {
       setErrorMessage(submitError?.data?.detail || submitError?.error || 'Could not schedule this post.');
@@ -82,7 +76,7 @@ export function ScheduleDateTimePage() {
     <PageHeader
       eyebrow="Scheduling · Date and time"
       title="Schedule this post."
-      subtitle={`Post #${post.id || postId} · Choose a future publication time.`}
+      subtitle={`Post #${post.id || postId} · Choose a future time. An admin must approve it before publication.`}
     />
     <Card title="Schedule publication" className="mt-4">
       {errorMessage && <div className="mb-4"><Alert tone="danger" title="Could not schedule post">{errorMessage}</Alert></div>}
@@ -99,7 +93,7 @@ export function ScheduleDateTimePage() {
       <p className="mt-3 text-sm text-slate-500">Time is shown in your device timezone ({Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'}).</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="ghost" disabled={isSavingSchedule} onClick={() => navigate(PATHS.postEditor(postId))}>Cancel</Button>
-        <Button loading={isSavingSchedule} disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? 'Saving…' : isAlreadyScheduled ? 'Save schedule' : 'Confirm schedule'}</Button>
+        <Button loading={isSavingSchedule} disabled={isSavingSchedule} onClick={confirmSchedule}>{isSavingSchedule ? 'Submitting…' : 'Submit for admin approval'}</Button>
       </div>
     </Card>
   </>;

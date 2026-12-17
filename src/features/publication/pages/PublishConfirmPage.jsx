@@ -11,7 +11,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 
 import { useGetPostQuery } from '../../posts/api.js';
-import { usePublishPostMutation } from '../api.js';
+import { useSubmitPostForApprovalMutation } from '../../posts/api.js';
 
 import { PATHS } from '../../../routes/routePaths.js';
 import { parseServerDate } from '../../../utils/date.js';
@@ -76,7 +76,7 @@ function getFriendlyStatus(status) {
   if (['failed', 'failure'].includes(value)) return 'Previous attempt failed';
   if (['posted', 'published', 'publication_success'].includes(value)) return 'Published';
   if (['posting', 'publishing', 'in_progress'].includes(value)) return 'Publishing';
-  if (value.includes('approval')) return 'Waiting for approval';
+  if (value.includes('approval')) return 'Awaiting admin approval';
   if (value === 'draft') return 'Draft';
   if (value === 'scheduled') return 'Scheduled';
 
@@ -124,6 +124,7 @@ export function PublishConfirmPage() {
   const location = useLocation();
 
   const [serverError, setServerError] = useState('');
+  const [submitted, setSubmitted] = useState(false);
 
   const cancelPublishing = () => {
     navigate(
@@ -141,24 +142,16 @@ export function PublishConfirmPage() {
     error,
   } = useGetPostQuery(postId);
 
-  const [publishPost, { isLoading: publishing }] =
-    usePublishPostMutation();
+  const [submitPost, { isLoading: publishing }] = useSubmitPostForApprovalMutation();
 
   const handlePublish = async () => {
     setServerError('');
 
     try {
-      const res = await publishPost(postId).unwrap();
-
-      console.log('[publish] success:', res);
-
-      navigate(`/publish/${postId}/progress`, {
-        replace: true,
-      });
+      await submitPost({ id: postId, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }).unwrap();
+      setSubmitted(true);
     } catch (err) {
-      console.error('[publish] error:', err);
-
-      let message = 'Failed to start publishing.';
+      let message = 'Could not submit this post for admin approval.';
 
       if (err?.data?.detail) {
         message = Array.isArray(err.data.detail)
@@ -229,8 +222,8 @@ export function PublishConfirmPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="06 / Publication"
-        title="Review & publish"
-        subtitle="One final look before your content goes live."
+          title="Review & submit"
+          subtitle="An admin will review this post before it goes live."
       />
 
       {/* HORIZONTAL WORKFLOW */}
@@ -293,10 +286,16 @@ export function PublishConfirmPage() {
 
       {serverError && (
         <div className="animate-in fade-in duration-200">
-          <Alert tone="danger" title="Could not publish">
+          <Alert tone="danger" title="Could not submit post">
             {serverError}
           </Alert>
         </div>
+      )}
+
+      {submitted && (
+        <Alert tone="success" title="Submitted for admin approval">
+          This post will publish as soon as an admin approves it.
+        </Alert>
       )}
 
       {/* MAIN CONTENT */}
@@ -514,15 +513,15 @@ export function PublishConfirmPage() {
 
                 <div>
                   <p className="text-sm font-semibold text-slate-900">
-                    {alreadyPublished ? 'This post is already published' : 'Ready to go live?'}
+                    {alreadyPublished ? 'This post is already published' : submitted ? 'Awaiting admin approval' : 'Ready to submit?'}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {alreadyPublished ? 'Publishing is complete.' : 'Confirm when everything looks right.'}
+                    {alreadyPublished ? 'Publishing is complete.' : submitted ? 'An admin will review this post before it goes live.' : 'An admin must approve this post before it goes live.'}
                   </p>
                 </div>
               </div>
 
-              {!alreadyPublished && <Button
+              {!alreadyPublished && !submitted && <Button
                 onClick={handlePublish}
                 loading={publishing}
                 disabled={publishing || platforms.length === 0}
@@ -538,9 +537,7 @@ export function PublishConfirmPage() {
                 ) : (
                   <>
                     <Send size={15} className="mr-2" />
-                    {failedPreviously
-                      ? 'Try publishing again'
-                      : `Publish to ${platforms.length} channel${platforms.length !== 1 ? 's' : ''}`}
+                    'Submit for admin approval'
                   </>
                 )}
               </Button>}
@@ -555,7 +552,7 @@ export function PublishConfirmPage() {
               </Button>
 
               {!alreadyPublished && <p className="text-center text-[11px] leading-5 text-slate-400">
-                Please verify your caption and selected channels before publishing.
+                After approval, this post will publish immediately.
               </p>}
             </div>
           </Card>
@@ -569,7 +566,7 @@ export function PublishConfirmPage() {
             />
 
             <p className="text-xs leading-5 text-emerald-800">
-              Your post will be sent to the selected social channels after you confirm.
+              Your post will be sent to the selected social channels after admin approval.
             </p>
           </div>
         </div>

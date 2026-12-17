@@ -11,7 +11,7 @@ function getPendingResponse(data) {
   const response = data?.data ?? data ?? {};
   const pending = Array.isArray(response)
     ? response
-    : response.pending || [];
+    : response.pending || response.posts || response.items || [];
 
   return {
     pending,

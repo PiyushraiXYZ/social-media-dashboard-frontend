@@ -45,7 +45,7 @@ const titleCase = (text) =>
 function statusLabel(status) {
   const value = normalizeStatus(status);
   if (['awaiting hr approval', 'pending hr approval', 'hr approval pending', 'awaiting hr'].includes(value)) {
-    return 'User Review';
+    return 'Awaiting admin approval';
   }
   if (['awaiting admin approval', 'pending admin approval', 'admin approval pending', 'awaiting admin'].includes(value)) {
     return 'Admin Review';

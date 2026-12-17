@@ -826,13 +826,13 @@ export function GenerationStatusPage() {
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
                         {submitSuccess
-                          ? 'Schedule submitted successfully'
+                          ? 'Awaiting admin approval'
                           : 'Review your scheduled post'}
                       </p>
 
                       <p className="mt-1 text-xs leading-5 text-slate-600">
                         {submitSuccess
-                          ? `The post was submitted with its selected schedule for ${fmtLocal(scheduledAt)}.`
+                          ? `The post was submitted for admin approval. If approved, it will publish ${fmtLocal(scheduledAt)}.`
                           : `The post is still a draft until you confirm its schedule for ${fmtLocal(scheduledAt)}.`}
                       </p>
                     </div>
@@ -1031,7 +1031,7 @@ export function GenerationStatusPage() {
                         onClick={() => setConfirmSchedule(true)}
                       >
                         <CalendarClock size={15} className="mr-2" />
-                        Schedule post
+                        Submit for admin approval
                       </Button>
                     )}
 
@@ -1260,7 +1260,7 @@ export function GenerationStatusPage() {
       <Modal
         open={confirmSchedule}
         onClose={() => !isSubmitting && setConfirmSchedule(false)}
-        title="Confirm this schedule?"
+        title="Submit for admin approval?"
         footer={
           <>
             <Button
@@ -1276,7 +1276,7 @@ export function GenerationStatusPage() {
               disabled={isSubmitting}
               onClick={handleScheduleSubmit}
             >
-              {isSubmitting ? 'Scheduling…' : 'Confirm schedule'}
+              {isSubmitting ? 'Submitting…' : 'Submit post'}
             </Button>
           </>
         }
@@ -1301,7 +1301,7 @@ export function GenerationStatusPage() {
           </div>
 
           <p className="text-sm leading-6 text-slate-600">
-            Confirm to submit this post with the selected publication time. Cancel leaves it as a draft.
+            An admin will review this post. If approved, it will publish at the selected time.
           </p>
         </div>
       </Modal>

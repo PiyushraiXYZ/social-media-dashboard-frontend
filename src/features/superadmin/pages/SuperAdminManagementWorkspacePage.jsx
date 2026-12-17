@@ -101,7 +101,7 @@ function AdminDetailsList({ query }) {
   }
 
   return (
-    <section aria-label="Admin details" className="grid gap-3 lg:grid-cols-2">
+    <section aria-label="Admin details" className="grid grid-cols-1 gap-2">
       {organizations.map((organization, index) => (
         <AdminDetailCard key={organization.admin_id ?? organization.admin?.id ?? organization.id ?? index} organization={organization} />
       ))}
@@ -126,29 +126,29 @@ function AdminDetailCard({ organization }) {
   const postCount = detail.post_count ?? detail.total_posts ?? detail.posts_count ?? detail.metrics?.posts ?? organization.post_count ?? organization.total_posts;
 
   return (
-    <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-indigo-200 hover:shadow-md">
-      <div className="flex items-start gap-3 border-b border-slate-100 bg-gradient-to-r from-indigo-50/80 to-white p-4">
+    <article className="grid items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition hover:border-indigo-200 hover:shadow-md lg:grid-cols-[minmax(210px,1.1fr)_minmax(0,3fr)_auto]">
+      <div className="flex min-w-0 items-center gap-3">
         <AdminAvatar image={profileImage} name={name} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-bold text-slate-900">{name}</h2>
           <p className="mt-0.5 truncate text-xs text-slate-500">{orgName}</p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-700"><ShieldCheck size={12} />Admin</span>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-700"><ShieldCheck size={12} />Admin</span>
       </div>
 
-      <div className="grid gap-2 p-4 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <AdminInfo icon={Mail} label="Email" value={email} />
         <AdminInfo icon={MapPin} label="Address" value={address} />
         <AdminInfo icon={Users} label="Managed users" value={userCount} onView={() => setUsersOpen(true)} />
         <AdminInfo icon={FileText} label="Posts" value={postCount} onView={() => setPostsOpen(true)} />
       </div>
-      <div className="flex justify-end border-t border-slate-100 px-4 py-3">
+      <div className="flex justify-end lg:pl-1">
         <Button variant="outline" size="sm" onClick={() => setDetailsOpen(true)}>
           <Eye size={14} />
           View details
         </Button>
       </div>
-      {detailQuery.isError && <p className="px-4 pb-3 text-xs text-amber-700">Showing the admin information available in the list.</p>}
+      {detailQuery.isError && <p className="text-xs text-amber-700 lg:col-span-3">Showing the admin information available in the list.</p>}
 
       {detailsOpen && <Modal
         open
@@ -207,7 +207,7 @@ function AdminAvatar({ image, name, rounded = 'rounded-xl' }) {
 
 function AdminInfo({ icon: Icon, label, value, onView }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-3 py-2.5">
+    <div className="flex min-w-0 items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2">
       <Icon size={14} className="mt-0.5 shrink-0 text-slate-400" />
       <div className="min-w-0 flex-1">
         <p className="text-[9px] font-bold uppercase tracking-wide text-slate-400">{label}</p>

@@ -33,9 +33,6 @@ import { PostViewPage } from '../features/posts/pages/PostViewPage.jsx';
 import { BrandingEditorPage } from '../features/posts/pages/BrandingEditorPage.jsx';
 
 import { ApprovalCenterPage } from '../features/approval/pages/ApprovalCenterPage.jsx';
-import { RequestApprovalPage } from '../features/approval/pages/RequestApprovalPage.jsx';
-import { ApprovalDecisionPage } from '../features/approval/pages/ApprovalDecisionPage.jsx';
-import { ExpiredApprovalPage } from '../features/approval/pages/ExpiredApprovalPage.jsx';
 
 import { CalendarPage } from '../features/scheduling/pages/CalendarPage.jsx';
 import { ScheduleDateTimePage } from '../features/scheduling/pages/ScheduleDateTimePage.jsx';
@@ -107,19 +104,7 @@ export function AppRoutes() {
         <Route path="/posts/:postId/branding" element={<WorkspaceOnlyRoute><UserOwnedPostRoute><BrandingEditorPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>} />
 
         {/* Approval */}
-        <Route path={PATHS.approval} element={<WorkspaceOnlyRoute><ApprovalCenterPage /></WorkspaceOnlyRoute>} />
-        <Route
-          path="/approval-center/:postId/request"
-          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><RequestApprovalPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
-        />
-        <Route
-          path="/approval-center/:postId/decision"
-          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ApprovalDecisionPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
-        />
-        <Route
-          path="/approval-center/:postId/expired"
-          element={<WorkspaceOnlyRoute><UserOwnedPostRoute><ExpiredApprovalPage /></UserOwnedPostRoute></WorkspaceOnlyRoute>}
-        />
+        <Route path={PATHS.approval} element={<AdminOnlyRoute><ApprovalCenterPage /></AdminOnlyRoute>} />
 
         {/* Scheduling */}
         <Route path={PATHS.calendar} element={<WorkspaceOnlyRoute><CalendarPage /></WorkspaceOnlyRoute>} />

@@ -40,7 +40,6 @@ import {
   setSuccessRate,
 } from '../workspaceSlice.js';
 
-import { useListHrPendingApprovalsQuery } from '../../approval/api.js';
 
 import {
   useListPostsQuery,
@@ -281,7 +280,6 @@ function WorkspaceOverviewContent() {
   const user = useSelector((state) => state.auth.user);
   const role = String(user?.role || '').toLowerCase();
 
-  const showHrQueue = role === 'user' || role === 'hr';
   const {
     data: pendingCategoryData,
     isLoading: isPendingCategoryLoading,
@@ -298,28 +296,6 @@ function WorkspaceOverviewContent() {
   const pendingCategoryCount = Number.isFinite(pendingCategoryResponse?.count)
     ? pendingCategoryResponse.count
     : pendingCategoryRequests.length;
-
-  const {
-    data: hrPendingData,
-    isLoading: hrPendingLoading,
-    isError: hrPendingError,
-  } = useListHrPendingApprovalsQuery(undefined, {
-    skip: !showHrQueue,
-    refetchOnMountOrArgChange: true,
-    refetchOnFocus: true,
-  });
-
-  const hrPendingResponse = hrPendingData?.data ?? hrPendingData ?? {};
-  const hrPendingPosts = Array.isArray(hrPendingResponse)
-    ? hrPendingResponse
-    : Array.isArray(hrPendingResponse.pending)
-      ? hrPendingResponse.pending
-      : [];
-  const pendingReviewCount = hrPendingLoading || hrPendingError
-    ? undefined
-    : Number.isFinite(hrPendingResponse.count)
-      ? hrPendingResponse.count
-      : hrPendingPosts.length;
 
   const {
     data: analytics,
@@ -479,8 +455,6 @@ function WorkspaceOverviewContent() {
         ) : (
           <StatsCards
             stats={overviewStats || {}}
-            showPendingReview={showHrQueue}
-            pendingReviewCount={showHrQueue ? pendingReviewCount : undefined}
             isAdmin={role === 'admin'}
           />
         )}
