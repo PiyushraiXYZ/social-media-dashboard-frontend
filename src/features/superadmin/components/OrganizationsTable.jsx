@@ -18,6 +18,11 @@ import {
   Layers3,
   ChevronLeft,
   ChevronRight,
+  Search,
+  SlidersHorizontal,
+  CalendarDays,
+  CheckCircle2,
+  UserRound,
 } from 'lucide-react';
 
 import {
@@ -80,13 +85,16 @@ export function OrganizationsTable() {
   const [selectedOrganization, setSelectedOrganization] = useState(null);
   const [selectedUsersOrganization, setSelectedUsersOrganization] = useState(null);
   const [selectedPostsOrganization, setSelectedPostsOrganization] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('newest');
 
   if (isLoading) {
     return (
       <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div className="h-6 w-48 animate-pulse rounded-lg bg-slate-100" />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[1, 2, 3].map((item) => (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((item) => (
             <div key={item} className="h-24 animate-pulse rounded-xl bg-slate-100" />
           ))}
         </div>
@@ -141,12 +149,39 @@ export function OrganizationsTable() {
       )
     : null;
 
+  const getAdminStatus = (organization) => {
+    const admin = organization.admin || organization;
+    if (admin.is_active === false || admin.is_active === 0 || admin.status === 'inactive') {
+      return 'Inactive';
+    }
+    return 'Active';
+  };
+
+  const totalUsers = orgs.reduce((sum, organization) => sum + (Number(getUserCount(organization)) || 0), 0);
+  const totalPosts = orgs.reduce((sum, organization) => sum + (Number(getPostCount(organization)) || 0), 0);
+
+  const filteredOrgs = orgs
+    .filter((organization) => {
+      const query = searchTerm.trim().toLowerCase();
+      const matchesSearch = !query ||
+        getOrganizationName(organization).toLowerCase().includes(query) ||
+        getOrganizationEmail(organization).toLowerCase().includes(query);
+      const matchesStatus = statusFilter === 'all' || getAdminStatus(organization).toLowerCase() === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'name') return getOrganizationName(a).localeCompare(getOrganizationName(b));
+      if (sortBy === 'users') return (Number(getUserCount(b)) || 0) - (Number(getUserCount(a)) || 0);
+      if (sortBy === 'posts') return (Number(getPostCount(b)) || 0) - (Number(getPostCount(a)) || 0);
+      return new Date(b.created_at || b.admin?.created_at || 0) - new Date(a.created_at || a.admin?.created_at || 0);
+    });
+
   const columns = [
     {
       key: 'org',
       title: 'ADMIN',
       render: (organization) => (
-        <div className="flex min-w-[230px] items-center gap-3 py-1">
+        <div className="flex min-w-0 items-center gap-2 py-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
             {organization.profile_image || organization.admin?.profile_image ? (
               <ProfileAvatar
@@ -161,10 +196,10 @@ export function OrganizationsTable() {
             )}
           </div>
           <div className="min-w-0">
-            <p className="max-w-[240px] truncate text-sm font-semibold text-slate-800">
+            <p className="max-w-full truncate text-sm font-semibold text-slate-800">
               {getOrganizationName(organization)}
             </p>
-            <p className="mt-1 flex max-w-[240px] items-center gap-1.5 truncate text-xs text-slate-500">
+            <p className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 truncate text-xs text-slate-500">
               <Mail size={12} className="shrink-0 text-slate-400" />
               <span className="truncate">{getOrganizationEmail(organization)}</span>
             </p>
@@ -195,6 +230,32 @@ export function OrganizationsTable() {
             <SocialCount icon={Instagram} value={accounts.instagram} color="pink" label="Instagram" />
             <SocialCount icon={Linkedin} value={accounts.linkedin} color="sky" label="LinkedIn" />
           </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      title: 'STATUS',
+      render: (organization) => (
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+          getAdminStatus(organization) === 'Active'
+            ? 'bg-emerald-50 text-emerald-700'
+            : 'bg-slate-100 text-slate-600'
+        }`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${getAdminStatus(organization) === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+          {getAdminStatus(organization)}
+        </span>
+      ),
+    },
+    {
+      key: 'created',
+      title: 'CREATED ON',
+      render: (organization) => {
+        const createdAt = organization.created_at || organization.admin?.created_at;
+        return (
+          <span className="whitespace-nowrap text-xs text-slate-500">
+            {createdAt ? new Date(createdAt).toLocaleDateString() : '—'}
+          </span>
         );
       },
     },
@@ -253,30 +314,12 @@ export function OrganizationsTable() {
         </Button>
       </div>
 
-      {/* Overview metrics */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <OverviewCard
-          icon={Building2}
-          label="Total Admins"
-          value={totalOrganizations}
-          helper="Registered workspaces"
-          tone="indigo"
-        />
-        <OverviewCard
-          icon={Globe2}
-          label="Connected social accounts"
-          value={socialAccountTotal ?? '—'}
-          helper="Across all organizations"
-          tone="emerald"
-        />
-        <OverviewCard
-          icon={Activity}
-          label="Data synchronization"
-          value={isFetching ? 'Updating' : 'Up to date'}
-          helper={isFetching ? 'Fetching latest information' : 'Last available data loaded'}
-          tone={isFetching ? 'amber' : 'blue'}
-          indicator={!isFetching}
-        />
+      {/* Platform overview */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <OverviewCard icon={Building2} label="Total Admins" value={totalOrganizations} helper="Registered workspaces" tone="indigo" />
+        <OverviewCard icon={UserRound} label="Total Users" value={totalUsers.toLocaleString()} helper="Across all organizations" tone="blue" />
+        <OverviewCard icon={FileText} label="Total Posts" value={totalPosts.toLocaleString()} helper="Created across the platform" tone="emerald" />
+        <OverviewCard icon={Globe2} label="Connected Accounts" value={socialAccountTotal ?? '—'} helper="Across all organizations" tone="amber" />
       </div>
 
       {/* Social channel summary */}
@@ -298,32 +341,193 @@ export function OrganizationsTable() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">All admins</h3>
+            <h3 className="text-sm font-bold text-slate-900">Admin directory</h3>
             <p className="mt-1 text-xs text-slate-500">
-              A complete list of admins registered on the platform.
+              Search, review and monitor administrators across your workspaces.
             </p>
           </div>
-          <Badge tone="info">{orgs.length} records</Badge>
+          <Badge tone="info">{filteredOrgs.length} of {orgs.length} admins</Badge>
         </div>
 
-        {orgs.length === 0 ? (
+        <div className="grid gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-4 md:grid-cols-[minmax(220px,1fr)_180px_180px]">
+          <label className="relative block">
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search admin or organization..."
+              aria-label="Search admins"
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+            />
+          </label>
+          <label className="relative block">
+            <SlidersHorizontal size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter by account status"
+              className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+            >
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </label>
+          <label className="relative block">
+            <CalendarDays size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value)}
+              aria-label="Sort admins"
+              className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+            >
+              <option value="newest">Newest first</option>
+              <option value="name">Name A–Z</option>
+              <option value="users">Most users</option>
+              <option value="posts">Most posts</option>
+            </select>
+          </label>
+        </div>
+
+        {filteredOrgs.length === 0 ? (
           <div className="flex flex-col items-center px-5 py-14 text-center">
             <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
               <Building2 size={21} />
             </div>
-            <h4 className="text-sm font-semibold text-slate-800">No organizations found</h4>
+            <h4 className="text-sm font-semibold text-slate-800">
+              {orgs.length === 0 ? 'No organizations found' : 'No matching admins'}
+            </h4>
             <p className="mt-1 max-w-sm text-xs text-slate-500">
-              Organizations will appear here once they have been registered.
+              {orgs.length === 0
+                ? 'Organizations will appear here once they have been registered.'
+                : 'Try changing your search term or account status filter.'}
             </p>
+            {(searchTerm || statusFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => { setSearchTerm(''); setStatusFilter('all'); }}
+                className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         ) : (
-          <div className="org-table-content min-w-0 overflow-x-auto">
-            <Table columns={columns} rows={orgs} empty="No organizations yet." />
-          </div>
+          <>
+            {/* Desktop/tablet layout: fit the table to the available container width. */}
+            <div className="org-table-content hidden w-full min-w-0 overflow-hidden md:block">
+              <Table
+                columns={columns}
+                rows={filteredOrgs}
+                empty="No administrators match your filters."
+                tableClassName="w-full min-w-0 table-fixed"
+              />
+            </div>
+
+            {/* Mobile layout: use stacked admin cards instead of a horizontally scrolling table. */}
+            <div className="grid gap-3 p-3 md:hidden">
+              {filteredOrgs.map((organization) => {
+                const adminId =
+                  organization.admin_id ?? organization.admin?.id ?? organization.id;
+                const accounts = organization.social_accounts || {};
+                const createdAt = organization.created_at || organization.admin?.created_at;
+
+                return (
+                  <article
+                    key={adminId ?? getOrganizationEmail(organization)}
+                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                  >
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+                        {organization.profile_image || organization.admin?.profile_image ? (
+                          <ProfileAvatar
+                            user={{
+                              profile_image: organization.profile_image || organization.admin?.profile_image,
+                              name: getOrganizationName(organization),
+                            }}
+                            alt={`${getOrganizationName(organization)} profile picture`}
+                          />
+                        ) : (
+                          <Building2 size={19} strokeWidth={1.8} />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm font-semibold text-slate-800">
+                          {getOrganizationName(organization)}
+                        </p>
+                        <p className="mt-1 break-all text-xs text-slate-500">
+                          {getOrganizationEmail(organization)}
+                        </p>
+                        <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                          getAdminStatus(organization) === 'Active'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${getAdminStatus(organization) === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                          {getAdminStatus(organization)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUsersOrganization(organization)}
+                        disabled={adminId == null}
+                        className="flex min-w-0 items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-left disabled:opacity-50"
+                      >
+                        <Users size={15} className="shrink-0 text-blue-600" />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-slate-800">{getUserCount(organization) ?? '—'}</span>
+                          <span className="block text-[10px] text-slate-500">Users</span>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedPostsOrganization(organization)}
+                        disabled={adminId == null}
+                        className="flex min-w-0 items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-left disabled:opacity-50"
+                      >
+                        <FileText size={15} className="shrink-0 text-emerald-600" />
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-slate-800">{getPostCount(organization) ?? '—'}</span>
+                          <span className="block text-[10px] text-slate-500">Posts</span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Channels</span>
+                      <SocialCount icon={Facebook} value={accounts.facebook} color="blue" label="Facebook" />
+                      <SocialCount icon={Instagram} value={accounts.instagram} color="pink" label="Instagram" />
+                      <SocialCount icon={Linkedin} value={accounts.linkedin} color="sky" label="LinkedIn" />
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                      <span className="text-[11px] text-slate-500">
+                        Created {createdAt ? new Date(createdAt).toLocaleDateString() : '—'}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={adminId == null}
+                        onClick={() => setSelectedOrganization(organization)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
+                      >
+                        <Eye size={13} />
+                        View details
+                        <ArrowUpRight size={12} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3">
           <p className="text-xs text-slate-500">
-            Showing <span className="font-semibold text-slate-700">{orgs.length}</span> organizations
+            Showing <span className="font-semibold text-slate-700">{filteredOrgs.length}</span> of <span className="font-semibold text-slate-700">{orgs.length}</span> administrators
           </p>
           <p className="flex items-center gap-1.5 text-xs text-slate-500" aria-live="polite">
             <span className={`h-1.5 w-1.5 rounded-full ${isFetching ? 'animate-pulse bg-amber-500' : 'bg-emerald-500'}`} />
@@ -370,13 +574,32 @@ export function OrganizationsTable() {
           animation: orgManagementEnter 260ms ease-out both;
         }
 
+        .org-table-content table {
+          width: 100% !important;
+          max-width: 100% !important;
+          table-layout: fixed !important;
+          border-collapse: collapse;
+        }
+
+        .org-table-content th,
+        .org-table-content td {
+          min-width: 0 !important;
+          padding-left: 10px;
+          padding-right: 10px;
+          overflow-wrap: anywhere;
+        }
+
         .org-table-content thead th {
           background: #f8fafc;
           color: #64748b;
           font-size: 10px;
           font-weight: 700;
           letter-spacing: .08em;
-          white-space: nowrap;
+          white-space: normal;
+        }
+
+        .org-table-content tbody td {
+          vertical-align: middle;
         }
 
         .org-table-content tbody tr {

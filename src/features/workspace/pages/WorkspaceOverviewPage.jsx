@@ -84,9 +84,9 @@ const chartTooltipStyle = {
 
 function AnalyticsCard({ title, subtitle, icon: Icon, children }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-all duration-200 hover:border-indigo-200 hover:shadow-md sm:p-5">
-      <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+    <div className="min-w-0 rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md sm:p-4">
+      <div className="mb-3 flex items-center gap-2.5">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
           <Icon size={18} />
         </div>
 
@@ -145,7 +145,7 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
   ];
 
   return (
-    <section className="space-y-3">
+    <section className="min-w-0 space-y-2.5">
       <div className="px-1">
         <h2 className="text-sm font-semibold text-slate-800">Post Analytics</h2>
         <p className="mt-0.5 text-[11px] text-slate-400">
@@ -160,13 +160,13 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
           {error?.data?.detail || error?.error || 'Network error'}
         </Alert>
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
           <AnalyticsCard
             title="Posts by Status"
             subtitle="Current post totals by status"
             icon={TrendingUp}
           >
-            <div className="h-[250px] w-full">
+            <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={statusData} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <CartesianGrid stroke="#F1F5F9" strokeDasharray="3 3" vertical={false} />
@@ -189,10 +189,10 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
             icon={PieChartIcon}
           >
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-6">
-              <div className="relative h-[210px] w-full max-w-[230px] shrink-0">
+              <div className="relative h-[190px] w-full max-w-[210px] shrink-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={distribution} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={65} outerRadius={88} paddingAngle={3} stroke="none">
+                    <Pie data={distribution} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={57} outerRadius={78} paddingAngle={3} stroke="none">
                       {distribution.map((entry) => <Cell key={entry.name} fill={entry.color} />)}
                     </Pie>
                     <Tooltip contentStyle={chartTooltipStyle} />
@@ -222,7 +222,7 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
             subtitle="Post totals across connected platforms"
             icon={BarChart3}
           >
-            <div className="h-[250px] w-full">
+            <div className="h-[220px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={platforms} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
                   <CartesianGrid stroke="#F1F5F9" strokeDasharray="3 3" vertical={false} />
@@ -240,7 +240,7 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
             subtitle="Successful and failed publishing totals"
             icon={Activity}
           >
-            <div className="flex h-[250px] flex-col justify-center gap-7 px-2 sm:px-5">
+            <div className="flex h-[220px] flex-col justify-center gap-5 px-2 sm:px-4">
               <div>
                 <div className="mb-2 flex items-center justify-between gap-3">
                   <span className="text-sm font-medium text-slate-600">Success rate</span>
@@ -252,7 +252,7 @@ function PostAnalytics({ analytics, isLoading, isError, error }) {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 {publishingResults.map((item) => (
-                  <div key={item.name} className="rounded-xl border border-slate-100 bg-slate-50/80 p-4">
+                  <div key={item.name} className="rounded-xl border border-slate-100 bg-slate-50/80 p-3 transition-colors duration-200 hover:border-indigo-100 hover:bg-indigo-50/40">
                     <div className="mb-2 flex items-center gap-2 text-xs text-slate-500">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                       {item.name}
@@ -378,13 +378,13 @@ function WorkspaceOverviewContent() {
   }, [analytics, dispatch]);
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-4 pb-5">
+    <main className="mx-auto w-full max-w-[1600px] space-y-4 pb-6">
 
       {/* Overview Header */}
-      <section className="relative z-30 overflow-visible rounded-2xl border border-slate-200/80 bg-white px-5 py-4 shadow-sm transition-colors duration-300 hover:border-indigo-200 sm:px-6">
+      <section className="relative z-30 overflow-visible rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm transition-all duration-200 hover:border-indigo-200 hover:shadow-md sm:px-5 sm:py-3.5">
         <div className="pointer-events-none absolute right-0 top-0 h-36 w-36 rounded-full bg-indigo-50/70 blur-3xl" />
 
-        <div className="relative flex flex-wrap items-center justify-start gap-4">
+        <div className="relative flex flex-wrap items-center justify-start gap-3.5">
           <div className="flex items-center gap-3.5">
             <div className="group/icon flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 transition-all duration-300 hover:bg-indigo-600 hover:text-white hover:ring-indigo-600 hover:shadow-md hover:shadow-indigo-200">
               <LayoutDashboard
@@ -409,8 +409,8 @@ function WorkspaceOverviewContent() {
                 <span className="absolute -bottom-1 left-0 h-[2px] w-0 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300 group-hover/title:w-full" />
               </h1>
 
-              <p className="mt-1 text-sm text-slate-500">
-                Manage your content, streamline publishing, and stay in control.
+              <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                Manage content, streamline publishing, and stay in control.
               </p>
             </div>
           </div>
@@ -423,10 +423,10 @@ function WorkspaceOverviewContent() {
       </div>
 
       {/* Performance Cards */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-1 py-1">
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
               <TrendingUp size={17} />
             </div>
 
@@ -462,11 +462,11 @@ function WorkspaceOverviewContent() {
           <Card
             onClick={() => navigate(PATHS.admin, { state: { activeTab: 'categories' } })}
             ariaLabel="Open pending category requests"
-            className="group mt-3 w-full max-w-[420px] cursor-pointer overflow-hidden rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 shadow-sm transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+            className="group mt-2 w-full max-w-[420px] cursor-pointer overflow-hidden rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md focus-within:ring-2 focus-within:ring-indigo-200"
           >
-            <div className="flex items-center justify-between gap-4 px-4 py-3">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-indigo-100 text-indigo-600 transition-all duration-200 group-hover:scale-105 group-hover:bg-indigo-600 group-hover:text-white">
                   <Tags size={19} />
                 </span>
                 <span className="min-w-0">
@@ -491,7 +491,7 @@ function WorkspaceOverviewContent() {
       />
 
       {/* Schedule and Recent Activity */}
-      <section className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+      <section className="grid grid-cols-1 items-start gap-3.5 xl:grid-cols-2">
         <div className="min-w-0">
           <UpcomingSchedule />
         </div>

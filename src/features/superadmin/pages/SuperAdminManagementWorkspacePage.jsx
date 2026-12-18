@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Trash2, Users, UserRound } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -10,7 +10,7 @@ import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery } from '../api.js';
+import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery, useUpdateManagedUserRoleMutation } from '../api.js';
 import { ManagedUsersModal } from '../components/OrganizationsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
@@ -113,9 +113,12 @@ function AdminDetailCard({ organization }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [confirmDowngrade, setConfirmDowngrade] = useState(false);
+  const [roleError, setRoleError] = useState('');
   const [usersOpen, setUsersOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
   const [deleteAdmin, { isLoading: isDeleting }] = useDeleteManagedUserMutation();
+  const [updateRole, { isLoading: isDowngrading }] = useUpdateManagedUserRoleMutation();
   const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
   const detailQuery = useGetOrganizationDetailQuery(adminId, { skip: adminId == null });
   const response = detailQuery.data?.data ?? detailQuery.data ?? {};
@@ -136,6 +139,17 @@ function AdminDetailCard({ organization }) {
       setDetailsOpen(false);
     } catch (error) {
       setDeleteError(error?.data?.detail || error?.error || 'Could not delete this admin. Please try again.');
+    }
+  };
+
+  const handleDowngradeAdmin = async () => {
+    if (adminId == null || isDowngrading) return;
+    setRoleError('');
+    try {
+      await updateRole({ id: adminId, role: 'USER' }).unwrap();
+      setDetailsOpen(false);
+    } catch (error) {
+      setRoleError(error?.data?.detail || error?.error || 'Could not change this account to a User. Please try again.');
     }
   };
 
@@ -169,15 +183,28 @@ function AdminDetailCard({ organization }) {
         onClose={() => setDetailsOpen(false)}
         title="Admin details"
         panelClassName="max-w-xl"
-        footer={<div className="flex w-full items-center justify-between gap-3">
-          <Button variant="danger" size="sm" onClick={() => { setDeleteError(''); setConfirmDelete(true); }} disabled={isDeleting}>
-            <Trash2 size={14} /> Delete admin
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)} disabled={isDeleting}>Close</Button>
+        footer={<div className="flex w-full flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="subtle" size="sm" onClick={() => { setRoleError(''); setConfirmDowngrade(true); }} disabled={isDeleting || isDowngrading}>
+              <UserRound size={14} /> Make user
+            </Button>
+            <Button variant="danger" size="sm" onClick={() => { setDeleteError(''); setConfirmDelete(true); }} disabled={isDeleting || isDowngrading}>
+              <Trash2 size={14} /> Delete admin
+            </Button>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)} disabled={isDeleting || isDowngrading}>Close</Button>
         </div>}
       >
         <div className="space-y-3">
           {deleteError && <Alert tone="danger" title="Could not delete admin">{deleteError}</Alert>}
+          {roleError && <Alert tone="danger" title="Could not change role">{roleError}</Alert>}
+          {confirmDowngrade && <Alert tone="info" title="Change this admin to a User?">
+            <p>This removes Admin permissions from the account. The account will have User access.</p>
+            <div className="mt-3 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmDowngrade(false)} disabled={isDowngrading}>Cancel</Button>
+              <Button variant="primary" size="sm" onClick={handleDowngradeAdmin} loading={isDowngrading} disabled={isDowngrading}>Confirm change</Button>
+            </div>
+          </Alert>}
           {confirmDelete && <Alert tone="danger" title="Delete this admin?">
             <p>This removes the admin account and its organization access. This action cannot be undone.</p>
             <div className="mt-3 flex justify-end gap-2">

@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { createPortal } from 'react-dom';
@@ -46,6 +46,7 @@ const FILTERS = [
   { value: 'scheduled', label: 'Scheduled' },
   { value: 'awaiting_admin_approval', label: 'Awaiting admin approval' },
   { value: 'posted', label: 'Published' },
+  { value: 'rejected', label: 'Rejected' },
   { value: 'failed', label: 'Failed' },
   { value: 'expired', label: 'Expired' },
   { value: 'draft', label: 'Drafts' },
@@ -90,6 +91,7 @@ const FILTER_STATUSES = {
   ]),
 
   posted: new Set(['posted', 'published', 'publication_success']),
+  rejected: new Set(['rejected']),
   failed: new Set(['failed', 'failure', 'publication_failed']),
   expired: new Set(['expired']),
   draft: new Set(['draft']),
@@ -114,6 +116,23 @@ function formatStatusLabel(status) {
   if (normalized === 'draft') return 'Draft';
 
   return String(status || 'Unknown').replace(/[_-]+/g, ' ');
+}
+
+function isAdminRejectedPost(post) {
+  const status = normalizeStatus(post.status);
+  const adminStatus = normalizeStatus(post.admin_status);
+
+  return (
+    status === 'rejected' ||
+    adminStatus === 'rejected' ||
+    Boolean(
+      post.admin_rejection_reason ||
+      post.admin_reject_reason ||
+      post.admin_rejection_message ||
+      post.rejection_reason ||
+      post.rejected_reason
+    )
+  );
 }
 
 function getExpirationTime(post) {
@@ -198,9 +217,12 @@ function getRejectionReasons(post) {
     !reasons.some(({ text }) => text === generalReason.trim())
   ) {
     const stage = `${post.status || ''} ${post.hr_status || ''} ${post.admin_status || ''}`.toLowerCase();
+    const isRejection = /reject|cancel/.test(stage);
 
     reasons.push({
-      label: stage.includes('admin')
+      label: isRejection
+        ? 'Rejection reason'
+        : stage.includes('admin')
         ? 'Admin approval'
         : stage.includes('hr')
           ? 'Admin approval'
@@ -228,13 +250,13 @@ function PostAttribution({ post }) {
   return (
     <div className="mt-1.5 space-y-1 text-left text-[10px] leading-4 text-slate-500">
       <p>
-        <span className="font-semibold text-slate-600">Created by:</span>{' '}
+        <span className="font-semibold text-slate-600">Added by:</span>{' '}
         {post.creator ? (
           <>
-            <span className="font-medium text-slate-700">
-              {String(post.creator.role || '').toLowerCase() === 'admin' ? 'Admin' : 'User'}
-            </span>
-            {post.creator.email && <span> · {post.creator.email}</span>}
+            {String(post.creator.role || '').toLowerCase() === 'admin' && (
+              <span className="font-medium text-slate-700">Admin · </span>
+            )}
+            <span>{post.creator.email || 'Workspace member'}</span>
           </>
         ) : 'Creator data unavailable'}
       </p>
@@ -326,6 +348,44 @@ function PostRejectionNote({ post }) {
       ))}
     </div>
   );
+}
+
+function PostStatusCell({ post }) {
+  const status = normalizeStatus(post.status);
+  const shouldCheckRejection = status === 'cancelled' || status === 'canceled';
+  const { data } = useGetPostQuery(post.id, {
+    skip: !shouldCheckRejection || post.id == null,
+  });
+  const details = data?.post || data?.data || data;
+  const effectivePost = details && typeof details === 'object'
+    ? { ...post, ...details }
+    : post;
+  const rejected = isAdminRejectedPost(effectivePost);
+  const displayStatus = rejected ? 'rejected' : post.status;
+
+  return (
+    <div className="transition-transform duration-200 hover:scale-[1.03]">
+      <StatusBadge
+        status={displayStatus}
+        label={formatStatusLabel(displayStatus)}
+      />
+    </div>
+  );
+}
+
+function RejectedPostProbe({ post, onResult }) {
+  const { data } = useGetPostQuery(post.id, { skip: post.id == null });
+
+  useEffect(() => {
+    if (!data) return;
+    const details = data?.post || data?.data || data;
+    onResult(post.id, isAdminRejectedPost({
+      ...post,
+      ...(details && typeof details === 'object' ? details : {}),
+    }));
+  }, [data, onResult, post]);
+
+  return null;
 }
 
 function DateCell({ value, unavailable = '—' }) {
@@ -486,6 +546,7 @@ function PostsListContent({ role, user }) {
   const [selectedPostId, setSelectedPostId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState('');
+  const [rejectedPostIds, setRejectedPostIds] = useState(() => new Set());
 
   // Stores the latest local pause/resume state by template ID.
   const [automationStates, setAutomationStates] = useState({});
@@ -526,6 +587,15 @@ function PostsListContent({ role, user }) {
     return 0;
   });
 
+  const handleRejectedPostResult = useCallback((postId, rejected) => {
+    setRejectedPostIds(current => {
+      const next = new Set(current);
+      if (rejected) next.add(postId);
+      else next.delete(postId);
+      return next;
+    });
+  }, []);
+
   const platformPosts = post => {
     const raw = Array.isArray(post.platforms)
       ? post.platforms.flat(Infinity)
@@ -552,6 +622,12 @@ function PostsListContent({ role, user }) {
   const statusPosts = acceptedStatuses
     ? allPosts.filter(post => {
         const status = normalizeStatus(post.status);
+
+        if (filter === 'rejected') {
+          return acceptedStatuses.has(status) ||
+            isAdminRejectedPost(post) ||
+            rejectedPostIds.has(post.id);
+        }
 
         if (filter === 'scheduled' && status === 'approved') {
           return Boolean(post.scheduled_at);
@@ -709,14 +785,7 @@ function PostsListContent({ role, user }) {
       key: 'status',
       title: 'STATUS',
       width: '11%',
-      render: row => (
-        <div className="transition-transform duration-200 hover:scale-[1.03]">
-          <StatusBadge
-            status={row.status}
-            label={formatStatusLabel(row.status)}
-          />
-        </div>
-      ),
+      render: row => <PostStatusCell post={row} />,
     },
 
     {
@@ -797,6 +866,15 @@ function PostsListContent({ role, user }) {
 
   return (
     <div className="posts-page min-w-0 space-y-5">
+      {filter === 'rejected' && allPosts
+        .filter(post => ['cancelled', 'canceled'].includes(normalizeStatus(post.status)))
+        .map(post => (
+          <RejectedPostProbe
+            key={post.id}
+            post={post}
+            onResult={handleRejectedPostResult}
+          />
+        ))}
 
       <PageHeader
         eyebrow="CONTENT MANAGEMENT"

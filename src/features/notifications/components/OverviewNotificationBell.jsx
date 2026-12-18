@@ -1,5 +1,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import {
   Bell,
   Check,
@@ -21,6 +23,7 @@ import { useListPostsQuery } from '../../posts/api.js';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
 import { parseServerDate } from '../../../utils/date.js';
+import { PATHS } from '../../../routes/routePaths.js';
 
 
 function getNotifications(response) {
@@ -242,6 +245,8 @@ function formatNotificationDetail(value) {
 
 
 export function OverviewNotificationBell() {
+  const navigate = useNavigate();
+  const role = String(useSelector((state) => state.auth.user?.role || '')).toLowerCase();
   const [open, setOpen] = useState(false);
   const [actionError, setActionError] = useState('');
 
@@ -408,6 +413,42 @@ export function OverviewNotificationBell() {
           'Could not remove this notification.'
       );
     }
+  };
+
+  const getNotificationDestination = (item) => {
+    const isPostEntity = /post/i.test(
+      String(item.entity_type || item.resource_type || item.object_type || '')
+    );
+    const postId =
+      item.post_id ?? item.postId ?? item.related_post_id ?? item.relatedPostId ??
+      item.post?.id ?? item.related_post?.id ?? item.data?.post_id ??
+      item.data?.postId ?? item.data?.post?.id ?? item.metadata?.post_id ??
+      item.metadata?.postId ??
+      (isPostEntity ? item.entity_id ?? item.resource_id : undefined);
+
+    if (postId !== undefined && postId !== null) {
+      return role === 'admin'
+        ? PATHS.adminPostView(postId)
+        : PATHS.postView(postId);
+    }
+
+    const context = `${item.title || ''} ${item.subject || ''} ${item.message || ''} ${item.type || ''} ${item.notification_type || ''}`.toLowerCase();
+    if (/approv|review|reject/.test(context)) {
+      return role === 'admin' ? PATHS.approval : PATHS.posts;
+    }
+    if (/schedule|calendar/.test(context)) return PATHS.calendar;
+    if (/account|connect|social platform/.test(context)) return PATHS.accounts;
+    if (/brand/.test(context)) return PATHS.brands;
+    if (/post|publish|publication/.test(context)) return PATHS.posts;
+    return PATHS.overview;
+  };
+
+  const handleOpenNotification = (item, notificationId) => {
+    if (isUnread(item) && notificationId !== undefined && notificationId !== null) {
+      handleReadOne(notificationId);
+    }
+    setOpen(false);
+    navigate(getNotificationDestination(item));
   };
 
 
@@ -706,8 +747,20 @@ export function OverviewNotificationBell() {
                         group relative border-l-[3px]
                         px-4 py-3.5 sm:px-5
                         transition-all duration-200 ease-out
+                        cursor-pointer focus-within:outline-none focus-within:ring-2 focus-within:ring-inset focus-within:ring-indigo-300
                         ${rowStyle}
                       `}
+                      role="link"
+                      tabIndex={0}
+                      aria-label={`Open notification: ${title}`}
+                      onClick={() => handleOpenNotification(item, notificationId)}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          handleOpenNotification(item, notificationId);
+                        }
+                      }}
                     >
 
                       <div className="flex items-start gap-3">
@@ -832,9 +885,10 @@ export function OverviewNotificationBell() {
                                     isMarkingRead ||
                                     isDeleting
                                   }
-                                  onClick={() =>
-                                    handleReadOne(notificationId)
-                                  }
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    handleReadOne(notificationId);
+                                  }}
                                   className="
                                     grid h-8 w-8 place-items-center
                                     rounded-lg text-slate-400
@@ -868,9 +922,10 @@ export function OverviewNotificationBell() {
                                   isMarkingRead ||
                                   isDeleting
                                 }
-                                onClick={() =>
-                                  handleDelete(notificationId)
-                                }
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleDelete(notificationId);
+                                }}
                                 className="
                                   grid h-8 w-8 place-items-center
                                   rounded-lg text-slate-400

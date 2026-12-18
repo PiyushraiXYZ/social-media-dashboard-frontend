@@ -68,7 +68,7 @@ export const superadminApi = apiClient.injectEndpoints({
         method: 'PATCH',
         body: { role },
       }),
-      invalidatesTags: (result, error, { id }) => ['AdminUser', { type: 'AdminUser', id }],
+      invalidatesTags: (result, error, { id }) => ['AdminUser', 'Organization', { type: 'AdminUser', id }],
     }),
 
     deleteManagedUser: b.mutation({

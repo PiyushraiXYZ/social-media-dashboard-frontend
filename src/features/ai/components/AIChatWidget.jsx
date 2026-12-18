@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { MessageCircle, X, Send, Trash2 } from 'lucide-react';
+import { MessageCircle, X, Send, Trash2, Sparkles, Bot, ShieldCheck, RotateCcw } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
@@ -24,6 +24,7 @@ export function AIChatWidget() {
   const { messages, isOpen, isTyping, error } = useSelector((s) => s.ai);
 
   const [input, setInput] = useState('');
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -93,10 +94,10 @@ export function AIChatWidget() {
   };
 
   const handleClearHistory = async () => {
-    if (!confirm('Clear all chat history? This cannot be undone.')) return;
     try {
       await clearHistory().unwrap();
       dispatch(clearMessages());
+      setShowClearConfirm(false);
     } catch (err) {
       console.error('Clear history failed:', err);
       dispatch(setError(
@@ -113,67 +114,115 @@ export function AIChatWidget() {
       {!isOpen && (
         <button
           onClick={() => dispatch(openChat())}
-          className="fixed bottom-6 right-6 z-40 grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-white shadow-lg transition hover:bg-brand-700 hover:shadow-xl"
+          type="button"
+          className="group fixed bottom-4 right-4 z-40 grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white shadow-lg shadow-indigo-900/20 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-105 hover:rounded-full hover:shadow-2xl hover:shadow-indigo-900/30 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 sm:bottom-5 sm:right-5"
           aria-label="Open AI assistant"
+          title="Chat with AI Assistant"
         >
-          <MessageCircle size={22} />
+          <MessageCircle size={21} className="transition-transform duration-300 group-hover:rotate-[-8deg] group-hover:scale-110" />
         </button>
       )}
 
       {/* Chat Window */}
       {isOpen && (
         <div
-          className="fixed bottom-6 right-6 z-50 flex h-[600px] w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+          className="ai-chat-window fixed bottom-4 right-4 z-50 flex h-[min(720px,calc(100dvh-2rem))] w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-20px_rgba(15,23,42,0.38)] sm:bottom-6 sm:right-6 sm:h-[min(680px,calc(100dvh-3rem))]"
           role="dialog"
+          aria-modal="false"
+          aria-label="SocialDesk AI Assistant"
         >
           {/* Header */}
-          <header className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-brand-600 to-indigo-600 px-4 py-3 text-white">
-            <div className="flex items-center gap-2">
-              <div className="grid h-8 w-8 place-items-center rounded-full bg-white/20 text-sm">
-                🤖
+          <header className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 px-4 py-4 text-white">
+            <div className="pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
+            <div className="relative flex min-w-0 items-center gap-3">
+              <div className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/20 bg-white/15 shadow-inner backdrop-blur-sm">
+                <Bot size={23} />
+                <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-indigo-600 bg-emerald-400" />
               </div>
-              <div>
-                <div className="text-sm font-semibold">AI Assistant</div>
-                <div className="text-xs text-white/80">
-                  Always here to help
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <div className="truncate text-sm font-semibold tracking-wide">SocialDesk AI</div>
+                  <span className="rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white/90">Assistant</span>
+                </div>
+                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/80">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_0_3px_rgba(110,231,183,0.15)]" />
+                  Ready to help with your workspace
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="relative flex shrink-0 items-center gap-1">
               <button
-                onClick={handleClearHistory}
-                disabled={clearing}
-                className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-white/20 disabled:opacity-50"
+                type="button"
+                onClick={() => setShowClearConfirm(true)}
+                disabled={clearing || messages.length === 0}
+                className="grid h-9 w-9 place-items-center rounded-xl text-white/85 transition-all duration-200 hover:rotate-[-8deg] hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40"
                 title="Clear chat history"
+                aria-label="Clear chat history"
               >
                 {clearing ? <Spinner size={16} /> : <Trash2 size={16} />}
               </button>
               <button
+                type="button"
                 onClick={() => dispatch(closeChat())}
-                className="grid h-8 w-8 place-items-center rounded-full transition hover:bg-white/20"
+                className="grid h-9 w-9 place-items-center rounded-xl text-white/85 transition-all duration-200 hover:rotate-90 hover:bg-white/15 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 title="Close chat"
+                aria-label="Close chat"
               >
-                <X size={18} />
+                <X size={19} />
               </button>
             </div>
           </header>
 
           {/* Messages */}
-          <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4">
+          <div className="ai-chat-messages flex-1 space-y-4 overflow-y-auto bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-50/60 via-slate-50 to-slate-50 px-4 py-5 sm:px-5">
+            {messages.length === 0 && (
+              <div className="flex min-h-full flex-col items-center justify-center py-6 text-center">
+                <div className="relative mb-5">
+                  <div className="absolute inset-0 rounded-3xl bg-brand-400/20 blur-xl" />
+                  <div className="relative grid h-16 w-16 place-items-center rounded-3xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white shadow-lg shadow-indigo-900/20">
+                    <Sparkles size={29} />
+                  </div>
+                </div>
+                <h3 className="text-base font-bold tracking-tight text-slate-900">How can I help you today?</h3>
+                <p className="mt-2 max-w-[260px] text-xs leading-5 text-slate-500">
+                  Ask about your SocialDesk workspace, posts, approvals or connected accounts.
+                </p>
+                <div className="mt-5 grid w-full max-w-[300px] gap-2">
+                  {[
+                    'How do I manage post approvals?',
+                    'Show me ways to improve engagement.',
+                    'How can I manage connected accounts?',
+                  ].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => setInput(suggestion)}
+                      className="group flex items-center justify-between rounded-xl border border-slate-200/80 bg-white px-3 py-2.5 text-left text-xs font-medium text-slate-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:bg-brand-50/70 hover:text-brand-700 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+                    >
+                      <span>{suggestion}</span>
+                      <span className="ml-2 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-500">→</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {messages.map((msg) => (
               <ChatBubble key={msg.id} message={msg} />
             ))}
 
             {isTyping && (
-              <div className="flex items-start gap-2">
-                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700">
-                  🤖
+              <div className="flex items-end gap-2.5" aria-live="polite" aria-label="AI assistant is responding">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white shadow-sm">
+                  <Bot size={17} />
                 </div>
-                <div className="flex-1 space-y-2 rounded-2xl rounded-tl-sm bg-white px-4 py-3 shadow-sm">
-                  <div className="h-3 w-3/4 animate-pulse rounded bg-slate-200" />
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-slate-200" />
-                  <div className="h-3 w-5/6 animate-pulse rounded bg-slate-200" />
+                <div className="rounded-2xl rounded-bl-md border border-slate-200/80 bg-white px-4 py-3 shadow-sm">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.3s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.15s]" />
+                    <span className="h-2 w-2 animate-bounce rounded-full bg-brand-500" />
+                    <span className="ml-2 text-[11px] text-slate-400">Thinking...</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -183,46 +232,126 @@ export function AIChatWidget() {
 
           {/* Error Banner */}
           {error && (
-            <div className="border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">
-              ⚠️ {error}
+            <div className="flex items-start gap-2 border-t border-rose-100 bg-rose-50 px-4 py-2.5 text-xs text-rose-700" role="alert">
+              <span aria-hidden="true">⚠</span>
+              <span className="min-w-0 flex-1">{error}</span>
             </div>
           )}
 
           {/* Input */}
-          <footer className="border-t border-slate-100 bg-white px-4 py-3">
-            <div className="flex items-end gap-2">
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask me anything…"
-                maxLength={MAX_CHAT_MESSAGE_LENGTH}
-                aria-label="Message to AI assistant"
-                disabled={isTyping}
-                className="max-h-32 min-h-[40px] flex-1 resize-none rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50"
-              />
-              <button
-                onClick={handleSend}
-                disabled={!input.trim() || isTyping}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-brand-600 text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isTyping ? (
-                  <Spinner size={16} />
-                ) : (
-                  <Send size={16} />
-                )}
-              </button>
+          <footer className="border-t border-slate-100 bg-white px-3 pb-3 pt-3 sm:px-4">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-2 transition-all duration-200 focus-within:border-brand-300 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(99,102,241,0.08)]">
+              <div className="flex items-end gap-2">
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Message SocialDesk AI..."
+                  maxLength={MAX_CHAT_MESSAGE_LENGTH}
+                  aria-label="Message to AI assistant"
+                  disabled={isTyping}
+                  className="max-h-32 min-h-[42px] flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed"
+                />
+                <button
+                  type="button"
+                  onClick={handleSend}
+                  disabled={!input.trim() || isTyping}
+                  aria-label="Send message"
+                  title="Send message"
+                  className="group grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:scale-105 hover:shadow-md hover:shadow-indigo-900/20 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:scale-100"
+                >
+                  {isTyping ? <Spinner size={16} /> : <Send size={16} className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />}
+                </button>
+              </div>
             </div>
-            <div className="mt-2 text-[10px] text-slate-400">
-              <span>{input.length} / {MAX_CHAT_MESSAGE_LENGTH} characters</span>
-              <span className="mx-1">·</span>
-              <span>Press Enter to send · Shift+Enter for new line</span>
+            <div className="mt-2 flex items-center justify-between gap-2 px-1 text-[10px] text-slate-400">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck size={11} />
+                <span>AI responses may need verification</span>
+              </span>
+              <span className={input.length > MAX_CHAT_MESSAGE_LENGTH * 0.85 ? 'font-semibold text-amber-600' : ''}>
+                {input.length}/{MAX_CHAT_MESSAGE_LENGTH} · Enter to send
+              </span>
             </div>
           </footer>
         </div>
       )}
+      {isOpen && showClearConfirm && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[3px]"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !clearing) setShowClearConfirm(false);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="clear-chat-title"
+            aria-describedby="clear-chat-description"
+            className="w-full max-w-[360px] overflow-hidden rounded-3xl border border-white/70 bg-white shadow-[0_24px_80px_-18px_rgba(15,23,42,0.48)] animate-[clearDialogIn_180ms_ease-out]"
+          >
+            <div className="p-6 pb-5">
+              <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-600 ring-1 ring-rose-100">
+                <Trash2 size={21} />
+              </div>
+              <h2 id="clear-chat-title" className="text-lg font-bold tracking-tight text-slate-900">Clear chat history?</h2>
+              <p id="clear-chat-description" className="mt-2 text-sm leading-6 text-slate-500">
+                This removes all messages from this conversation. You can’t undo this action.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/80 p-4 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                disabled={clearing}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-200 disabled:opacity-50"
+              >
+                Keep messages
+              </button>
+              <button
+                type="button"
+                onClick={handleClearHistory}
+                disabled={clearing}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-rose-600/20 transition hover:bg-rose-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-rose-200 disabled:cursor-wait disabled:opacity-70"
+              >
+                {clearing && <Spinner size={15} />}
+                {clearing ? 'Clearing…' : 'Clear history'}
+              </button>
+            </div>
+          </section>
+          <style>{`@keyframes clearDialogIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
+        </div>
+      )}
+      <style>{`
+        .ai-chat-window {
+          transform-origin: bottom right;
+          animation: aiChatEnter 220ms cubic-bezier(.2,.8,.2,1) both;
+        }
+        .ai-chat-messages {
+          scrollbar-width: thin;
+          scrollbar-color: #cbd5e1 transparent;
+        }
+        .ai-chat-messages::-webkit-scrollbar { width: 6px; }
+        .ai-chat-messages::-webkit-scrollbar-thumb {
+          border-radius: 999px;
+          background: #cbd5e1;
+        }
+        @keyframes aiChatEnter {
+          from { opacity: 0; transform: translateY(12px) scale(.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .ai-chat-window { animation: none; }
+          .ai-chat-window *, .ai-chat-window *::before, .ai-chat-window *::after {
+            scroll-behavior: auto !important;
+            transition-duration: .01ms !important;
+            animation-duration: .01ms !important;
+            animation-iteration-count: 1 !important;
+          }
+        }
+      `}</style>
     </>
   );
 }
@@ -237,18 +366,18 @@ function ChatBubble({ message }) {
   return (
     <div className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
       {!isUser && (
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-brand-100 text-brand-700">
-          🤖
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-indigo-600 text-white shadow-sm">
+          <Bot size={17} />
         </div>
       )}
 
       <div
-        className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
+        className={`max-w-[88%] break-words rounded-2xl px-4 py-3 text-sm shadow-sm transition-shadow duration-200 hover:shadow-md ${
           isUser
-          ? 'rounded-tr-sm bg-brand-600 text-white break-words'
+            ? 'rounded-br-md bg-gradient-to-br from-brand-600 to-indigo-600 text-white'
             : isError
-            ? 'rounded-tl-sm border border-red-200 bg-red-50 text-red-800'
-            : 'rounded-tl-sm bg-white text-slate-800'
+              ? 'rounded-bl-md border border-rose-200 bg-rose-50 text-rose-800'
+              : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-800'
         }`}
       >
         {/* User message — plain text */}
@@ -362,7 +491,7 @@ function ChatBubble({ message }) {
         {/* RAG Sources */}
         {!isUser && message.sources && message.sources.length > 0 && (
           <div className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
-            <div className="font-medium">Sources:</div>
+            <div className="mb-1 flex items-center gap-1.5 font-semibold text-slate-600"><ShieldCheck size={12} /> References</div>
             <ul className="mt-1 list-inside list-disc space-y-0.5">
               {message.sources.slice(0, 3).map((src, i) => (
                 <li key={i} className="truncate">
