@@ -154,8 +154,12 @@ export function OrganizationsTable() {
     if (admin.is_active === false || admin.is_active === 0 || admin.status === 'inactive') {
       return 'Inactive';
     }
+    if (admin.must_change_password === true && admin.onboarding_otp_verified !== true) {
+      return 'Pending verification';
+    }
     return 'Active';
   };
+
 
   const totalUsers = orgs.reduce((sum, organization) => sum + (Number(getUserCount(organization)) || 0), 0);
   const totalPosts = orgs.reduce((sum, organization) => sum + (Number(getPostCount(organization)) || 0), 0);
@@ -190,6 +194,7 @@ export function OrganizationsTable() {
                   name: getOrganizationName(organization),
                 }}
                 alt={`${getOrganizationName(organization)} profile picture`}
+                zoomOnClick
               />
             ) : (
               <Building2 size={19} strokeWidth={1.8} />
@@ -447,6 +452,7 @@ export function OrganizationsTable() {
                               name: getOrganizationName(organization),
                             }}
                             alt={`${getOrganizationName(organization)} profile picture`}
+                            zoomOnClick
                           />
                         ) : (
                           <Building2 size={19} strokeWidth={1.8} />

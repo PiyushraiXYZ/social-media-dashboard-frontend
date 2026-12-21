@@ -74,17 +74,24 @@ export function RecentActivity() {
             const { label, tone } = prettifyStatus(post.status);
 
             return (
-              <li key={post.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  {platform && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50"><PlatformIcon platform={platform} /></span>}
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-800" title={getPostDisplayTitle(post)}>
-                      {getPostDisplayTitle(post)}
-                    </p>
-                    {(post.updated_at || post.created_at) && <time dateTime={post.updated_at || post.created_at} className="mt-1 block text-xs text-slate-500">{formatActivityTime(post.updated_at || post.created_at)}</time>}
+              <li key={post.id} className="-mx-2 rounded-lg py-3 first:pt-0 last:pb-0">
+                <button
+                  type="button"
+                  onClick={() => navigate(PATHS.postView(post.id))}
+                  aria-label={`View post: ${getPostDisplayTitle(post)}`}
+                  className="group flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left transition-colors duration-150 hover:bg-violet-100/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    {platform && <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-50 transition-colors duration-150 group-hover:bg-white"><PlatformIcon platform={platform} /></span>}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-slate-800" title={getPostDisplayTitle(post)}>
+                        {getPostDisplayTitle(post)}
+                      </p>
+                      {(post.updated_at || post.created_at) && <time dateTime={post.updated_at || post.created_at} className="mt-1 block text-xs text-slate-500">{formatActivityTime(post.updated_at || post.created_at)}</time>}
+                    </div>
                   </div>
-                </div>
-                <Badge tone={tone}>{label}</Badge>
+                  <Badge tone={tone}>{label}</Badge>
+                </button>
               </li>
             );
           })}

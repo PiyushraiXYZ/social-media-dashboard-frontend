@@ -234,6 +234,7 @@ export function ProfilePage() {
                   user={previewUrl ? { ...user, profile_image: previewUrl } : user}
                   className="absolute inset-0 overflow-hidden rounded-[26px]"
                   fallbackClassName="bg-gradient-to-br from-indigo-500 via-indigo-600 to-violet-600 text-3xl font-bold text-white"
+                  zoomOnClick
                 />
               </div>
 

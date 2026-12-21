@@ -50,6 +50,28 @@ beforeEach(() => {
 describe('OrganizationsTable details', () => {
   beforeEach(() => localStorage.clear());
 
+  it('shows pending verification until the admin verifies the OTP, then shows active', () => {
+    mocks.list.mockReturnValue({
+      data: { organizations: [{ ...organization, is_active: true, must_change_password: true, onboarding_otp_verified: false }], total: 1 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const { rerender } = render(<OrganizationsTable />);
+    expect(screen.getAllByText('Pending verification').length).toBeGreaterThan(0);
+
+    mocks.list.mockReturnValue({
+      data: { organizations: [{ ...organization, is_active: true, must_change_password: true, onboarding_otp_verified: true }], total: 1 },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    rerender(<OrganizationsTable />);
+    expect(screen.getAllByText('Active').length).toBeGreaterThan(0);
+  });
+
   it('hides organizations whose admin was deleted in this browser', () => {
     localStorage.setItem('socialdesk.superadmin.deletedAdminIds', JSON.stringify(['42']));
     render(<OrganizationsTable />);
@@ -58,7 +80,7 @@ describe('OrganizationsTable details', () => {
 
   it('requests details using admin_id and renders values from the API response', async () => {
     render(<OrganizationsTable />);
-    fireEvent.click(screen.getByRole('button', { name: /view/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /view shilsha/i })[0]);
 
     await waitFor(() => expect(mocks.detail).toHaveBeenCalledWith(42, expect.anything()));
     const dialog = await screen.findByRole('dialog', { name: /organization detail/i });
@@ -72,7 +94,7 @@ describe('OrganizationsTable details', () => {
   it('keeps organization list data visible if detail fields are absent', async () => {
     mocks.detail.mockReturnValue({ data: {}, isLoading: false, isError: false });
     render(<OrganizationsTable />);
-    fireEvent.click(screen.getByRole('button', { name: /view/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /view shilsha/i })[0]);
 
     const dialog = await screen.findByRole('dialog', { name: /organization detail/i });
     expect(within(dialog).getByText('Shilsha')).toBeInTheDocument();

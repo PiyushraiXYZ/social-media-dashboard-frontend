@@ -22,6 +22,14 @@ export const authApi = apiClient.injectEndpoints({
       query: (body) => ({ url: '/auth/onboarding/verify-otp', method: 'POST', body }),
     }),
 
+    resendOnboardingOtp: b.mutation({
+      query: (body) => ({ url: '/auth/onboarding/resend-otp', method: 'POST', body }),
+    }),
+
+    createOnboardingPassword: b.mutation({
+      query: (body) => ({ url: '/auth/onboarding/create-password', method: 'POST', body }),
+    }),
+
     register: b.mutation({
       query: (body) => ({
         url: '/auth/register',
@@ -76,6 +84,9 @@ export const {
   useLoginMutation,
   useRegisterMutation,
   useForgotPasswordMutation,
+  useVerifyOnboardingOtpMutation,
+  useResendOnboardingOtpMutation,
+  useCreateOnboardingPasswordMutation,
   useResetPasswordMutation,
   useGetMeQuery,
   useLazyGetMeQuery,

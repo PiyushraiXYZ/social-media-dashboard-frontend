@@ -10,7 +10,7 @@ import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery, useUpdateManagedUserRoleMutation } from '../api.js';
+import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery, useUpdateManagedUserRoleMutation, useUpdateManagedUserStatusMutation } from '../api.js';
 import { ManagedUsersModal } from '../components/OrganizationsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
@@ -114,11 +114,15 @@ function AdminDetailCard({ organization }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [confirmDowngrade, setConfirmDowngrade] = useState(false);
+  const [confirmStatusChange, setConfirmStatusChange] = useState(false);
   const [roleError, setRoleError] = useState('');
+  const [statusError, setStatusError] = useState('');
+  const [statusNotice, setStatusNotice] = useState('');
   const [usersOpen, setUsersOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
   const [deleteAdmin, { isLoading: isDeleting }] = useDeleteManagedUserMutation();
   const [updateRole, { isLoading: isDowngrading }] = useUpdateManagedUserRoleMutation();
+  const [updateStatus, { isLoading: isUpdatingStatus }] = useUpdateManagedUserStatusMutation();
   const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
   const detailQuery = useGetOrganizationDetailQuery(adminId, { skip: adminId == null });
   const response = detailQuery.data?.data ?? detailQuery.data ?? {};
@@ -130,6 +134,22 @@ function AdminDetailCard({ organization }) {
   const address = detail.address || detail.org_address || detail.organization_address || detail.organization?.address || detail.admin?.address || organization.address;
   const userCount = detail.user_count ?? detail.total_users ?? detail.users_count ?? detail.metrics?.users ?? organization.user_count ?? organization.total_users;
   const postCount = detail.post_count ?? detail.total_posts ?? detail.posts_count ?? detail.metrics?.posts ?? organization.post_count ?? organization.total_posts;
+  const isAdminActive = (detail.is_active ?? detail.admin?.is_active ?? organization.is_active ?? organization.admin?.is_active) !== false
+    && (detail.is_active ?? detail.admin?.is_active ?? organization.is_active ?? organization.admin?.is_active) !== 0;
+
+  const handleToggleAdminStatus = async () => {
+    if (adminId == null || isUpdatingStatus) return;
+    setStatusError('');
+    setStatusNotice('');
+    try {
+      await updateStatus({ id: adminId, isActive: !isAdminActive }).unwrap();
+      setConfirmStatusChange(false);
+      setStatusNotice(`Admin ${isAdminActive ? 'deactivated' : 'activated'} successfully.`);
+    } catch (error) {
+      setStatusError(error?.data?.detail || error?.error || `Could not ${isAdminActive ? 'deactivate' : 'activate'} this admin. Please try again.`);
+      setConfirmStatusChange(false);
+    }
+  };
 
   const handleDeleteAdmin = async () => {
     if (adminId == null || isDeleting) return;
@@ -185,19 +205,31 @@ function AdminDetailCard({ organization }) {
         panelClassName="max-w-xl"
         footer={<div className="flex w-full flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
-            <Button variant="subtle" size="sm" onClick={() => { setRoleError(''); setConfirmDowngrade(true); }} disabled={isDeleting || isDowngrading}>
+            <Button variant={isAdminActive ? 'danger' : 'primary'} size="sm" onClick={() => { setStatusError(''); setStatusNotice(''); setConfirmStatusChange(true); }} disabled={isDeleting || isDowngrading || isUpdatingStatus}>
+              {isAdminActive ? 'Deactivate admin' : 'Activate admin'}
+            </Button>
+            <Button variant="subtle" size="sm" onClick={() => { setRoleError(''); setConfirmDowngrade(true); }} disabled={isDeleting || isDowngrading || isUpdatingStatus}>
               <UserRound size={14} /> Make user
             </Button>
-            <Button variant="danger" size="sm" onClick={() => { setDeleteError(''); setConfirmDelete(true); }} disabled={isDeleting || isDowngrading}>
+            <Button variant="danger" size="sm" onClick={() => { setDeleteError(''); setConfirmDelete(true); }} disabled={isDeleting || isDowngrading || isUpdatingStatus}>
               <Trash2 size={14} /> Delete admin
             </Button>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)} disabled={isDeleting || isDowngrading}>Close</Button>
+          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(false)} disabled={isDeleting || isDowngrading || isUpdatingStatus}>Close</Button>
         </div>}
       >
         <div className="space-y-3">
           {deleteError && <Alert tone="danger" title="Could not delete admin">{deleteError}</Alert>}
           {roleError && <Alert tone="danger" title="Could not change role">{roleError}</Alert>}
+          {statusError && <Alert tone="danger" title="Could not update admin status">{statusError}</Alert>}
+          {statusNotice && <Alert tone="success" title="Admin status updated">{statusNotice}</Alert>}
+          {confirmStatusChange && <Alert tone={isAdminActive ? 'warning' : 'info'} title={`${isAdminActive ? 'Deactivate' : 'Activate'} this admin?`}>
+            <p>{isAdminActive ? 'The admin will no longer be able to sign in until the account is activated again.' : 'The admin will be able to sign in again.'}</p>
+            <div className="mt-3 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setConfirmStatusChange(false)} disabled={isUpdatingStatus}>Cancel</Button>
+              <Button variant={isAdminActive ? 'danger' : 'primary'} size="sm" onClick={handleToggleAdminStatus} loading={isUpdatingStatus} disabled={isUpdatingStatus}>{isAdminActive ? 'Deactivate admin' : 'Activate admin'}</Button>
+            </div>
+          </Alert>}
           {confirmDowngrade && <Alert tone="info" title="Change this admin to a User?">
             <p>This removes Admin permissions from the account. The account will have User access.</p>
             <div className="mt-3 flex justify-end gap-2">
@@ -251,6 +283,7 @@ function AdminAvatar({ image, name, rounded = 'rounded-xl' }) {
         <ProfileAvatar
           user={{ profile_image: image, name }}
           alt={`${name} profile picture`}
+          zoomOnClick
         />
       ) : (
         <Building2 size={19} />

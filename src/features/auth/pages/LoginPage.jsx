@@ -90,7 +90,7 @@ export function LoginPage() {
       }).unwrap();
 
       if (res?.otp_required === true) {
-        navigate('/onboarding/verify-email', { replace: true, state: { email: values.email.trim().toLowerCase(), role: values.role } });
+        navigate(PATHS.onboardingVerify, { replace: true, state: { email: res.email || values.email.trim().toLowerCase(), role: res.role || values.role, resendAt: Date.now() + 120_000 } });
         return;
       }
 
@@ -101,6 +101,20 @@ export function LoginPage() {
     } catch (err) {
       const message =
         err?.data?.detail || err?.error || 'Login failed. Please try again.';
+
+      const normalizedMessage = String(message).toLowerCase();
+      if (
+        values.role === 'admin' &&
+        normalizedMessage.includes('temporar') &&
+        normalizedMessage.includes('password') &&
+        normalizedMessage.includes('expir')
+      ) {
+        navigate(PATHS.forgotPassword, {
+          replace: true,
+          state: { email: values.email.trim().toLowerCase(), temporaryPasswordExpired: true },
+        });
+        return;
+      }
 
       setServerError(message);
       dispatch(setAuthError(message));

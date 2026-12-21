@@ -34,7 +34,6 @@ import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Input } from '../../../components/ui/Input/Input.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { Table } from '../../../components/ui/Table/Table.jsx';
 import { Toast } from '../../../components/ui/Toast/Toast.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 import { parseServerDate } from '../../../utils/date.js';
@@ -76,7 +75,7 @@ function AdminIdentity({ admin }) {
   if (!admin) return <span className="text-xs text-slate-500">Admin details unavailable</span>;
 
   return (
-    <div className="min-w-[160px]">
+    <div className="min-w-0">
       <p className="text-xs font-semibold text-slate-700">{admin.name || 'Name unavailable'}</p>
       <p className="mt-1 break-all text-xs text-slate-500">{admin.email || 'Email unavailable'}</p>
     </div>
@@ -88,7 +87,7 @@ function BrandList({ brands }) {
   if (!brands.length) return <span className="text-xs text-slate-500">No brands</span>;
 
   return (
-    <ul aria-label="Associated brands" className="flex min-w-[120px] flex-wrap gap-1.5">
+    <ul aria-label="Associated brands" className="flex min-w-0 flex-wrap gap-1.5">
       {brands.map((brand, index) => {
         const name = brandName(brand);
         return name ? (
@@ -103,7 +102,7 @@ function BrandList({ brands }) {
 
 function ManagedByCell({ user }) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <AdminIdentity admin={user.admin} />
       <div className="space-y-1">
         <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Brands</p>
@@ -148,14 +147,14 @@ function requestErrorMessage(error) {
 
 function DetailField({ icon: Icon, label, value }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
-      <div className="mb-2 flex items-center gap-2 text-slate-400">
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+      <div className="mb-1 flex items-center gap-2 text-slate-400">
         {Icon && <Icon size={14} />}
-        <dt className="text-[10px] font-bold uppercase tracking-[0.1em]">
+        <dt className="text-[9px] font-bold uppercase tracking-[0.1em]">
           {label}
         </dt>
       </div>
-      <dd className="break-words text-sm font-semibold text-slate-800">
+      <dd className="break-words text-[13px] font-semibold text-slate-800">
         {value ?? '—'}
       </dd>
     </div>
@@ -321,104 +320,6 @@ export function AllUsersTable() {
       showError(error);
     }
   };
-
-  const columns = [
-    {
-      key: 'account',
-      title: 'ACCOUNT',
-      minWidth: 240,
-      render: (user) => (
-        <div className="flex min-w-[220px] items-center gap-3 py-1">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
-            {user.profile_image || user.profileImage ? (
-              <ProfileAvatar
-                user={{ ...user, name: accountName(user) }}
-                alt={`${accountName(user)} profile picture`}
-              />
-            ) : (
-              <UserRound size={18} />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-800">
-              {accountName(user)}
-            </p>
-            <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
-              <Mail size={11} className="shrink-0 text-slate-400" />
-              {user.email || 'No email available'}
-            </p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'role',
-      title: 'ROLE',
-      width: 110,
-      render: (user) => {
-        const isAdmin = normalizeRole(user.role) === 'admin';
-        return (
-          <Badge tone={isAdmin ? 'warning' : 'info'}>
-            {isAdmin ? 'Admin' : 'User'}
-          </Badge>
-        );
-      },
-    },
-    {
-      key: 'admin',
-      title: 'MANAGED BY',
-      minWidth: 220,
-      render: (user) => <ManagedByCell user={user} />,
-    },
-    {
-      key: 'total_posts',
-      title: 'POSTS',
-      width: 85,
-      render: (user) => <span className="text-xs font-semibold text-slate-700">{user.total_posts ?? 0}</span>,
-    },
-    {
-      key: 'status',
-      title: 'ACCOUNT STATUS',
-      width: 140,
-      render: (user) => <StatusIndicator active={Boolean(user.is_active)} />,
-    },
-    {
-      key: 'last_login_at',
-      title: 'LAST LOGIN',
-      width: 155,
-      render: (user) => (
-        <span className="text-xs text-slate-600">
-          {formatDate(user.last_login_at || user.last_login, true)}
-        </span>
-      ),
-    },
-    {
-      key: 'created_at',
-      title: 'CREATED',
-      width: 135,
-      render: (user) => (
-        <span className="text-xs text-slate-600">
-          {formatDate(user.created_at)}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      title: '',
-      width: 110,
-      render: (user) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setSelectedId(user.id)}
-          aria-label={`View ${user.email || accountName(user)}`}
-        >
-          <Eye size={14} className="mr-1.5" />
-          Details
-        </Button>
-      ),
-    },
-  ];
 
   if (listQuery.isLoading) {
     return (
@@ -642,13 +543,52 @@ export function AllUsersTable() {
             )}
           </div>
         ) : (
-          <div className="account-table-content min-w-0 overflow-x-auto">
-            <Table
-              columns={columns}
-              rows={users}
-              empty="No User or Admin accounts match these filters."
-              tableClassName="min-w-[850px] w-full"
-            />
+          <div className="account-list divide-y divide-slate-100">
+            {users.map((user) => {
+              const isAdmin = normalizeRole(user.role) === 'admin';
+              return (
+                <article key={user.id} className="px-4 py-3 transition-colors odd:bg-white even:bg-slate-50/70 hover:bg-indigo-50/40 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+                      {user.profile_image || user.profileImage ? (
+                        <ProfileAvatar user={{ ...user, name: accountName(user) }} alt={`${accountName(user)} profile picture`} zoomOnClick />
+                      ) : <UserRound size={20} />}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="break-words text-base font-semibold text-slate-900">{accountName(user)}</h4>
+                      <p className="mt-1 flex items-start gap-2 break-all text-sm text-slate-600">
+                        <Mail size={14} className="mt-0.5 shrink-0 text-slate-400" />
+                        {user.email || 'No email available'}
+                      </p>
+                    </div>
+                    <Badge tone={isAdmin ? 'warning' : 'info'}>{isAdmin ? 'Admin' : 'User'}</Badge>
+                    <StatusIndicator active={Boolean(user.is_active)} />
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedId(user.id)} aria-label={`View details for ${user.email || accountName(user)}`}>
+                      <Eye size={14} className="mr-1.5" /> Details
+                    </Button>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="min-w-0">
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Managed by &amp; brands</dt>
+                      <dd><ManagedByCell user={user} /></dd>
+                    </div>
+                    <div>
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Posts</dt>
+                      <dd className="text-sm font-semibold text-slate-700">{user.total_posts ?? 0}</dd>
+                    </div>
+                    <div>
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Last login</dt>
+                      <dd className="text-sm text-slate-600">{formatDate(user.last_login_at || user.last_login, true)}</dd>
+                    </div>
+                    <div>
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Created</dt>
+                      <dd className="text-sm text-slate-600">{formatDate(user.created_at)}</dd>
+                    </div>
+                  </dl>
+                </article>
+              );
+            })}
+            {users.length === 0 && <div className="p-6 text-sm text-slate-500">No User or Admin accounts match these filters.</div>}
           </div>
         )}
 
@@ -705,13 +645,15 @@ export function AllUsersTable() {
           open
           onClose={() => setSelectedId(null)}
           title="Account details"
-          panelClassName="max-w-3xl"
-          contentClassName="px-3 py-3 sm:px-5"
+          panelClassName="max-w-2xl !max-h-[85dvh]"
+          headerClassName="!px-4 !py-2.5 sm:!px-4 sm:!py-2.5"
+          contentClassName="px-3 py-2 sm:px-4"
           footer={
             <Button variant="outline" onClick={() => setSelectedId(null)}>
               Close
             </Button>
           }
+          footerClassName="!py-2 sm:!py-2"
         >
           {detailQuery.isLoading && (
             <div className="space-y-3">
@@ -727,10 +669,10 @@ export function AllUsersTable() {
           )}
 
           {selectedUser && !detailQuery.isError && (
-            <div className="space-y-5">
-              <div className="flex items-center gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-4 sm:p-5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
-                  <UserRound size={22} />
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-violet-50 p-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+                  <UserRound size={19} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="truncate text-base font-bold text-slate-900">
@@ -759,7 +701,7 @@ export function AllUsersTable() {
               </div>
 
               <div>
-                <div className="mb-3">
+                <div className="mb-2">
                   <h4 className="text-sm font-semibold text-slate-800">
                     Account information
                   </h4>
@@ -768,7 +710,7 @@ export function AllUsersTable() {
                   </p>
                 </div>
 
-                <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <DetailField icon={UserRound} label="Personal name" value={selectedUser.personal_name || selectedUser.name || selectedUser.full_name} />
                   <DetailField icon={Mail} label="Email address" value={selectedUser.email} />
                   <DetailField icon={ShieldCheck} label="Role" value={selectedRole === 'admin' ? 'Admin' : 'User'} />
@@ -780,8 +722,8 @@ export function AllUsersTable() {
                   <DetailField icon={Clock3} label="Last login" value={formatDate(selectedUser.last_login_at || selectedUser.last_login, true)} />
                   <DetailField label="Persona" value={selectedUser.persona} />
                   <DetailField label="Industry" value={selectedUser.industry} />
-                  <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5">
-                    <div className="mb-2 flex items-center gap-2 text-slate-400">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5">
+                    <div className="mb-1.5 flex items-center gap-2 text-slate-400">
                       <Building2 size={14} />
                       <dt className="text-[10px] font-bold uppercase tracking-[0.1em]">Brands</dt>
                     </div>
@@ -799,8 +741,8 @@ export function AllUsersTable() {
                 </Alert>
               )}
 
-              <div className="border-t border-slate-100 pt-4">
-                <div className="mb-3">
+              <div className="border-t border-slate-100 pt-3">
+                <div className="mb-2">
                   <h4 className="text-sm font-semibold text-slate-800">
                     Account controls
                   </h4>

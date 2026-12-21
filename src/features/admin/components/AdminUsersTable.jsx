@@ -159,6 +159,7 @@ export function AdminUsersTable({ onCreateClick }) {
                 user={{ ...user, name: displayName }}
                 alt={`${displayName} profile picture`}
                 fallbackClassName="premium-user-avatar-fallback"
+                zoomOnClick
               />
               <span className="premium-avatar-status" />
             </div>

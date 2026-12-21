@@ -27,7 +27,7 @@ describe('forgot password', () => {
 
   afterEach(cleanup);
 
-  it('validates the email and submits a generic reset request', async () => {
+  it('validates the email and submits a generic temporary-password request', async () => {
     mocks.forgotPassword.mockReturnValue({
       unwrap: () => Promise.resolve({
         message: 'If an account exists for this email, a password reset link has been sent.',
@@ -35,31 +35,31 @@ describe('forgot password', () => {
     });
     setup();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request temporary password' }));
     expect(await screen.findByText('Email is required')).toBeTruthy();
     expect(mocks.forgotPassword).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Work email'), {
       target: { value: ' person@example.com ' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request temporary password' }));
 
     await waitFor(() => expect(mocks.forgotPassword).toHaveBeenCalledWith({ email: 'person@example.com' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'If an account exists for this email, a password reset link has been sent.',
+      'If an account exists for this email, we will email the next steps.',
     );
     expect(screen.getByRole('link', { name: 'Return to sign in' })).toHaveAttribute('href', '/login');
   });
 
-  it('shows request errors without exposing account existence', async () => {
+  it('keeps the generic confirmation when the request fails', async () => {
     mocks.forgotPassword.mockReturnValue({
       unwrap: () => Promise.reject({ data: { detail: 'Unable to send reset email. Please try again.' } }),
     });
     setup();
     fireEvent.change(screen.getByLabelText('Work email'), { target: { value: 'person@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Request temporary password' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to send reset email. Please try again.');
+    expect(await screen.findByRole('status')).toHaveTextContent('If an account exists for this email, we will email the next steps.');
     expect(screen.queryByText(/email is registered|account was not found/i)).toBeNull();
   });
 });
