@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   Building2,
@@ -28,8 +29,10 @@ import {
 import {
   useListOrganizationsQuery,
   useListAllUsersQuery,
+  useListAllPostsQuery,
   useGetOrganizationDetailQuery,
   useGetManagedUserQuery,
+  useUpdateAdminSelfApprovalMutation,
 } from '../api.js';
 
 import { Table } from '../../../components/ui/Table/Table.jsx';
@@ -41,6 +44,7 @@ import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { getDeletedAdminIds } from '../deletedAccounts.js';
 import { AllPostsTable } from './AllPostsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
+import { PATHS } from '../../../routes/routePaths.js';
 
 const getOrganizationName = (organization) =>
   organization.org_name ||
@@ -69,6 +73,7 @@ const getPostCount = (organization) =>
   organization.posts?.length;
 
 export function OrganizationsTable() {
+  const navigate = useNavigate();
   const {
     data,
     isLoading,
@@ -77,6 +82,11 @@ export function OrganizationsTable() {
     error,
     refetch,
   } = useListOrganizationsQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 30_000,
+  });
+  const postsQuery = useListAllPostsQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
     pollingInterval: 30_000,
@@ -162,7 +172,17 @@ export function OrganizationsTable() {
 
 
   const totalUsers = orgs.reduce((sum, organization) => sum + (Number(getUserCount(organization)) || 0), 0);
-  const totalPosts = orgs.reduce((sum, organization) => sum + (Number(getPostCount(organization)) || 0), 0);
+  const postsResponse = postsQuery.data;
+  const posts = Array.isArray(postsResponse)
+    ? postsResponse
+    : Array.isArray(postsResponse?.posts)
+      ? postsResponse.posts
+      : Array.isArray(postsResponse?.data?.posts)
+        ? postsResponse.data.posts
+        : [];
+  const totalPosts = Number(
+    postsResponse?.total ?? postsResponse?.count ?? postsResponse?.data?.total ?? postsResponse?.data?.count ?? posts.length,
+  );
 
   const filteredOrgs = orgs
     .filter((organization) => {
@@ -253,6 +273,14 @@ export function OrganizationsTable() {
       ),
     },
     {
+      key: 'post_approval',
+      title: 'POST APPROVAL',
+      render: (organization) => {
+        const enabled = Boolean(organization.can_self_approve_posts ?? organization.admin?.can_self_approve_posts);
+        return <Badge tone={enabled ? 'success' : 'warning'}>{enabled ? 'Self-approval' : 'Superadmin review'}</Badge>;
+      },
+    },
+    {
       key: 'created',
       title: 'CREATED ON',
       render: (organization) => {
@@ -321,10 +349,10 @@ export function OrganizationsTable() {
 
       {/* Platform overview */}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <OverviewCard icon={Building2} label="Total Admins" value={totalOrganizations} helper="Registered workspaces" tone="indigo" />
-        <OverviewCard icon={UserRound} label="Total Users" value={totalUsers.toLocaleString()} helper="Across all organizations" tone="blue" />
-        <OverviewCard icon={FileText} label="Total Posts" value={totalPosts.toLocaleString()} helper="Created across the platform" tone="emerald" />
-        <OverviewCard icon={Globe2} label="Connected Accounts" value={socialAccountTotal ?? '—'} helper="Across all organizations" tone="amber" />
+        <OverviewCard icon={Building2} label="Total Admins" value={totalOrganizations} helper="Registered workspaces" tone="indigo" onClick={() => navigate('/superadmin/management')} />
+        <OverviewCard icon={UserRound} label="Total Users" value={totalUsers.toLocaleString()} helper="Across all organizations" tone="blue" onClick={() => navigate('/superadmin/management?tab=users')} />
+        <OverviewCard icon={FileText} label="Total Posts" value={postsQuery.isLoading ? '—' : totalPosts.toLocaleString()} helper="Created across the platform" tone="emerald" onClick={() => navigate('/superadmin/management?tab=posts')} />
+        <OverviewCard icon={Globe2} label="Connected Accounts" value={socialAccountTotal ?? '—'} helper="Across all organizations" tone="amber" onClick={() => navigate(PATHS.superadminSocialAccounts)} />
       </div>
 
       {/* Social channel summary */}
@@ -633,7 +661,7 @@ export function OrganizationsTable() {
   );
 }
 
-function OverviewCard({ icon: Icon, label, value, helper, tone, indicator }) {
+function OverviewCard({ icon: Icon, label, value, helper, tone, indicator, onClick }) {
   const tones = {
     indigo: 'bg-indigo-50 text-indigo-600 ring-indigo-100',
     emerald: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
@@ -642,7 +670,7 @@ function OverviewCard({ icon: Icon, label, value, helper, tone, indicator }) {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <button type="button" onClick={onClick} className="w-full rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
       <div className="flex items-start justify-between gap-3">
         <div className={`flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${tones[tone]}`}>
           <Icon size={18} strokeWidth={1.8} />
@@ -657,7 +685,7 @@ function OverviewCard({ icon: Icon, label, value, helper, tone, indicator }) {
       <p className="mt-4 text-xs font-medium text-slate-500">{label}</p>
       <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{value}</p>
       <p className="mt-1 text-xs text-slate-400">{helper}</p>
-    </div>
+    </button>
   );
 }
 
@@ -891,6 +919,10 @@ function unwrapOrganization(response) {
 }
 
 function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) {
+  const [updateSelfApproval, updateState] = useUpdateAdminSelfApprovalMutation();
+  const [permissionOverride, setPermissionOverride] = useState(null);
+  const [permissionError, setPermissionError] = useState('');
+  const [permissionNotice, setPermissionNotice] = useState('');
   const { data, isLoading, isError, error } = useGetOrganizationDetailQuery(adminId, {
     skip: adminId == null,
     refetchOnMountOrArgChange: true,
@@ -935,6 +967,20 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
     detail.stats?.post_count ??
     detail.stats?.posts ??
     getPostCount(listedOrganization);
+  const canSelfApprovePosts = permissionOverride ?? Boolean(detail.can_self_approve_posts ?? detail.admin?.can_self_approve_posts ?? listedOrganization.can_self_approve_posts ?? listedOrganization.admin?.can_self_approve_posts);
+
+  const toggleSelfApproval = async () => {
+    const next = !canSelfApprovePosts;
+    setPermissionError('');
+    setPermissionNotice('');
+    try {
+      await updateSelfApproval({ adminId, can_self_approve_posts: next }).unwrap();
+      setPermissionOverride(next);
+      setPermissionNotice(`Self-approval ${next ? 'enabled' : 'disabled'} successfully.`);
+    } catch (updateError) {
+      setPermissionError(updateError?.data?.detail || updateError?.error || 'Could not update this admin’s permission. Please try again.');
+    }
+  };
 
   return (
     <Modal
@@ -995,6 +1041,19 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
             <DetailMetric icon={Users} label="Total users" value={userCount} color="blue" />
             <DetailMetric icon={FileText} label="Total posts" value={postCount} color="emerald" />
           </div>
+        </div>
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Admin post approval</p>
+              <p className="mt-0.5 text-xs text-slate-600">{canSelfApprovePosts ? 'This admin can approve their own posts.' : 'Posts from this admin require superadmin approval.'}</p>
+            </div>
+            <Button variant={canSelfApprovePosts ? 'outline' : 'primary'} size="sm" onClick={toggleSelfApproval} loading={updateState.isLoading} disabled={updateState.isLoading}>
+              {canSelfApprovePosts ? 'Require superadmin review' : 'Allow self-approval'}
+            </Button>
+          </div>
+          {permissionError && <div className="mt-3"><Alert tone="danger" title="Could not update permission">{permissionError}</Alert></div>}
+          {permissionNotice && <div className="mt-3"><Alert tone="success" title="Permission updated">{permissionNotice}</Alert></div>}
         </div>
       </div>
     </Modal>

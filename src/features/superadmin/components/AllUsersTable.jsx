@@ -100,18 +100,6 @@ function BrandList({ brands }) {
   );
 }
 
-function ManagedByCell({ user }) {
-  return (
-    <div className="space-y-1.5">
-      <AdminIdentity admin={user.admin} />
-      <div className="space-y-1">
-        <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Brands</p>
-        <BrandList brands={userBrands(user)} />
-      </div>
-    </div>
-  );
-}
-
 function formatDate(value, includeTime = false) {
   if (!value) return '—';
   const date = parseServerDate(value);
@@ -567,22 +555,18 @@ export function AllUsersTable() {
                       <Eye size={14} className="mr-1.5" /> Details
                     </Button>
                   </div>
-                  <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-2 lg:grid-cols-3">
                     <div className="min-w-0">
-                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Managed by &amp; brands</dt>
-                      <dd><ManagedByCell user={user} /></dd>
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Brands</dt>
+                      <dd><BrandList brands={userBrands(user)} /></dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Managed by</dt>
+                      <dd><AdminIdentity admin={user.admin} /></dd>
                     </div>
                     <div>
                       <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Posts</dt>
                       <dd className="text-sm font-semibold text-slate-700">{user.total_posts ?? 0}</dd>
-                    </div>
-                    <div>
-                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Last login</dt>
-                      <dd className="text-sm text-slate-600">{formatDate(user.last_login_at || user.last_login, true)}</dd>
-                    </div>
-                    <div>
-                      <dt className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Created</dt>
-                      <dd className="text-sm text-slate-600">{formatDate(user.created_at)}</dd>
                     </div>
                   </dl>
                 </article>

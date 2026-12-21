@@ -135,6 +135,7 @@ export function CreateAdminModal({ open, onClose }) {
   const [orgName, setOrgName] = useState('');
   const [address, setAddress] = useState('');
   const [inviteCode, setInviteCode] = useState('');
+  const [canSelfApprovePosts, setCanSelfApprovePosts] = useState(false);
 
   const [feedback, setFeedback] = useState(null);
   const [created, setCreated] = useState(null);
@@ -148,6 +149,7 @@ export function CreateAdminModal({ open, onClose }) {
     setOrgName('');
     setAddress('');
     setInviteCode('');
+    setCanSelfApprovePosts(false);
     setFeedback(null);
     setCreated(null);
   };
@@ -185,6 +187,7 @@ export function CreateAdminModal({ open, onClose }) {
         org_name: trimmedOrgName,
         address: address.trim() || null,
         invite_code: inviteCode.trim() || null,
+        can_self_approve_posts: canSelfApprovePosts,
       }).unwrap();
 
       setCreated({
@@ -192,6 +195,7 @@ export function CreateAdminModal({ open, onClose }) {
         userId: res.user_id,
         orgName: res.org_name,
         inviteCode: res.invite_code,
+        canSelfApprovePosts: Boolean(res.can_self_approve_posts),
       });
       setFeedback({ tone: 'success', message: 'Admin account created. A temporary password was emailed to the registered address.' });
     } catch (err) {
@@ -228,6 +232,7 @@ export function CreateAdminModal({ open, onClose }) {
               Create another
             </Button>
           </div>
+
         ) : (
           <div className="flex w-full items-center justify-end gap-2.5">
             <Button
@@ -342,6 +347,21 @@ export function CreateAdminModal({ open, onClose }) {
             </TextField>
           </div>
 
+          <label htmlFor="admin-self-approval" className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-200">
+            <input
+              id="admin-self-approval"
+              type="checkbox"
+              checked={canSelfApprovePosts}
+              onChange={(event) => setCanSelfApprovePosts(event.target.checked)}
+              disabled={isLoading}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span>
+              <span className="block text-sm font-semibold text-slate-800">Allow this admin to approve their own posts without superadmin approval</span>
+              <span className="mt-0.5 block text-xs text-slate-500">Off by default. When off, their posts enter the superadmin review queue.</span>
+            </span>
+          </label>
+
           {feedback && (
             <div className="admin-drop">
               <Alert tone={feedback.tone}>{feedback.message}</Alert>
@@ -359,6 +379,7 @@ export function CreateAdminModal({ open, onClose }) {
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5">
             <InfoRow icon={Mail} label="Email" value={created.email} />
             <InfoRow icon={Building2} label="Organization" value={created.orgName} />
+            <InfoRow icon={ShieldCheck} label="Post approval" value={created.canSelfApprovePosts ? 'Self-approval allowed' : 'Superadmin approval required'} copyable={false} />
             <InfoRow
               icon={Hash}
               label="Admin ID"

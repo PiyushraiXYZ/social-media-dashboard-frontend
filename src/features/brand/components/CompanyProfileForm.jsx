@@ -202,6 +202,7 @@ export function CompanyProfileForm() {
   const profile = useSelector((s) => s.brand.profile);
   const currentRole = String(useSelector((s) => s.auth.user?.role) || '').toLowerCase();
   const canRequestCategories = currentRole === 'user';
+  const canViewCategories = currentRole === 'user' || currentRole === 'admin';
   const dispatch = useDispatch();
 
   const [saveProfile, { isLoading }] = useSaveProfileMutation();
@@ -212,14 +213,14 @@ export function CompanyProfileForm() {
     isError: isPersonaCategoriesError,
     error: personaCategoriesError,
     refetch: refetchPersonaCategories,
-  } = useGetUserCategoriesQuery('persona', { skip: !canRequestCategories, refetchOnFocus: true, pollingInterval: 30_000 });
+  } = useGetUserCategoriesQuery('persona', { skip: !canViewCategories, refetchOnFocus: true, pollingInterval: 30_000 });
   const {
     data: industryCategoryData,
     isLoading: isIndustryCategoriesLoading,
     isError: isIndustryCategoriesError,
     error: industryCategoriesError,
     refetch: refetchIndustryCategories,
-  } = useGetUserCategoriesQuery('industry', { skip: !canRequestCategories, refetchOnFocus: true, pollingInterval: 30_000 });
+  } = useGetUserCategoriesQuery('industry', { skip: !canViewCategories, refetchOnFocus: true, pollingInterval: 30_000 });
   const {
     data: categoryRequestData,
     isLoading: areRequestsLoading,

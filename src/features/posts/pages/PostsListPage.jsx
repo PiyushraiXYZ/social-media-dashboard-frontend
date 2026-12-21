@@ -21,9 +21,9 @@ import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { StatusBadge } from '../../../components/shared/StatusBadge/StatusBadge.jsx';
-import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
+import { PostThumbnailPreview } from '../components/PostThumbnailPreview.jsx';
 
 import {
   useGetPostQuery,
@@ -104,10 +104,14 @@ function normalizeStatus(status) {
     .replace(/[\s-]+/g, '_');
 }
 
-function formatStatusLabel(status) {
+function formatStatusLabel(status, post) {
   const normalized = normalizeStatus(status);
 
-  if (FILTER_STATUSES.awaiting_admin_approval.has(normalized)) return 'Awaiting admin approval';
+  if (FILTER_STATUSES.awaiting_admin_approval.has(normalized)) {
+    return String(post?.creator?.role || '').toLowerCase() === 'admin'
+      ? 'Awaiting superadmin approval'
+      : 'Awaiting admin approval';
+  }
   if (FILTER_STATUSES.posted.has(normalized)) return 'Published';
   if (FILTER_STATUSES.failed.has(normalized)) return 'Failed';
   if (normalized === 'rejected') return 'Rejected';
@@ -367,7 +371,7 @@ function PostStatusCell({ post }) {
     <div className="transition-transform duration-200 hover:scale-[1.03]">
       <StatusBadge
         status={displayStatus}
-        label={formatStatusLabel(displayStatus)}
+        label={formatStatusLabel(displayStatus, effectivePost)}
       />
     </div>
   );
@@ -543,7 +547,6 @@ function PostsListContent({ role, user }) {
 
   const [filter, setFilter] = useState(location.state?.filter || '');
   const [platformFilter, setPlatformFilter] = useState('all');
-  const [selectedPostId, setSelectedPostId] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [rejectedPostIds, setRejectedPostIds] = useState(() => new Set());
@@ -726,17 +729,8 @@ function PostsListContent({ role, user }) {
         const title = getPostDisplayTitle(row);
 
         return (
-          <button
-            type="button"
-            onClick={() => setSelectedPostId(row.id)}
-            className="group flex w-full items-start gap-2.5 rounded-lg p-1 text-left transition-all duration-300 hover:bg-indigo-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 group-hover:border-indigo-600 group-hover:bg-indigo-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-indigo-200">
-              <FileText
-                size={16}
-                className="transition-transform duration-300 group-hover:scale-110"
-              />
-            </div>
+          <div className="group flex w-full items-start gap-2.5 rounded-lg p-1 text-left">
+            <PostThumbnailPreview post={row} />
 
             <div className="min-w-0 flex-1">
               <p
@@ -776,7 +770,7 @@ function PostsListContent({ role, user }) {
 
               <PostRejectionNote post={row} />
             </div>
-          </button>
+          </div>
         );
       },
     },
@@ -865,7 +859,22 @@ function PostsListContent({ role, user }) {
   const renderColumn = (key, post) => columns.find((column) => column.key === key)?.render(post);
 
   return (
-    <div className="posts-page min-w-0 space-y-5">
+    <>
+      {isLoading && createPortal(
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-white/80 backdrop-blur-sm"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading posts"
+        >
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-8 py-7 shadow-xl shadow-slate-900/10">
+            <span className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600" aria-hidden="true" />
+            <span className="text-sm font-semibold text-slate-700">Loading posts...</span>
+          </div>
+        </div>,
+        document.body
+      )}
+      <div className="posts-page min-w-0 space-y-5">
       {filter === 'rejected' && allPosts
         .filter(post => ['cancelled', 'canceled'].includes(normalizeStatus(post.status)))
         .map(post => (
@@ -1060,8 +1069,6 @@ function PostsListContent({ role, user }) {
           </div>
 
           {/* Table */}
-          {isLoading && <Skeleton rows={5} />}
-
           {!isLoading && !isError && (
             <>
               <div className="space-y-3 xl:hidden">
@@ -1072,7 +1079,7 @@ function PostsListContent({ role, user }) {
                 ) : posts.map((post, index) => (
                   <article
                     key={post.id ?? post.post_id ?? index}
-                    className={`min-w-0 rounded-xl border p-3 shadow-sm ${selectedPostId === post.id ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200 bg-white'}`}
+                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">{renderColumn('title', post)}</div>
@@ -1099,7 +1106,6 @@ function PostsListContent({ role, user }) {
                 <Table
                   columns={columns}
                   rows={posts}
-                  selectedRowId={selectedPostId}
                   compact
                   tableClassName="w-full table-fixed"
                   empty={emptyPostsMessage}
@@ -1300,7 +1306,8 @@ function PostsListContent({ role, user }) {
         {deleteError && <Alert tone="danger" title="Could not delete post">{deleteError}</Alert>}
       </Modal>
 
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -13,6 +13,7 @@ import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIc
 
 import { useGetPostQuery } from '../../posts/api.js';
 import { useSubmitPostForApprovalMutation } from '../../posts/api.js';
+import { PublishedTargetLinks } from '../../posts/components/PublishedTargetLinks.jsx';
 import { usePublishPostMutation } from '../api.js';
 import { isPostOwnedByUser } from '../../posts/postOwnership.js';
 
@@ -488,6 +489,8 @@ export function PublishConfirmPage() {
                   {statusLabel}
                 </Badge>
               </div>
+
+              <PublishedTargetLinks targets={post?.targets} />
 
               {/* SCHEDULE */}
 

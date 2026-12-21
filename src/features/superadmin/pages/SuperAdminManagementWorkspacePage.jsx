@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Trash2, Users, UserRound } from 'lucide-react';
+import { Building2, Eye, FileText, Mail, MapPin, ShieldCheck, Trash2, Users, UserRound, ClipboardCheck } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
@@ -10,7 +10,8 @@ import { AllPostsTable } from '../components/AllPostsTable.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
-import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery, useUpdateManagedUserRoleMutation, useUpdateManagedUserStatusMutation } from '../api.js';
+import { useDeleteManagedUserMutation, useGetOrganizationDetailQuery, useListOrganizationsQuery, useUpdateAdminSelfApprovalMutation, useUpdateManagedUserRoleMutation, useUpdateManagedUserStatusMutation } from '../api.js';
+import { AdminPostApprovals } from '../components/AdminPostApprovals.jsx';
 import { ManagedUsersModal } from '../components/OrganizationsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 
@@ -18,6 +19,7 @@ const tabs = [
   { value: 'organizations', label: 'Admin', description: 'View admin accounts', icon: Building2 },
   { value: 'users', label: 'All Users', description: 'Browse platform users', icon: Users },
   { value: 'posts', label: 'All Posts', description: 'Review platform posts', icon: FileText },
+  { value: 'approvals', label: 'Admin Post Approvals', description: 'Review admin-created posts', icon: ClipboardCheck },
 ];
 
 export function SuperAdminManagementWorkspacePage() {
@@ -45,7 +47,7 @@ export function SuperAdminManagementWorkspacePage() {
         subtitle="Manage admins, review users, and monitor posts across your platform."
       />
 
-      <section aria-label="Management sections" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section aria-label="Management sections" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tabs.map(({ value, label, description, icon: Icon }) => {
           const active = activeTab === value;
           return (
@@ -73,6 +75,7 @@ export function SuperAdminManagementWorkspacePage() {
           {activeTab === 'organizations' && <AdminDetailsList query={organizationsQuery} />}
           {activeTab === 'users' && <AllUsersTable />}
           {activeTab === 'posts' && <AllPostsTable />}
+          {activeTab === 'approvals' && <AdminPostApprovals />}
         </div>
       </Card>
 
@@ -118,11 +121,15 @@ function AdminDetailCard({ organization }) {
   const [roleError, setRoleError] = useState('');
   const [statusError, setStatusError] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
+  const [approvalPermissionError, setApprovalPermissionError] = useState('');
+  const [approvalPermissionNotice, setApprovalPermissionNotice] = useState('');
+  const [approvalPermissionOverride, setApprovalPermissionOverride] = useState(null);
   const [usersOpen, setUsersOpen] = useState(false);
   const [postsOpen, setPostsOpen] = useState(false);
   const [deleteAdmin, { isLoading: isDeleting }] = useDeleteManagedUserMutation();
   const [updateRole, { isLoading: isDowngrading }] = useUpdateManagedUserRoleMutation();
   const [updateStatus, { isLoading: isUpdatingStatus }] = useUpdateManagedUserStatusMutation();
+  const [updateSelfApproval, { isLoading: isUpdatingApproval }] = useUpdateAdminSelfApprovalMutation();
   const adminId = organization.admin_id ?? organization.admin?.id ?? organization.id;
   const detailQuery = useGetOrganizationDetailQuery(adminId, { skip: adminId == null });
   const response = detailQuery.data?.data ?? detailQuery.data ?? {};
@@ -136,6 +143,21 @@ function AdminDetailCard({ organization }) {
   const postCount = detail.post_count ?? detail.total_posts ?? detail.posts_count ?? detail.metrics?.posts ?? organization.post_count ?? organization.total_posts;
   const isAdminActive = (detail.is_active ?? detail.admin?.is_active ?? organization.is_active ?? organization.admin?.is_active) !== false
     && (detail.is_active ?? detail.admin?.is_active ?? organization.is_active ?? organization.admin?.is_active) !== 0;
+  const canSelfApprovePosts = approvalPermissionOverride ?? Boolean(detail.can_self_approve_posts ?? detail.admin?.can_self_approve_posts ?? organization.can_self_approve_posts ?? organization.admin?.can_self_approve_posts);
+
+  const handleToggleSelfApproval = async () => {
+    if (adminId == null || isUpdatingApproval) return;
+    const nextValue = !canSelfApprovePosts;
+    setApprovalPermissionError('');
+    setApprovalPermissionNotice('');
+    try {
+      await updateSelfApproval({ adminId, can_self_approve_posts: nextValue }).unwrap();
+      setApprovalPermissionOverride(nextValue);
+      setApprovalPermissionNotice(`Self-approval ${nextValue ? 'enabled' : 'disabled'} successfully.`);
+    } catch (error) {
+      setApprovalPermissionError(error?.data?.detail || error?.error || 'Could not update this admin’s self-approval permission. Please try again.');
+    }
+  };
 
   const handleToggleAdminStatus = async () => {
     if (adminId == null || isUpdatingStatus) return;
@@ -184,11 +206,12 @@ function AdminDetailCard({ organization }) {
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-1 text-[10px] font-semibold text-indigo-700"><ShieldCheck size={12} />Admin</span>
       </div>
 
-      <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-5">
         <AdminInfo icon={Mail} label="Email" value={email} />
         <AdminInfo icon={MapPin} label="Address" value={address} />
         <AdminInfo icon={Users} label="Managed users" value={userCount} onView={() => setUsersOpen(true)} />
         <AdminInfo icon={FileText} label="Posts" value={postCount} onView={() => setPostsOpen(true)} />
+        <AdminInfo icon={ShieldCheck} label="Post approval" value={canSelfApprovePosts ? 'Self-approval allowed' : 'Superadmin review required'} />
       </div>
       <div className="flex justify-end lg:pl-1">
         <Button variant="outline" size="sm" onClick={() => setDetailsOpen(true)}>
@@ -223,6 +246,8 @@ function AdminDetailCard({ organization }) {
           {roleError && <Alert tone="danger" title="Could not change role">{roleError}</Alert>}
           {statusError && <Alert tone="danger" title="Could not update admin status">{statusError}</Alert>}
           {statusNotice && <Alert tone="success" title="Admin status updated">{statusNotice}</Alert>}
+          {approvalPermissionError && <Alert tone="danger" title="Could not update approval permission">{approvalPermissionError}</Alert>}
+          {approvalPermissionNotice && <Alert tone="success" title="Approval permission updated">{approvalPermissionNotice}</Alert>}
           {confirmStatusChange && <Alert tone={isAdminActive ? 'warning' : 'info'} title={`${isAdminActive ? 'Deactivate' : 'Activate'} this admin?`}>
             <p>{isAdminActive ? 'The admin will no longer be able to sign in until the account is activated again.' : 'The admin will be able to sign in again.'}</p>
             <div className="mt-3 flex justify-end gap-2">
@@ -259,6 +284,15 @@ function AdminDetailCard({ organization }) {
             <AdminInfo icon={FileText} label="Posts" value={postCount} />
             <AdminInfo icon={ShieldCheck} label="Admin ID" value={adminId} />
           </dl>
+          <div className="flex flex-col gap-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-800">Admin post approval permission</p>
+              <p className="mt-0.5 text-xs text-slate-600">{canSelfApprovePosts ? 'This admin can approve their own posts.' : 'Posts from this admin require superadmin approval.'}</p>
+            </div>
+            <Button variant={canSelfApprovePosts ? 'outline' : 'primary'} size="sm" onClick={handleToggleSelfApproval} loading={isUpdatingApproval} disabled={isUpdatingApproval}>
+              {canSelfApprovePosts ? 'Require superadmin review' : 'Allow self-approval'}
+            </Button>
+          </div>
         </div>
       </Modal>}
       {usersOpen && <ManagedUsersModal organization={organization} onClose={() => setUsersOpen(false)} />}

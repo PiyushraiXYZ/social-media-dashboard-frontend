@@ -17,18 +17,18 @@ describe('CreateAdminModal', () => {
   it('submits all required fields with trimmed values and never shows the password after success', async () => {
     render(<CreateAdminModal open onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Admin email'), { target: { value: '  ADMIN@example.test  ' } });
-    fireEvent.change(screen.getByLabelText('Temporary password'), { target: { value: 'Secret123!' } });
     fireEvent.change(screen.getByLabelText('Personal name'), { target: { value: '  Admin Name  ' } });
     fireEvent.change(screen.getByLabelText('Organization name'), { target: { value: '  Acme  ' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Allow this admin to approve their own posts without superadmin approval/ }));
     fireEvent.click(screen.getByRole('button', { name: /create admin/i }));
 
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith({
       email: 'admin@example.test',
-      password: 'Secret123!',
       personal_name: 'Admin Name',
       org_name: 'Acme',
       address: null,
       invite_code: null,
+      can_self_approve_posts: true,
     }));
     expect(await screen.findByText(/Admin created successfully/)).toBeInTheDocument();
     expect(screen.queryByText('Secret123!')).not.toBeInTheDocument();
@@ -41,11 +41,20 @@ describe('CreateAdminModal', () => {
     ] } }) });
     render(<CreateAdminModal open onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('Admin email'), { target: { value: 'admin@example.test' } });
-    fireEvent.change(screen.getByLabelText('Temporary password'), { target: { value: 'Secret123!' } });
     fireEvent.change(screen.getByLabelText('Personal name'), { target: { value: 'Admin Name' } });
     fireEvent.change(screen.getByLabelText('Organization name'), { target: { value: 'Acme' } });
     fireEvent.click(screen.getByRole('button', { name: /create admin/i }));
 
     expect(await screen.findByText('Personal name: Field required')).toBeInTheDocument();
+  });
+
+  it('sends self-approval disabled by default', async () => {
+    render(<CreateAdminModal open onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Admin email'), { target: { value: 'admin@example.test' } });
+    fireEvent.change(screen.getByLabelText('Personal name'), { target: { value: 'Admin Name' } });
+    fireEvent.change(screen.getByLabelText('Organization name'), { target: { value: 'Acme' } });
+    fireEvent.click(screen.getByRole('button', { name: /create admin/i }));
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ can_self_approve_posts: false })));
+    expect(await screen.findByText('Superadmin approval required')).toBeInTheDocument();
   });
 });

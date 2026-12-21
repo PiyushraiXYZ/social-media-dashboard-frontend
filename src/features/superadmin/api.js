@@ -1,5 +1,8 @@
 import { apiClient } from '../../lib/apiClient.js';
 
+/** Backend pending-approval record returned by /superadmin/posts/pending-approval. */
+/** @typedef {{id: number, user_id: number, user_email?: string|null, title?: string|null, content_text?: string|null, platforms?: Array<string|{platform?: string}>, scheduled_at?: string|null, media_url?: string|null, status?: string, can_admin_decide?: boolean}} AdminPendingPost */
+
 export const superadminApi = apiClient.injectEndpoints({
   endpoints: (b) => ({
     // ─── ORGANIZATIONS ───
@@ -24,9 +27,39 @@ export const superadminApi = apiClient.injectEndpoints({
           org_name: body.org_name,
           address: body.address || null,
           invite_code: body.invite_code || null,
+          can_self_approve_posts: Boolean(body.can_self_approve_posts),
         },
       }),
       invalidatesTags: ['Organization', 'AdminUser'],
+    }),
+
+    updateAdminSelfApproval: b.mutation({
+      query: ({ adminId, can_self_approve_posts }) => ({
+        url: `/superadmin/admins/${adminId}/self-approval`,
+        method: 'PATCH',
+        body: { can_self_approve_posts: Boolean(can_self_approve_posts) },
+      }),
+      invalidatesTags: ['Organization'],
+    }),
+
+    /** @returns {Promise<{pending: AdminPendingPost[], count: number}>} */
+    listPendingAdminPosts: b.query({
+      query: () => '/superadmin/posts/pending-approval',
+      providesTags: ['AdminApproval'],
+    }),
+
+    approveAdminPost: b.mutation({
+      query: (postId) => ({ url: `/superadmin/posts/${postId}/approve`, method: 'POST' }),
+      invalidatesTags: ['AdminApproval', 'Post'],
+    }),
+
+    rejectAdminPost: b.mutation({
+      query: ({ postId, reason }) => ({
+        url: `/superadmin/posts/${postId}/reject`,
+        method: 'POST',
+        body: { reason },
+      }),
+      invalidatesTags: ['AdminApproval', 'Post'],
     }),
 
     // ─── USERS / POSTS ───
@@ -46,6 +79,23 @@ export const superadminApi = apiClient.injectEndpoints({
         'AdminUser',
         ...(result?.users || result?.data?.users || []).map(({ id }) => ({ type: 'AdminUser', id })),
       ],
+    }),
+
+    listSocialAccounts: b.query({
+      query: ({ page = 1, limit = 10, search, platform, organization_id, user_id, brand_id, status = 'connected' } = {}) => ({
+        url: '/superadmin/social-accounts',
+        params: {
+          page,
+          limit: Math.min(100, Math.max(1, Number(limit) || 10)),
+          ...(search?.trim() ? { search: search.trim() } : {}),
+          ...(platform ? { platform } : {}),
+          ...(organization_id ? { organization_id } : {}),
+          ...(user_id ? { user_id } : {}),
+          ...(brand_id ? { brand_id } : {}),
+          ...(status ? { status } : {}),
+        },
+      }),
+      providesTags: ['SocialAccount'],
     }),
 
     getManagedUser: b.query({
@@ -99,7 +149,12 @@ export const {
   useListOrganizationsQuery,
   useGetOrganizationDetailQuery,
   useCreateAdminAccountMutation,
+  useUpdateAdminSelfApprovalMutation,
+  useListPendingAdminPostsQuery,
+  useApproveAdminPostMutation,
+  useRejectAdminPostMutation,
   useListAllUsersQuery,
+  useListSocialAccountsQuery,
   useGetManagedUserQuery,
   useUpdateManagedUserStatusMutation,
   useUpdateManagedUserRoleMutation,

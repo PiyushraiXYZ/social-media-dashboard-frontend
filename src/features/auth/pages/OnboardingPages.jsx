@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
 import { Eye, EyeOff } from 'lucide-react';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PATHS } from '../../../routes/routePaths.js';
-import { useCreateOnboardingPasswordMutation, useResendOnboardingOtpMutation, useVerifyOnboardingOtpMutation } from '../api.js';
+import { useCreateOnboardingPasswordMutation, useLoginMutation, useResendOnboardingOtpMutation, useVerifyOnboardingOtpMutation } from '../api.js';
+import { persistAuth, setCredentials } from '../authSlice.js';
 
 const field = 'h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15';
 
@@ -41,7 +43,7 @@ export function VerifyEmailPage() {
     try {
       const result = await verifyOtp({ email, otp }).unwrap();
       if (!result.setup_token) throw new Error('Verification could not be completed. Sign in again to request a new code.');
-      navigate(PATHS.onboardingPassword, { replace: true, state: { setupToken: result.setup_token } });
+      navigate(PATHS.onboardingPassword, { replace: true, state: { setupToken: result.setup_token, email: result.email || email, role: result.role || role } });
     } catch (err) {
       const message = errorMessage(err, 'Unable to verify the code. Check your connection and try again.');
       setError(/expired|invalid|incorrect|wrong|code/i.test(message)
@@ -86,11 +88,15 @@ export function VerifyEmailPage() {
 
 export function CreateOnboardingPasswordPage() {
   const location = useLocation(); const navigate = useNavigate();
+  const dispatch = useDispatch();
   const setupToken = location.state?.setupToken;
+  const email = location.state?.email;
+  const role = String(location.state?.role || 'user').toLowerCase().replace(/[\s_-]/g, '');
   const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false); const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState('');
   const [createPassword, { isLoading: busy }] = useCreateOnboardingPasswordMutation();
+  const [login, { isLoading: isSigningIn }] = useLoginMutation();
   if (!setupToken) return <Navigate to={PATHS.login} replace state={{ onboardingMessage: 'Your verification has expired. Sign in again to restart setup.' }} />;
   const submit = async (event) => {
     event.preventDefault(); setError('');
@@ -100,6 +106,19 @@ export function CreateOnboardingPasswordPage() {
     try {
       await createPassword({ setup_token: setupToken, new_password: password }).unwrap();
       setPassword(''); setConfirm('');
+      if (email) {
+        try {
+          const auth = await login({ email, password, role }).unwrap();
+          if (auth?.access_token) {
+            persistAuth(auth, true);
+            dispatch(setCredentials(auth));
+            navigate(PATHS.overview, { replace: true });
+            return;
+          }
+        } catch {
+          // Password creation already succeeded; fall back to regular sign-in.
+        }
+      }
       navigate(PATHS.login, { replace: true, state: { onboardingMessage: 'Password created. Sign in with your new password.' } });
     } catch (err) {
       const message = errorMessage(err, 'Unable to create your password. Please try again.');
@@ -120,7 +139,7 @@ export function CreateOnboardingPasswordPage() {
         <input id="confirm-password" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" className={`${field} pr-11`} value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={busy} />
         <button type="button" onClick={() => setShowConfirm((shown) => !shown)} aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{showConfirm ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>
       </div></div>
-      <Button type="submit" disabled={busy} loading={busy} className="w-full">{busy ? 'Saving…' : 'Create password'}</Button>
+      <Button type="submit" disabled={busy || isSigningIn} loading={busy || isSigningIn} className="w-full">{isSigningIn ? 'Signing you in...' : busy ? 'Saving…' : 'Create password'}</Button>
     </form>
     <Link className="mt-4 block text-center text-sm font-semibold text-blue-600" to={PATHS.login}>Cancel and return to sign in</Link>
   </section>;

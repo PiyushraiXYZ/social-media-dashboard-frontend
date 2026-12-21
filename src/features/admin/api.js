@@ -30,6 +30,15 @@ export const adminApi = apiClient.injectEndpoints({
       providesTags: ['AdminCategoryRequest'],
     }),
 
+    createAdminCategory: b.mutation({
+      query: (body) => ({
+        url: '/admin/categories',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['ProfileCategory'],
+    }),
+
     approveCategoryRequest: b.mutation({
       query: (requestId) => ({
         url: `/admin/category-requests/${requestId}/approve`,
@@ -71,6 +80,7 @@ export const {
   useCreateManagedUserMutation,
   useListAdminPendingQuery,
   useListPendingCategoryRequestsQuery,
+  useCreateAdminCategoryMutation,
   useApproveCategoryRequestMutation,
   useRejectCategoryRequestMutation,
   useAdminApprovePostMutation,

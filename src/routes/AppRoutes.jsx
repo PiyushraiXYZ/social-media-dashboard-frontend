@@ -56,6 +56,7 @@ import { AdminPostViewPage } from '../features/admin/pages/AdminPostViewPage.jsx
 // ⭐ SuperAdmin
 import { SuperAdminDashboardPage } from '../features/superadmin/pages/SuperAdminDashboardPage.jsx';
 import { SuperAdminManagementWorkspacePage } from '../features/superadmin/pages/SuperAdminManagementWorkspacePage.jsx';
+import { SuperAdminSocialAccountsPage } from '../features/superadmin/pages/SuperAdminSocialAccountsPage.jsx';
 
 export function AppRoutes() {
   return (
@@ -173,6 +174,10 @@ export function AppRoutes() {
         <Route
           path={PATHS.superadminManagement}
           element={<SuperAdminOnlyRoute><SuperAdminManagementWorkspacePage /></SuperAdminOnlyRoute>}
+        />
+        <Route
+          path={PATHS.superadminSocialAccounts}
+          element={<SuperAdminOnlyRoute><SuperAdminSocialAccountsPage /></SuperAdminOnlyRoute>}
         />
       </Route>
 

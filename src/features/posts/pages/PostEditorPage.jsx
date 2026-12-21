@@ -41,6 +41,7 @@ import { setGeneration } from '../postsSlice.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal } from '../../../utils/date.js';
 import { CaptionEditor } from '../components/CaptionEditor.jsx';
+import { PublishedTargetLinks } from '../components/PublishedTargetLinks.jsx';
 
 import {
   MAX_CAPTION_LENGTH,
@@ -1181,6 +1182,8 @@ export function PostEditorPage() {
                     )}
                   </div>
                 </div>
+
+                <PublishedTargetLinks targets={post.targets} />
 
                 {scheduledAt && (
                   <>

@@ -104,7 +104,6 @@ export function LoginPage() {
 
       const normalizedMessage = String(message).toLowerCase();
       if (
-        values.role === 'admin' &&
         normalizedMessage.includes('temporar') &&
         normalizedMessage.includes('password') &&
         normalizedMessage.includes('expir')

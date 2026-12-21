@@ -8,7 +8,6 @@ import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Modal } from '../../../components/ui/Modal/Modal.jsx';
-import { Progress } from '../../../components/ui/Progress/Progress.jsx';
 
 import {
   useLazyGetGenerateStatusQuery,
@@ -63,17 +62,6 @@ const STAGE_LABELS = [
     description: 'Preparing your branded content.',
   },
 ];
-
-function progressLabel(state) {
-  const labels = {
-    done: 'Complete',
-    running: 'In progress',
-    queued: 'Up next',
-    failed: 'Needs attention',
-  };
-
-  return labels[state] || 'Up next';
-}
 
 function platformLabel(platform) {
   const labels = {
@@ -507,26 +495,6 @@ export function GenerationStatusPage() {
     : Math.round((completedStages / stages.length) * 100);
 
   // ==========================================
-  // SMALL STAGE ICON
-  // ==========================================
-
-  const StageIcon = ({ state }) => {
-    if (state === 'done') {
-      return <Check size={16} strokeWidth={2.5} />;
-    }
-
-    if (state === 'running') {
-      return <RefreshCw size={15} className="animate-spin" />;
-    }
-
-    if (state === 'failed') {
-      return <AlertCircle size={16} />;
-    }
-
-    return <Clock3 size={15} />;
-  };
-
-  // ==========================================
   // RENDER
   // ==========================================
 
@@ -593,213 +561,72 @@ export function GenerationStatusPage() {
             isGenerated ? 'col-span-1 w-full' : 'xl:col-span-2'
           }`}
         >
-          {/* GENERATION PROGRESS */}
+          {/* GENERATION PROGRESS - COMPACT PIXEL STATUS */}
 
-          <Card
-            title="Creation progress"
-            subtitle="Track the steps involved in preparing your post."
-            className={panelClass}
-          >
-            <div className="space-y-4">
-
-              {/* PROGRESS OVERVIEW */}
-
-              <div className="rounded-xl border border-indigo-100/80 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/60 p-4 transition-all duration-300 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-100/40 sm:p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div
-                      className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                        isFailed
-                          ? 'bg-red-100 text-red-600'
-                          : isGenerated
-                            ? 'bg-emerald-100 text-emerald-600'
-                            : 'bg-indigo-100 text-indigo-600'
-                      }`}
-                    >
-                      {isFailed ? (
-                        <AlertCircle size={19} />
-                      ) : isGenerated ? (
-                        <Check size={19} />
-                      ) : (
-                        <Sparkles size={19} />
-                      )}
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900">
-                        {isFailed
-                          ? 'Generation interrupted'
-                          : isGenerated
-                            ? 'Content successfully generated'
-                            : 'AI is working on your content'}
-                      </p>
-
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {isFailed
-                          ? 'Review the error and try again.'
-                          : isGenerated
-                            ? 'All generation stages are complete.'
-                            : 'This process updates automatically.'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold ${
-                      isFailed
-                        ? 'bg-red-100 text-red-700'
-                        : isGenerated
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-indigo-100 text-indigo-700'
-                    }`}
-                  >
-                    {isFailed
-                      ? 'Failed'
-                      : isGenerated
-                        ? 'Completed'
-                        : 'Processing'}
-                  </span>
-                </div>
-
-                <div className="mt-4">
-                  <div className="mb-2 flex justify-between text-xs font-medium">
-                    <span className="text-slate-600">Overall progress</span>
-                    <span className="tabular-nums font-semibold text-indigo-700">
-                      {progressPercent}%
-                    </span>
-                  </div>
-
-                  <div className="h-1.5 overflow-hidden rounded-full bg-indigo-100">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ease-out ${
-                        isFailed
-                          ? 'bg-red-500'
-                          : 'bg-gradient-to-r from-indigo-500 to-violet-500'
-                      }`}
-                      style={{ width: `${progressPercent}%` }}
-                    />
-                  </div>
-                </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                {isFailed ? (
+                  <AlertCircle size={13} className="shrink-0 text-red-500" />
+                ) : isGenerated ? (
+                  <Check size={13} className="shrink-0 text-emerald-500" />
+                ) : (
+                  <Sparkles size={13} className="shrink-0 text-indigo-500" />
+                )}
+                <span className="truncate text-[11px] font-semibold text-slate-700">
+                  {isFailed ? 'Generation failed' : isGenerated ? 'Post generated' : 'Generating post'}
+                </span>
               </div>
 
-              {/* HORIZONTAL STAGE WORKFLOW */}
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {stages.map((stage, index) => (
-                  <div
-                    key={stage.key || index}
-                    className={`group min-w-0 rounded-xl border p-3 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${
+              <div className="flex items-center gap-1" aria-label={`Generation progress ${progressPercent}%`}>
+                {stages.map((stage) => (
+                  <span
+                    key={stage.key}
+                    title={`${stage.label}: ${stage.state}`}
+                    className={`h-[3px] w-5 rounded-full transition-colors duration-300 ${
                       stage.state === 'done'
-                        ? 'border-emerald-100 bg-emerald-50/40 hover:border-emerald-200 hover:shadow-emerald-100/50'
+                        ? 'bg-emerald-500'
                         : stage.state === 'running'
-                          ? 'border-indigo-200 bg-indigo-50/50 hover:border-indigo-300 hover:shadow-indigo-100/50'
+                          ? 'animate-pulse bg-indigo-500'
                           : stage.state === 'failed'
-                            ? 'border-red-200 bg-red-50/50 hover:border-red-300'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-slate-100/60'
+                            ? 'bg-red-500'
+                            : 'bg-slate-200'
                     }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <div
-                          className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-transform duration-300 group-hover:scale-105 ${
-                            stage.state === 'done'
-                              ? 'bg-emerald-100 text-emerald-600'
-                              : stage.state === 'running'
-                                ? 'bg-indigo-100 text-indigo-600'
-                                : stage.state === 'failed'
-                                  ? 'bg-red-100 text-red-600'
-                                  : 'bg-slate-100 text-slate-400'
-                          }`}
-                        >
-                          <StageIcon state={stage.state} />
-                        </div>
-
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                          Step {index + 1}
-                        </span>
-                      </div>
-
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-semibold ${
-                          stage.state === 'done'
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : stage.state === 'running'
-                              ? 'bg-indigo-100 text-indigo-700'
-                              : stage.state === 'failed'
-                                ? 'bg-red-100 text-red-700'
-                                : 'bg-slate-100 text-slate-500'
-                        }`}
-                      >
-                        {progressLabel(stage.state)}
-                      </span>
-                    </div>
-
-                    <div className="mt-3">
-                      <p className="text-sm font-bold leading-5 text-slate-800">
-                        {stage.label}
-                      </p>
-
-                      <p className="mt-1.5 text-xs leading-5 text-slate-500">
-                        {stage.description ||
-                          STAGE_LABELS.find(
-                            (item) => item.key === stage.key
-                          )?.description ||
-                          'Preparing this stage.'}
-                      </p>
-                    </div>
-
-                    {stage.state === 'running' && (
-                      <div className="mt-3">
-                        <Progress value={40} />
-                      </div>
-                    )}
-                  </div>
+                  />
                 ))}
               </div>
 
-              {/* PROGRESS ACTIONS */}
+              <span className="text-[10px] font-semibold tabular-nums text-slate-500">
+                {progressPercent}%
+              </span>
 
-              <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    navigate(PATHS.posts, {
-                      state: { filter: 'draft' },
-                    })
-                  }
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate(PATHS.posts, { state: { filter: 'draft' } })}
+                  className="text-[10px] font-medium text-slate-500 transition hover:text-indigo-600"
                 >
-                  <FileText size={15} className="mr-2" />
-                  Back to drafts
-                </Button>
-
-                {!isFailed && (
-                  <Button
-                    variant="ghost"
+                  Drafts
+                </button>
+                {!isFailed && !isGenerated && (
+                  <button
+                    type="button"
                     onClick={() => window.location.reload()}
+                    className="text-[10px] font-medium text-indigo-600 transition hover:text-indigo-800"
                   >
-                    <RefreshCw size={15} className="mr-2" />
-                    Check progress
-                  </Button>
+                    Check
+                  </button>
                 )}
-
                 {isFailed && (
-                  <Button
+                  <button
+                    type="button"
                     onClick={() => navigate(PATHS.createPost)}
+                    className="text-[10px] font-medium text-indigo-600 transition hover:text-indigo-800"
                   >
-                    <RefreshCw size={15} className="mr-2" />
-                    Try again
-                  </Button>
+                    Retry
+                  </button>
                 )}
               </div>
-
-              {isProcessing && (
-                <p className="flex items-center gap-2 text-xs text-slate-500">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
-                  Progress updates automatically. You can leave this page open.
-                </p>
-              )}
-            </div>
-          </Card>
+          </div>
 
           {/* GENERATED POST PREVIEW */}
 

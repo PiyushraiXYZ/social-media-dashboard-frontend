@@ -41,7 +41,34 @@ describe('PostViewPage', () => {
       'src',
       'https://example.com/generated.png',
     );
-    expect(screen.getByText('VIEW ONLY')).toBeInTheDocument();
+    expect(screen.getByText('View only')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('shows a secure LinkedIn link only for a successfully published target', () => {
+    mocks.post = {
+      id: 43,
+      status: 'published',
+      targets: [
+        { platform: 'linkedin', status: 'posted', published_url: 'https://www.linkedin.com/posts/example' },
+        { platform: 'facebook', status: 'posted', published_url: 'https://facebook.com/example' },
+        { platform: 'linkedin', status: 'failed', published_url: 'https://www.linkedin.com/posts/failed' },
+        { platform: 'linkedin', status: 'posted', published_url: null },
+      ],
+    };
+
+    render(
+      <MemoryRouter initialEntries={['/posts/43/view']}>
+        <Routes>
+          <Route path="/posts/:postId/view" element={<PostViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const link = screen.getByRole('link', { name: 'View on LinkedIn (opens in a new tab)' });
+    expect(link).toHaveAttribute('href', 'https://www.linkedin.com/posts/example');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getAllByRole('link', { name: 'View on LinkedIn (opens in a new tab)' })).toHaveLength(1);
   });
 });

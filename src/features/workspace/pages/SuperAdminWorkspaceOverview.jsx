@@ -1,4 +1,5 @@
-import { Building2, FileText, Users } from 'lucide-react';
+import { Building2, ClipboardCheck, FileText, Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -15,6 +16,7 @@ import {
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Card } from '../../../components/ui/Card/Card.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
+import { PATHS } from '../../../routes/routePaths.js';
 import {
   useListAllPostsQuery,
   useListAllUsersQuery,
@@ -55,6 +57,7 @@ const POST_STATUS_COLORS = {
 };
 
 export function SuperAdminWorkspaceOverview() {
+  const navigate = useNavigate();
   const { data, isLoading, isError, error } = useListOrganizationsQuery(undefined, {
     refetchOnMountOrArgChange: true,
     refetchOnFocus: true,
@@ -164,6 +167,21 @@ export function SuperAdminWorkspaceOverview() {
           </article>
         ))}
       </section>
+      <section aria-label="Superadmin shortcuts" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <button
+          type="button"
+          onClick={() => navigate(`${PATHS.superadminManagement}?tab=approvals`)}
+          className="flex min-h-[108px] items-center gap-4 rounded-2xl border border-indigo-200 bg-white px-5 py-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
+        >
+          <span className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-2xl bg-slate-50 text-slate-500">
+            <ClipboardCheck size={27} aria-hidden="true" />
+          </span>
+          <span>
+            <span className="block text-lg font-semibold text-slate-800">Admin Post Approvals</span>
+            <span className="mt-0.5 block text-sm text-slate-500">Review admin-created posts</span>
+          </span>
+        </button>
+      </section>
       {isError && (
         <Alert tone="danger" title="Could not load organization overview">
           {error?.data?.detail || error?.error || 'Network error'}
@@ -219,8 +237,8 @@ export function SuperAdminWorkspaceOverview() {
                     </div>
                     <div className="grid w-full grid-cols-1 gap-2 sm:flex-1">
                       {analyticsData.map((item) => (
-                        <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="flex min-w-0 items-center gap-2 text-slate-500"><span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />{item.name}</span>
+                        <div key={item.name} className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs transition-colors duration-150 hover:bg-slate-50">
+                          <span className="flex min-w-0 items-center gap-2 text-slate-500 transition-colors group-hover:text-slate-800"><span className="h-2.5 w-2.5 shrink-0 rounded-full transition-transform duration-150 group-hover:scale-125" style={{ backgroundColor: item.color }} />{item.name}</span>
                           <span className="font-semibold tabular-nums text-slate-700">{item.value.toLocaleString()}</span>
                         </div>
                       ))}

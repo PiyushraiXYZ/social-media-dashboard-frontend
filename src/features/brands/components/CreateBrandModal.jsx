@@ -22,6 +22,17 @@ function getInitials(value) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
+function getCreateBrandErrorMessage(error) {
+  const detail = error?.data?.detail || error?.data?.message || error?.error || '';
+  const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
+
+  if (/uq_brands_slug|uniqueviolation|duplicate key value|slug.*already exists/i.test(message)) {
+    return 'This brand name is already in use by another user. Please choose a different name.';
+  }
+
+  return message || 'Failed to create brand';
+}
+
 export function CreateBrandModal({ open, onClose, onCreated }) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -74,7 +85,7 @@ export function CreateBrandModal({ open, onClose, onCreated }) {
     } catch (err) {
       setFeedback({
         tone: 'danger',
-        message: err?.data?.detail || 'Failed to create brand',
+        message: getCreateBrandErrorMessage(err),
       });
     }
   };

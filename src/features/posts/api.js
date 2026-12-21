@@ -1,5 +1,22 @@
 import { apiClient } from '../../lib/apiClient.js';
 
+/**
+ * @typedef {Object} PostTarget
+ * @property {string} platform
+ * @property {string} status
+ * @property {string | null} published_url
+ */
+
+/**
+ * @typedef {Object} PostDetail
+ * @property {number} id
+ * @property {PostTarget[] | undefined} targets
+ */
+
+/**
+ * @typedef {PostDetail | {post: PostDetail} | {data: PostDetail}} PostDetailResponse
+ */
+
 export function buildGeneratePostPayload(body) {
   return {
     ...(body.title?.trim() ? { title: body.title.trim() } : {}),
@@ -37,6 +54,7 @@ export const postsApi = apiClient.injectEndpoints({
       providesTags: ['Post'],
     }),
 
+    /** Fetches a PostDetailResponse, including optional per-target publish links. */
     getPost: b.query({
       query: (id) => `/posts/${id}`,
       providesTags: (result, error, id) => [

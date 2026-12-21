@@ -6,12 +6,24 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { ApprovalPreview } from '../../approval/components/ApprovalPreview.jsx';
+import { PublishedTargetLinks } from '../../posts/components/PublishedTargetLinks.jsx';
 import { useGetPostQuery } from '../../posts/api.js';
 import { PATHS } from '../../../routes/routePaths.js';
 import { fmtLocal } from '../../../utils/date.js';
 
-function displayStatus(status) {
-  return String(status || 'Awaiting review')
+function displayStatus(post) {
+  const status = String(post?.status || 'Awaiting review');
+  const adminStatus = String(post?.admin_status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  const rejected = adminStatus === 'rejected' || Boolean(
+    post?.admin_rejection_reason ||
+    post?.admin_reject_reason ||
+    post?.admin_rejection_message ||
+    post?.rejection_reason ||
+    post?.rejected_reason
+  );
+  if (rejected) return 'Rejected';
+
+  return status
     .replaceAll('_', ' ')
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -68,7 +80,7 @@ export function AdminPostViewPage() {
             <dl className="divide-y divide-slate-100 text-sm">
               <div className="flex items-center justify-between gap-3 py-3 first:pt-0">
                 <dt className="text-slate-500">Status</dt>
-                <dd><Badge tone="warning">{displayStatus(post.status)}</Badge></dd>
+                <dd><Badge tone="warning">{displayStatus(post)}</Badge></dd>
               </div>
               <div className="flex items-start justify-between gap-3 py-3">
                 <dt className="text-slate-500">Publishing to</dt>
@@ -79,6 +91,7 @@ export function AdminPostViewPage() {
                 <dd className="text-right text-slate-800">{post.scheduled_at ? fmtLocal(post.scheduled_at) : 'Not scheduled'}</dd>
               </div>
             </dl>
+            <PublishedTargetLinks targets={post.targets} />
           </Card>
         </div>
       )}

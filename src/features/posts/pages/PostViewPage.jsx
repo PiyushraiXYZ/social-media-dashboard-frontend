@@ -16,6 +16,7 @@ import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { ApprovalPreview } from '../../approval/components/ApprovalPreview.jsx';
+import { PublishedTargetLinks } from '../components/PublishedTargetLinks.jsx';
 import { useGetPostQuery } from '../api.js';
 import { fmtLocal } from '../../../utils/date.js';
 
@@ -183,6 +184,8 @@ export function PostViewPage() {
                       </div>
                     </div>
                   </div>
+
+                  <PublishedTargetLinks targets={post.targets} />
 
                   <div className="border-t border-slate-100 pt-4">
                     <div className="mb-3 flex items-center gap-2">

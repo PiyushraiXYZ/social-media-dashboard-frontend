@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, RefreshCw, X } from 'lucide-react';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Button } from '../../../components/ui/Button/Button.jsx';
+import { useGetUserCategoriesQuery } from '../../brand/api.js';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import {
   useApproveCategoryRequestMutation,
+  useCreateAdminCategoryMutation,
   useListPendingCategoryRequestsQuery,
   useRejectCategoryRequestMutation,
 } from '../api.js';
@@ -29,8 +31,61 @@ export function AdminCategoryRequests() {
   const [rejectingId, setRejectingId] = useState(null);
   const [reason, setReason] = useState('');
   const [feedback, setFeedback] = useState(null);
+  const [categoryType, setCategoryType] = useState('persona');
+  const [requestType, setRequestType] = useState('category');
+  const [categoryName, setCategoryName] = useState('');
+  const [parentSelection, setParentSelection] = useState('');
+  const [createAdminCategory, { isLoading: isCreatingCategory }] = useCreateAdminCategoryMutation();
+  const { data: personaData, isLoading: isPersonaLoading } = useGetUserCategoriesQuery('persona');
+  const { data: industryData, isLoading: isIndustryLoading } = useGetUserCategoriesQuery('industry');
   const requests = getRequests(data);
   const busy = isApproving || isRejecting;
+  const categoryData = categoryType === 'persona' ? personaData : industryData;
+  const categoryResponse = categoryData?.data ?? categoryData ?? {};
+  const availableCategories = Array.isArray(categoryResponse)
+    ? categoryResponse
+    : Array.isArray(categoryResponse.categories) ? categoryResponse.categories : [];
+  const parentCategories = availableCategories.filter((category) => category.parent_category_id == null);
+  const builtInParents = categoryType === 'persona'
+    ? ['Influencer / Creator', 'HR Professional', 'Founder / CEO', 'Marketer', 'Professional', 'Freelancer']
+    : ['Tech', 'Fashion', 'Food', 'Finance', 'Health', 'Education', 'Marketing', 'Retail', 'Other'];
+
+  const handleCreateCategory = async (event) => {
+    event.preventDefault();
+    setFeedback(null);
+    const name = categoryName.trim();
+    if (!name) {
+      setFeedback({ tone: 'danger', message: 'Enter a category name.' });
+      return;
+    }
+    if (name.length > 80) {
+      setFeedback({ tone: 'danger', message: 'Category names can be up to 80 characters.' });
+      return;
+    }
+    if (requestType === 'subcategory' && !parentSelection) {
+      setFeedback({ tone: 'danger', message: 'Choose a parent category for this subcategory.' });
+      return;
+    }
+    const body = { category_type: categoryType, request_type: requestType, name };
+    if (requestType === 'subcategory') {
+      if (parentSelection.startsWith('id:')) body.parent_category_id = Number(parentSelection.slice(3));
+      else body.parent_category_name = parentSelection.slice(5);
+    }
+    try {
+      const result = await createAdminCategory(body).unwrap();
+      setFeedback({ tone: 'success', message: result?.message || 'Category created.' });
+      setCategoryName('');
+      setParentSelection('');
+    } catch (createError) {
+      const detail = createError?.data?.detail;
+      const message = Array.isArray(detail)
+        ? detail.map((item) => item.msg || item.message || String(item)).join(' ')
+        : typeof detail === 'object' && detail !== null
+          ? Object.values(detail).flat().join(' ')
+          : detail || createError?.data?.message || createError?.error;
+      setFeedback({ tone: 'danger', message: message || 'Could not create the category. Please try again.' });
+    }
+  };
 
   const handleApprove = async (request) => {
     setFeedback(null);
@@ -61,7 +116,46 @@ export function AdminCategoryRequests() {
   };
 
   return (
-    <section className="space-y-4" aria-label="Pending category requests">
+    <section className="space-y-5" aria-label="Pending category requests">
+      <section className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-5" aria-label="Create category">
+        <div className="mb-4">
+          <h2 className="text-sm font-semibold text-slate-800">Create a category</h2>
+          <p className="mt-1 text-xs text-slate-500">Add a persona or industry category directly to your workspace.</p>
+        </div>
+        <form onSubmit={handleCreateCategory} className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="admin-category-type" className="mb-1 block text-xs font-semibold text-slate-700">Category type</label>
+            <select id="admin-category-type" value={categoryType} onChange={(event) => { setCategoryType(event.target.value); setParentSelection(''); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+              <option value="persona">Persona</option><option value="industry">Industry</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="admin-category-request-type" className="mb-1 block text-xs font-semibold text-slate-700">Create as</label>
+            <select id="admin-category-request-type" value={requestType} onChange={(event) => { setRequestType(event.target.value); setParentSelection(''); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+              <option value="category">Top-level category</option><option value="subcategory">Subcategory</option>
+            </select>
+          </div>
+          <div className={requestType === 'subcategory' ? '' : 'sm:col-span-2'}>
+            <label htmlFor="admin-category-name" className="mb-1 block text-xs font-semibold text-slate-700">Name</label>
+            <input id="admin-category-name" value={categoryName} onChange={(event) => setCategoryName(event.target.value.slice(0, 80))} maxLength={80} required placeholder="Enter a category name" className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" />
+          </div>
+          {requestType === 'subcategory' && (
+            <div>
+              <label htmlFor="admin-category-parent" className="mb-1 block text-xs font-semibold text-slate-700">Parent category</label>
+              <select id="admin-category-parent" value={parentSelection} onChange={(event) => setParentSelection(event.target.value)} required className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                <option value="">Choose a parent</option>
+                {builtInParents.map((name) => <option key={`builtin-${name}`} value={`name:${name}`}>{name} (built in)</option>)}
+                {parentCategories.map((category) => <option key={`category-${category.id}`} value={category.id != null ? `id:${category.id}` : `name:${category.name}`}>{category.name}</option>)}
+              </select>
+              {(isPersonaLoading || isIndustryLoading) && <p className="mt-1 text-[10px] text-slate-500">Loading available parent categories…</p>}
+            </div>
+          )}
+          <div className="flex items-end sm:col-span-2 sm:justify-end">
+            <Button type="submit" loading={isCreatingCategory} disabled={isCreatingCategory} className="w-full justify-center sm:w-auto">Create category</Button>
+          </div>
+        </form>
+        {feedback && <div className="mt-3"><Alert tone={feedback.tone}>{feedback.message}</Alert></div>}
+      </section>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-slate-800">Pending category requests</h2>

@@ -29,6 +29,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 
 import { parseServerDate } from '../../../utils/date.js';
 import { PATHS } from '../../../routes/routePaths.js';
+import { PostThumbnailPreview } from '../../posts/components/PostThumbnailPreview.jsx';
 
 /* ─────────────────────────────────────
    HELPERS
@@ -53,6 +54,22 @@ function statusLabel(status) {
   return titleCase(value);
 }
 
+function isRejectedPost(post) {
+  const status = normalizeStatus(post.status).replace(/\s+/g, '_');
+  const adminStatus = String(post.admin_status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  return status === 'rejected' || adminStatus === 'rejected' || Boolean(
+    post.admin_rejection_reason ||
+    post.admin_reject_reason ||
+    post.admin_rejection_message ||
+    post.rejection_reason ||
+    post.rejected_reason
+  );
+}
+
+function normalizedPostStatus(post) {
+  return isRejectedPost(post) ? 'rejected' : String(post.status || 'unknown').toLowerCase();
+}
+
 const PUBLISHED = ['published', 'posted'];
 const FAILED = ['failed', 'expired'];
 const IN_PROGRESS = ['generating', 'publishing', 'in progress'];
@@ -65,7 +82,7 @@ const STATUS_GROUPS = {
 
 function matchesStatusFilter(post, filter) {
   if (filter === 'all') return true;
-  const status = String(post.status || 'unknown').toLowerCase();
+  const status = normalizedPostStatus(post);
   const group = STATUS_GROUPS[filter];
   return group ? group.includes(status) : status === filter;
 }
@@ -243,7 +260,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
 
   // Counts per raw status (for chips)
   const statusCounts = posts.reduce((acc, post) => {
-    const key = String(post.status || 'unknown').toLowerCase();
+    const key = normalizedPostStatus(post);
     acc[key] = (acc[key] || 0) + 1;
     return acc;
   }, {});
@@ -294,9 +311,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
 
         return (
           <div className="group/post flex min-w-0 max-w-lg items-center gap-3 py-1">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 text-blue-600 ring-1 ring-blue-100 transition-all duration-300 group-hover/post:scale-105 group-hover/post:from-blue-600 group-hover/post:to-indigo-600 group-hover/post:text-white group-hover/post:shadow-lg group-hover/post:shadow-blue-600/25">
-              <FileText size={18} />
-            </div>
+            <PostThumbnailPreview post={post} />
 
             <div className="min-w-0 flex-1">
               <p
@@ -402,9 +417,10 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
       title: 'STATUS',
       width: 155,
       render: (post) => {
-        const config = statusConfig(post.status);
+        const displayStatus = normalizedPostStatus(post);
+        const config = statusConfig(displayStatus);
         const Icon = config.icon;
-        const running = IN_PROGRESS.includes(normalizeStatus(post.status));
+        const running = IN_PROGRESS.includes(normalizeStatus(displayStatus));
 
         return (
           <span
@@ -417,7 +433,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
               <span className={`relative h-1.5 w-1.5 rounded-full ${config.dot}`} />
             </span>
             <Icon size={12} />
-            {statusLabel(post.status)}
+            {statusLabel(displayStatus)}
           </span>
         );
       },
