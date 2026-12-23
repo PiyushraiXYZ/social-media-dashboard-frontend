@@ -24,7 +24,10 @@ import {
 import {
   useDeleteManagedUserMutation,
   useGetManagedUserQuery,
+  useGetUserAssignmentHistoryQuery,
+  useLazyGetUserReassignmentOptionsQuery,
   useListAllUsersQuery,
+  useReassignManagedUserMutation,
   useUpdateManagedUserRoleMutation,
   useUpdateManagedUserStatusMutation,
 } from '../api.js';
@@ -36,7 +39,7 @@ import { Modal } from '../../../components/ui/Modal/Modal.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Toast } from '../../../components/ui/Toast/Toast.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
-import { parseServerDate } from '../../../utils/date.js';
+import { fmtLocal, parseServerDate } from '../../../utils/date.js';
 import { getDeletedAccountIds, rememberDeletedAccount } from '../deletedAccounts.js';
 
 const PAGE_SIZE = 10;
@@ -52,14 +55,10 @@ function normalizeRole(value) {
 }
 
 function accountName(user) {
-  return (
-    user.org_name ||
-    user.personal_name ||
-    user.name ||
-    user.full_name ||
-    user.brand_name ||
-    'Unnamed account'
-  );
+  const organizationName = String(user.org_name || '').trim().toLowerCase();
+  const personalName = [user.personal_name, user.name, user.full_name]
+    .find((value) => value && String(value).trim().toLowerCase() !== organizationName);
+  return personalName || user.email || '';
 }
 
 function userBrands(user) {
@@ -122,15 +121,16 @@ function formatDate(value, includeTime = false) {
 function requestErrorMessage(error) {
   const status = error?.status;
   const detail = error?.data?.detail || error?.data?.message;
+  const readableDetail = typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((item) => item?.msg || String(item)).join('; ') : detail && typeof detail === 'object' ? detail.msg || detail.message || '' : '';
 
   if (status === 400) {
-    return detail || 'The request was invalid. Review the account state and try again.';
+    return readableDetail || 'The request was invalid. Review the account state and try again.';
   }
   if (status === 401) return 'Your session expired. Sign in again to continue.';
-  if (status === 403) return detail || 'You are not allowed to manage this account.';
+  if (status === 403) return readableDetail || 'You are not allowed to manage this account.';
   if (status === 404) return 'This account could not be found. Refresh the list and try again.';
-  if (status === 409) return detail || 'This change conflicts with the account’s current state.';
-  return detail || error?.error || 'The request failed. Please try again.';
+  if (status === 409) return readableDetail || 'This change conflicts with the account’s current state.';
+  return readableDetail || error?.error || 'The request failed. Please try again.';
 }
 
 function DetailField({ icon: Icon, label, value }) {
@@ -196,18 +196,27 @@ export function AllUsersTable() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('ALL');
+  const [adminId, setAdminId] = useState('ALL');
   const [selectedId, setSelectedId] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [reassigningUser, setReassigningUser] = useState(null);
+  const [destinationId, setDestinationId] = useState('');
+  const [reassignmentConfirmationOpen, setReassignmentConfirmationOpen] = useState(false);
+  const [loadReassignmentOptions, reassignmentQuery] = useLazyGetUserReassignmentOptionsQuery();
+  const [reassignUser, reassignmentMutation] = useReassignManagedUserMutation();
+  const assignmentHistoryQuery = useGetUserAssignmentHistoryQuery(selectedId, { skip: selectedId == null });
 
   const queryArgs = useMemo(
-    () => ({ page, limit: PAGE_SIZE, role: 'USER', status, search }),
-    [page, status, search],
+    () => ({ page: adminId === 'ALL' ? page : 1, limit: adminId === 'ALL' ? PAGE_SIZE : 100, role: 'USER', status, search, ...(adminId !== 'ALL' ? { adminId } : {}) }),
+    [page, status, search, adminId],
   );
 
   const listQuery = useListAllUsersQuery(queryArgs, {
     refetchOnMountOrArgChange: true,
   });
+  const adminsQuery = useListAllUsersQuery({ page: 1, limit: 100, role: 'ADMIN', status: 'ACTIVE' });
+  const admins = unwrapUsers(adminsQuery.data).filter((user) => normalizeRole(user.role) === 'admin');
   const detailQuery = useGetManagedUserQuery(selectedId, {
     skip: selectedId == null,
   });
@@ -220,14 +229,16 @@ export function AllUsersTable() {
     statusMutation.isLoading ||
     roleMutation.isLoading ||
     deleteMutation.isLoading;
+  const reassignBusy = reassignmentMutation.isLoading;
 
   const users = unwrapUsers(listQuery.data).filter((user) =>
     normalizeRole(user.role) === 'user' &&
     !getDeletedAccountIds().includes(String(user.id)) &&
-    !user.is_deleted && !user.deleted_at,
+    !user.is_deleted && !user.deleted_at &&
+    (adminId === 'ALL' || String(user.admin_id ?? user.admin?.id ?? user.managed_by?.id ?? user.organization_admin_id ?? '') === String(adminId)),
   );
 
-  const total = Number(
+  const total = adminId !== 'ALL' ? users.length : Number(
     listQuery.data?.total ??
       listQuery.data?.data?.total ??
       users.length,
@@ -260,6 +271,31 @@ export function AllUsersTable() {
 
   const closeAction = () => {
     if (!busy) setPendingAction(null);
+  };
+
+  const openReassignment = (user) => {
+    setDestinationId('');
+    setReassignmentConfirmationOpen(false);
+    setReassigningUser(user);
+    loadReassignmentOptions(user.id);
+  };
+
+  const confirmReassignment = async () => {
+    if (!reassigningUser || !destinationId || reassignBusy) return;
+    const options = reassignmentQuery.data?.data || reassignmentQuery.data || {};
+    const current = options.current_admin;
+    const admins = (options.eligible_admins || []).filter((admin) => String(admin.id) !== String(current?.id));
+    const destination = admins.find((admin) => String(admin.id) === destinationId);
+    if (!destination) return;
+    try {
+      await reassignUser({ userId: reassigningUser.id, newAdminId: Number(destinationId) }).unwrap();
+      setReassigningUser(null);
+      setSelectedId(null);
+      setNotice({ tone: 'success', message: `${accountName(reassigningUser)} was reassigned to ${destination.personal_name || destination.name || destination.email}.` });
+      listQuery.refetch();
+    } catch (error) {
+      showError(error);
+    }
   };
 
   const runAction = async () => {
@@ -356,10 +392,11 @@ export function AllUsersTable() {
   const clearFilters = () => {
     setSearch('');
     setStatus('ALL');
+    setAdminId('ALL');
     setPage(1);
   };
 
-  const hasFilters = search || status !== 'ALL';
+  const hasFilters = search || status !== 'ALL' || adminId !== 'ALL';
 
   return (
     <section
@@ -453,7 +490,7 @@ export function AllUsersTable() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_220px]">
           <label className="relative block">
             <span className="sr-only">Search accounts by name or email</span>
             <Search
@@ -470,6 +507,19 @@ export function AllUsersTable() {
               placeholder="Search by name or email..."
               className="pl-9"
             />
+          </label>
+
+          <label className="text-xs font-semibold text-slate-600">
+            Admin
+            <select
+              aria-label="Filter accounts by admin"
+              value={adminId}
+              onChange={(event) => { setAdminId(event.target.value); setPage(1); }}
+              className="input mt-1.5 w-full"
+            >
+              <option value="ALL">All admins</option>
+              {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.personal_name || admin.name || admin.email || `Admin ${admin.id}`}</option>)}
+            </select>
           </label>
 
           <label className="text-xs font-semibold text-slate-600">
@@ -544,10 +594,11 @@ export function AllUsersTable() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <h4 className="break-words text-base font-semibold text-slate-900">{accountName(user)}</h4>
-                      <p className="mt-1 flex items-start gap-2 break-all text-sm text-slate-600">
+                      {accountName(user) !== user.email && <p className="mt-1 flex items-start gap-2 break-all text-sm font-semibold text-slate-700">
                         <Mail size={14} className="mt-0.5 shrink-0 text-slate-400" />
                         {user.email || 'No email available'}
-                      </p>
+                      </p>}
+                      {user.org_name && <p className="mt-1 break-words text-xs text-slate-500">{user.org_name}</p>}
                     </div>
                     <Badge tone={isAdmin ? 'warning' : 'info'}>{isAdmin ? 'Admin' : 'User'}</Badge>
                     <StatusIndicator active={Boolean(user.is_active)} />
@@ -662,10 +713,10 @@ export function AllUsersTable() {
                   <h3 className="truncate text-base font-bold text-slate-900">
                     {accountName(selectedUser)}
                   </h3>
-                  <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
+                  {accountName(selectedUser) !== selectedUser.email && <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
                     <Mail size={12} />
                     {selectedUser.email || 'No email available'}
-                  </p>
+                  </p>}
                 </div>
                 <div className="hidden flex-col items-end gap-2 sm:flex">
                   <Badge tone={selectedRole === 'admin' ? 'warning' : 'info'}>
@@ -719,6 +770,8 @@ export function AllUsersTable() {
                 </dl>
               </div>
 
+              <AssignmentHistoryPanel query={assignmentHistoryQuery} />
+
               {selfSelected && (
                 <Alert tone="info" title="Current account">
                   You cannot delete or downgrade your own account.
@@ -736,6 +789,9 @@ export function AllUsersTable() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  {selectedRole === 'user' && <Button variant="outline" disabled={busy} onClick={() => openReassignment(selectedUser)}>
+                    <UserCheck size={14} className="mr-2" />Reassign User
+                  </Button>}
                   <Button
                     variant="outline"
                     disabled={busy}
@@ -805,6 +861,41 @@ export function AllUsersTable() {
           )}
         </Modal>
       )}
+
+      {reassigningUser && <Modal
+        open
+        onClose={() => !reassignBusy && setReassigningUser(null)}
+        title="Reassign User"
+        footer={<>
+          <Button variant="ghost" onClick={() => setReassigningUser(null)} disabled={reassignBusy}>Cancel</Button>
+          <Button onClick={() => reassignmentConfirmationOpen ? confirmReassignment() : setReassignmentConfirmationOpen(true)} disabled={!destinationId || reassignmentQuery.isLoading || reassignmentQuery.isError || reassignBusy} loading={reassignBusy}>{reassignmentConfirmationOpen ? 'Yes, reassign User' : 'Review reassignment'}</Button>
+        </>}
+      >
+        <div className="space-y-4" aria-live="polite">
+          <p className="text-sm text-slate-700">Move <strong>{accountName(reassigningUser)}</strong> ({reassigningUser.email}) to another Admin. This only changes this User’s assignment.</p>
+          {reassignmentQuery.isLoading && <p role="status" className="text-sm text-slate-500">Loading eligible Admins…</p>}
+          {reassignmentQuery.isError && <Alert tone="danger" title="Could not load reassignment options">{requestErrorMessage(reassignmentQuery.error)}</Alert>}
+          {!reassignmentQuery.isLoading && !reassignmentQuery.isError && (() => {
+            const data = reassignmentQuery.data?.data || reassignmentQuery.data || {};
+            const current = data.current_admin;
+            const admins = (data.eligible_admins || []).filter((admin) => String(admin.id) !== String(current?.id));
+            return <>
+              <div className="rounded-lg bg-slate-50 p-3 text-sm"><span className="font-semibold">Current Admin: </span>{current ? `${current.personal_name || current.name || current.email} (${current.email})` : 'Unassigned'}</div>
+              {data.user?.org_name && <p className="text-xs text-slate-500">Organization: {data.user.org_name}</p>}
+              {admins.length ? <label className="block text-sm font-semibold text-slate-700">Destination Admin
+                <select aria-label="Destination Admin" className="input mt-1.5 w-full" value={destinationId} onChange={(event) => { setDestinationId(event.target.value); setReassignmentConfirmationOpen(false); }}>
+                  <option value="">Select an Admin</option>
+                  {admins.map((admin) => <option key={admin.id} value={admin.id}>{admin.personal_name || admin.name || admin.email} — {admin.email}{admin.org_name ? ` · ${admin.org_name}` : ''}</option>)}
+                </select>
+              </label> : <Alert tone="info" title="No eligible Admins">There are no available destination Admins for this User.</Alert>}
+              {destinationId && reassignmentConfirmationOpen && <Alert tone="warning" title="Are you sure you want to change this assignment?">
+                <p>Step 2 of 2: reassign <strong>{accountName(reassigningUser)}</strong> ({reassigningUser.email}) to <strong>{admins.find((a) => String(a.id) === destinationId)?.personal_name || admins.find((a) => String(a.id) === destinationId)?.email}</strong>? Only this User’s Admin assignment will change.</p>
+                <button type="button" className="mt-2 text-xs font-semibold text-indigo-700 underline" onClick={() => setReassignmentConfirmationOpen(false)}>Go back and change destination</button>
+              </Alert>}
+            </>;
+          })()}
+        </div>
+      </Modal>}
 
       {/* Confirmation modal */}
       {pendingAction && (
@@ -909,4 +1000,13 @@ export function AllUsersTable() {
       `}</style>
     </section>
   );
+}
+
+function AssignmentHistoryPanel({ query }) {
+  const data = query.data?.data || query.data || {};
+  const history = data.history || [];
+  return <section aria-label="Assignment history" className="rounded-lg border border-slate-200 p-3">
+    <h4 className="text-sm font-semibold text-slate-800">Assignment history</h4>
+    {query.isLoading ? <p role="status" className="mt-2 text-xs text-slate-500">Loading assignment history…</p> : query.isError ? <Alert tone="danger" title="Could not load assignment history">{requestErrorMessage(query.error)}</Alert> : !history.length ? <p className="mt-2 text-xs text-slate-500">No assignment history.</p> : <ol className="mt-2 space-y-2">{history.map((item, index) => <li key={`${item.performed_at || 'event'}-${index}`} className="rounded bg-slate-50 p-2 text-xs text-slate-700"><p><strong>Previous Admin:</strong> {item.previous_admin_name || item.previous_admin_id || 'Unassigned'} · <strong>New Admin:</strong> {item.new_admin_name || item.new_admin_id || 'Temporary Superadmin'}</p><p className="mt-1">{item.method || 'Assignment'} · {item.performed_by_name || item.performed_by || 'Unknown actor'} · {item.performed_at ? fmtLocal(item.performed_at, 'dd MMM yyyy · h:mm a') : 'Time unavailable'}</p></li>)}</ol>}
+  </section>;
 }

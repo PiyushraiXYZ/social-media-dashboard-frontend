@@ -13,6 +13,31 @@ const fallback = '—';
 const textOrFallback = (value) =>
   value == null || value === '' ? fallback : value;
 
+function accountOwnerIsAdmin(row, organizations) {
+  const owner = row.user || {};
+  const explicitRole = String(owner.role || owner.user_role || '').trim().toLowerCase();
+  if (explicitRole) return explicitRole === 'admin' || explicitRole === 'superadmin';
+
+  const rowAdminId = row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ??
+    owner.admin_id ?? row.organization_admin_id ?? owner.id ?? row.user_id;
+  const organization = organizations.find((item) => {
+    const adminId = item.admin_id ?? item.admin?.id ?? item.admin_user_id ?? item.id;
+    return rowAdminId != null && String(adminId) === String(rowAdminId);
+  });
+  const adminId = organization?.admin_id ?? organization?.admin?.id ?? organization?.admin_user_id ??
+    row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ?? row.organization_admin_id;
+  const ownerId = owner.id ?? row.user_id;
+  if (ownerId != null && adminId != null && String(ownerId) === String(adminId)) return true;
+
+  const ownerEmail = owner.email;
+  const adminEmail = organization?.admin_email ?? organization?.admin?.email ?? row.organization?.admin?.email ?? row.admin?.email ?? row.admin_email;
+  if (ownerEmail && adminEmail && ownerEmail.trim().toLowerCase() === adminEmail.trim().toLowerCase()) return true;
+
+  const ownerName = owner.name || owner.personal_name;
+  const adminName = organization?.admin?.name || organization?.personal_name || row.organization?.admin?.name || row.admin?.name || row.admin?.personal_name;
+  return Boolean(ownerName && adminName && ownerName.trim().toLowerCase() === adminName.trim().toLowerCase());
+}
+
 const dateOrFallback = (value) => {
   if (!value) return fallback;
 
@@ -144,14 +169,19 @@ export function SuperAdminSocialAccountsPage() {
     {
       key: 'user',
       title: 'Account Owner',
-      render: (row) => (
-        <div className="min-w-0">
-          {row.user?.name && <p className="truncate text-sm font-medium text-slate-800">{row.user.name}</p>}
-          <p className="mt-0.5 truncate text-xs text-slate-500">
-            {textOrFallback(row.user?.email)}
-          </p>
-        </div>
-      ),
+      render: (row) => {
+        const isAdmin = accountOwnerIsAdmin(row, organizations);
+        const ownerName = row.user?.name || row.user?.personal_name;
+        return (
+          <div className="min-w-0">
+            {ownerName && <p className="truncate text-sm font-medium text-slate-800">{ownerName}</p>}
+            <p className="mt-0.5 truncate text-xs text-slate-500">{textOrFallback(row.user?.email)}</p>
+            <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${isAdmin ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-600'}`}>
+              {isAdmin ? 'Admin' : 'User'}
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'brand',
@@ -172,14 +202,21 @@ export function SuperAdminSocialAccountsPage() {
             return adminId != null && String(organizationAdminId) === String(adminId);
           });
           const organizationName = mappedOrganization?.org_name || mappedOrganization?.organization_name || row.organization?.org_name || row.organization?.organization_name || row.organization_name || row.org_name || row.user?.org_name || row.user?.organization_name || row.brand?.org_name || row.brand?.organization_name || row.organization?.name;
-          const adminName = mappedOrganization?.admin?.name || mappedOrganization?.personal_name || row.organization?.admin?.name || row.organization?.admin?.personal_name || row.admin?.name || row.admin?.personal_name || row.organization?.admin_name || row.admin_name || row.user?.name;
+          const adminName = mappedOrganization?.admin?.name || mappedOrganization?.personal_name || row.organization?.admin?.name || row.organization?.admin?.personal_name || row.admin?.name || row.admin?.personal_name || row.organization?.admin_name || row.admin_name;
+          const ownerId = row.user?.id ?? row.user_id;
+          const organizationAdminId = mappedOrganization?.admin_id ?? mappedOrganization?.admin?.id ?? mappedOrganization?.admin_user_id ?? row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ?? row.organization_admin_id;
+          const ownerEmail = row.user?.email;
+          const adminEmail = mappedOrganization?.admin_email || mappedOrganization?.admin?.email || row.organization?.admin?.email || row.admin?.email || row.admin_email;
+          const ownerIsAdmin = (ownerId != null && organizationAdminId != null && String(ownerId) === String(organizationAdminId))
+            || Boolean(ownerEmail && adminEmail && ownerEmail.trim().toLowerCase() === adminEmail.trim().toLowerCase())
+            || Boolean(row.user?.name && adminName && row.user.name.trim().toLowerCase() === adminName.trim().toLowerCase());
 
           return (
             <div className="space-y-1 text-sm">
               <div>
                 <span className="font-medium text-slate-700">{textOrFallback(organizationName)}</span>
               </div>
-              {adminName && <div className="text-xs text-slate-500">Admin: {adminName}</div>}
+              {!ownerIsAdmin && adminName && <div className="text-xs text-slate-500">Admin: {adminName}</div>}
             </div>
           );
         },

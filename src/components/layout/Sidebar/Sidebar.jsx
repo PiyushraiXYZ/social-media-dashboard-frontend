@@ -9,9 +9,9 @@ import {
   Calendar,
   Users,
   Shield,
-  Crown,
   Settings,
   Menu,
+  History,
 } from 'lucide-react';
 import { PATHS } from '../../../routes/routePaths.js';
 
@@ -38,8 +38,8 @@ export function Sidebar() {
   const items = isSuperAdmin
     ? [
         { to: PATHS.overview, label: 'Overview', icon: Home },
-        { to: PATHS.superadmin, label: 'Admin Management', icon: Crown },
         { to: PATHS.superadminManagement, label: 'Management Workspace', icon: Building2 },
+        { to: PATHS.superadminActivity, label: 'Activity Log', icon: History },
       ]
     : workspaceItems;
 
@@ -79,7 +79,6 @@ export function Sidebar() {
           <NavLink
             key={to}
             to={to}
-            end={to === PATHS.superadmin}
             aria-label={label}
             aria-describedby={`sidebar-tooltip-${to.replace(/[^a-zA-Z0-9]/g, '-')}`}
             className={({ isActive }) =>

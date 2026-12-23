@@ -29,14 +29,20 @@ export function useBootstrapAuth() {
     triggerGetMe()
       .unwrap()
       .then((me) => {
-        if (me) {
+        const profile = me?.user ?? me?.data?.user ?? me?.data ?? me;
+        if (profile && typeof profile === 'object') {
           dispatch(
             setUser({
-              id: me.id,
-              email: me.email,
-              role: me.role,
-              admin_id: me.admin_id ?? null,
-              profile_image: me.profile_image ?? me.data?.profile_image ?? me.user?.profile_image ?? null,
+              ...profile,
+              id: profile.id ?? profile.user_id,
+              email: profile.email,
+              role: profile.role,
+              admin_id: profile.admin_id ?? profile.organization_admin_id ?? null,
+              admin: profile.admin ?? null,
+              managed_by: profile.managed_by ?? null,
+              admin_name: profile.admin_name ?? null,
+              admin_email: profile.admin_email ?? null,
+              profile_image: profile.profile_image ?? null,
             })
           );
         }

@@ -8,6 +8,6 @@ export function WorkspaceOnlyRoute({ children }) {
     .replace(/[\s_-]/g, '');
 
   return role === 'superadmin'
-    ? <Navigate to={PATHS.superadmin} replace />
+    ? <Navigate to={PATHS.superadminManagement} replace />
     : children;
 }

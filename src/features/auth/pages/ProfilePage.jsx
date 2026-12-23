@@ -49,6 +49,13 @@ const detailIcons = {
     border: 'group-hover:border-orange-200',
     glow: 'group-hover:shadow-orange-100',
   },
+  'Managed by': {
+    Icon: UserRound,
+    color: 'text-indigo-600',
+    background: 'bg-indigo-50',
+    border: 'group-hover:border-indigo-200',
+    glow: 'group-hover:shadow-indigo-100',
+  },
 };
 
 function formatAccountRole(role) {
@@ -140,10 +147,18 @@ export function ProfilePage() {
     setFeedback(null);
   };
 
+  const assignedAdmin = user?.admin || user?.managed_by;
+  const adminId = user?.admin_id ?? assignedAdmin?.id ?? user?.organization_admin_id;
+  const adminName = assignedAdmin?.personal_name || assignedAdmin?.name || user?.admin_name;
+  const adminEmail = assignedAdmin?.email || user?.admin_email;
+  const adminLabel = adminName && adminEmail
+    ? `${adminName} · ${adminEmail}`
+    : adminName || adminEmail || (adminId != null ? `Admin #${adminId}` : null);
   const details = [
     ['Full name', user?.name],
     ['Email address', user?.email],
     ['Account role', user?.role],
+    ...(String(user?.role || '').toLowerCase() === 'user' && adminLabel ? [['Managed by', adminLabel]] : []),
     ['User ID', user?.id],
   ].filter(
     ([, value]) => value !== null && value !== undefined && value !== ''

@@ -45,6 +45,7 @@ import { getDeletedAdminIds } from '../deletedAccounts.js';
 import { AllPostsTable } from './AllPostsTable.jsx';
 import { ProfileAvatar } from '../../../components/ui/Avatar/ProfileAvatar.jsx';
 import { PATHS } from '../../../routes/routePaths.js';
+import { fmtLocal } from '../../../utils/date.js';
 
 const getOrganizationName = (organization) =>
   organization.org_name ||
@@ -57,6 +58,9 @@ const getOrganizationEmail = (organization) =>
   organization.email ||
   organization.admin?.email ||
   'No email available';
+
+const getAdminName = (organization) =>
+  organization.admin?.personal_name || organization.personal_name || organization.admin?.name || organization.admin_name || '';
 
 const getUserCount = (organization) =>
   organization.user_count ??
@@ -204,8 +208,9 @@ export function OrganizationsTable() {
     {
       key: 'org',
       title: 'ADMIN',
+      width: '39%',
       render: (organization) => (
-        <div className="flex min-w-0 items-center gap-2 py-1">
+        <div className="flex min-w-0 items-start gap-3 py-1">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
             {organization.profile_image || organization.admin?.profile_image ? (
               <ProfileAvatar
@@ -220,14 +225,11 @@ export function OrganizationsTable() {
               <Building2 size={19} strokeWidth={1.8} />
             )}
           </div>
-          <div className="min-w-0">
-            <p className="max-w-full truncate text-sm font-semibold text-slate-800">
+          <div className="min-w-0 flex-1">
+            <p className="whitespace-normal break-words text-sm font-semibold leading-5 text-slate-800">
               {getOrganizationName(organization)}
             </p>
-            <p className="mt-1 flex max-w-full min-w-0 items-center gap-1.5 truncate text-xs text-slate-500">
-              <Mail size={12} className="shrink-0 text-slate-400" />
-              <span className="truncate">{getOrganizationEmail(organization)}</span>
-            </p>
+            {getAdminName(organization) && <p className="mt-1 whitespace-normal break-words text-xs font-medium text-slate-600">{getAdminName(organization)}</p>}
           </div>
         </div>
       ),
@@ -235,6 +237,7 @@ export function OrganizationsTable() {
     {
       key: 'users',
       title: 'USERS',
+      width: '10%',
       render: (organization) => (
         <UserCountButton organization={organization} onClick={() => setSelectedUsersOrganization(organization)} />
       ),
@@ -242,25 +245,13 @@ export function OrganizationsTable() {
     {
       key: 'posts',
       title: 'POSTS',
+      width: '10%',
       render: (organization) => <PostsCountButton organization={organization} onClick={() => setSelectedPostsOrganization(organization)} />,
-    },
-    {
-      key: 'social',
-      title: 'CONNECTED CHANNELS',
-      render: (organization) => {
-        const accounts = organization.social_accounts || {};
-        return (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <SocialCount icon={Facebook} value={accounts.facebook} color="blue" label="Facebook" />
-            <SocialCount icon={Instagram} value={accounts.instagram} color="pink" label="Instagram" />
-            <SocialCount icon={Linkedin} value={accounts.linkedin} color="sky" label="LinkedIn" />
-          </div>
-        );
-      },
     },
     {
       key: 'status',
       title: 'STATUS',
+      width: '14%',
       render: (organization) => (
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
           getAdminStatus(organization) === 'Active'
@@ -275,26 +266,16 @@ export function OrganizationsTable() {
     {
       key: 'post_approval',
       title: 'POST APPROVAL',
+      width: '20%',
       render: (organization) => {
         const enabled = Boolean(organization.can_self_approve_posts ?? organization.admin?.can_self_approve_posts);
         return <Badge tone={enabled ? 'success' : 'warning'}>{enabled ? 'Self-approval' : 'Superadmin review'}</Badge>;
       },
     },
     {
-      key: 'created',
-      title: 'CREATED ON',
-      render: (organization) => {
-        const createdAt = organization.created_at || organization.admin?.created_at;
-        return (
-          <span className="whitespace-nowrap text-xs text-slate-500">
-            {createdAt ? new Date(createdAt).toLocaleDateString() : '—'}
-          </span>
-        );
-      },
-    },
-    {
       key: 'action',
       title: '',
+      width: '7%',
       render: (organization) => {
         const adminId =
           organization.admin_id ?? organization.admin?.id ?? organization.id;
@@ -303,12 +284,11 @@ export function OrganizationsTable() {
             type="button"
             disabled={adminId == null}
             onClick={() => setSelectedOrganization(organization)}
-            aria-label={`View ${getOrganizationName(organization)}`}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={`View details for ${getOrganizationName(organization)}`}
+            title="View details"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Eye size={14} />
-            View details
-            <ArrowUpRight size={13} />
+            <Eye size={16} />
           </button>
         );
       },
@@ -345,16 +325,7 @@ export function OrganizationsTable() {
           />
           {isFetching ? 'Refreshing' : 'Refresh data'}
         </Button>
-      </div>
-
-      {/* Platform overview */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <OverviewCard icon={Building2} label="Total Admins" value={totalOrganizations} helper="Registered workspaces" tone="indigo" onClick={() => navigate('/superadmin/management')} />
-        <OverviewCard icon={UserRound} label="Total Users" value={totalUsers.toLocaleString()} helper="Across all organizations" tone="blue" onClick={() => navigate('/superadmin/management?tab=users')} />
-        <OverviewCard icon={FileText} label="Total Posts" value={postsQuery.isLoading ? '—' : totalPosts.toLocaleString()} helper="Created across the platform" tone="emerald" onClick={() => navigate('/superadmin/management?tab=posts')} />
-        <OverviewCard icon={Globe2} label="Connected Accounts" value={socialAccountTotal ?? '—'} helper="Across all organizations" tone="amber" onClick={() => navigate(PATHS.superadminSocialAccounts)} />
-      </div>
-
+      </div>`n
       {/* Social channel summary */}
       <div>
         <div className="mb-3 flex items-center justify-between">
@@ -454,6 +425,7 @@ export function OrganizationsTable() {
                 columns={columns}
                 rows={filteredOrgs}
                 empty="No administrators match your filters."
+                compact
                 tableClassName="w-full min-w-0 table-fixed"
               />
             </div>
@@ -463,8 +435,6 @@ export function OrganizationsTable() {
               {filteredOrgs.map((organization) => {
                 const adminId =
                   organization.admin_id ?? organization.admin?.id ?? organization.id;
-                const accounts = organization.social_accounts || {};
-                const createdAt = organization.created_at || organization.admin?.created_at;
 
                 return (
                   <article
@@ -489,9 +459,6 @@ export function OrganizationsTable() {
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm font-semibold text-slate-800">
                           {getOrganizationName(organization)}
-                        </p>
-                        <p className="mt-1 break-all text-xs text-slate-500">
-                          {getOrganizationEmail(organization)}
                         </p>
                         <span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                           getAdminStatus(organization) === 'Active'
@@ -531,26 +498,16 @@ export function OrganizationsTable() {
                       </button>
                     </div>
 
-                    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="mr-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Channels</span>
-                      <SocialCount icon={Facebook} value={accounts.facebook} color="blue" label="Facebook" />
-                      <SocialCount icon={Instagram} value={accounts.instagram} color="pink" label="Instagram" />
-                      <SocialCount icon={Linkedin} value={accounts.linkedin} color="sky" label="LinkedIn" />
-                    </div>
-
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                      <span className="text-[11px] text-slate-500">
-                        Created {createdAt ? new Date(createdAt).toLocaleDateString() : '—'}
-                      </span>
                       <button
                         type="button"
                         disabled={adminId == null}
                         onClick={() => setSelectedOrganization(organization)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
+                        aria-label={`View details for ${getOrganizationName(organization)}`}
+                        title="View details"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-40"
                       >
-                        <Eye size={13} />
-                        View details
-                        <ArrowUpRight size={12} />
+                        <Eye size={15} />
                       </button>
                     </div>
                   </article>
@@ -816,7 +773,7 @@ export function ManagedUsersModal({ organization, onClose }) {
         <div className="flex items-center gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-indigo-600 shadow-sm"><Users size={18} /></span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{selectedUser.personal_name || selectedUser.name || selectedUser.full_name || selectedUser.email || 'User account'}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{selectedUser.personal_name || selectedUser.name || selectedUser.full_name || 'User account'}</p>
             <p className="truncate text-xs text-slate-500">{selectedUser.email || 'No email available'}</p>
           </div>
           <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${selectedUser.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{selectedUser.is_active ? 'Active' : 'Inactive'}</span>
@@ -967,6 +924,8 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
     detail.stats?.post_count ??
     detail.stats?.posts ??
     getPostCount(listedOrganization);
+  const createdAt = detail.created_at || detail.admin?.created_at || listedOrganization.created_at || listedOrganization.admin?.created_at;
+  const socialAccounts = detail.social_accounts || detail.connected_accounts || listedOrganization.social_accounts || {};
   const canSelfApprovePosts = permissionOverride ?? Boolean(detail.can_self_approve_posts ?? detail.admin?.can_self_approve_posts ?? listedOrganization.can_self_approve_posts ?? listedOrganization.admin?.can_self_approve_posts);
 
   const toggleSelfApproval = async () => {
@@ -1042,6 +1001,17 @@ function OrgDetailModal({ adminId, organization: listedOrganization, onClose }) 
             <DetailMetric icon={FileText} label="Total posts" value={postCount} color="emerald" />
           </div>
         </div>
+        <div>
+          <SectionHeading title="Account details" subtitle="Creation date and connected social accounts" />
+          <div className="mt-2 space-y-2">
+            <DetailItem icon={CalendarDays} label="Created on" value={createdAt ? fmtLocal(createdAt, 'dd MMM yyyy · h:mm a') : 'Date unavailable'} />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <SocialConnectionDetail icon={Facebook} label="Facebook" value={socialAccounts.facebook} color="blue" />
+              <SocialConnectionDetail icon={Instagram} label="Instagram" value={socialAccounts.instagram} color="pink" />
+              <SocialConnectionDetail icon={Linkedin} label="LinkedIn" value={socialAccounts.linkedin} color="sky" />
+            </div>
+          </div>
+        </div>
         <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -1098,4 +1068,27 @@ function DetailMetric({ icon: Icon, label, value, color }) {
       <p className="mt-1 text-xs font-medium text-slate-500">{label}</p>
     </div>
   );
+}
+
+function SocialConnectionDetail({ icon: Icon, label, value, color }) {
+  const styles = {
+    blue: 'border-blue-100 bg-blue-50 text-blue-700',
+    pink: 'border-pink-100 bg-pink-50 text-pink-700',
+    sky: 'border-sky-100 bg-sky-50 text-sky-700',
+  };
+  const count = Array.isArray(value)
+    ? value.length
+    : typeof value === 'number'
+      ? value
+      : Number(value?.connected_count ?? value?.count ?? value?.total ?? 0);
+  const connected = typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value.is_connected === true || value.connected === true || count > 0
+    : count > 0;
+  return <div className={`flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2.5 ${styles[color]}`}>
+    <Icon size={16} className="shrink-0" />
+    <div className="min-w-0">
+      <p className="text-xs font-semibold">{label}</p>
+      <p className="mt-0.5 text-[11px] opacity-80">{connected ? `${count || 1} connected` : 'Not connected'}</p>
+    </div>
+  </div>;
 }

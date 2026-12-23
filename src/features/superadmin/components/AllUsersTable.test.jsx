@@ -7,17 +7,29 @@ const mocks = vi.hoisted(() => ({
   updateStatus: vi.fn(),
   updateRole: vi.fn(),
   deleteUser: vi.fn(),
+  loadReassignment: vi.fn(),
+  reassignUser: vi.fn(),
   currentUser: { id: 900, email: 'root@example.test', role: 'superadmin' },
 }));
 
 vi.mock('react-redux', () => ({ useSelector: (selector) => selector({ auth: { user: mocks.currentUser } }) }));
-vi.mock('../api.js', () => ({
+vi.mock('../api.js', async () => {
+  const React = await import('react');
+  return ({
   useListAllUsersQuery: mocks.list,
   useGetManagedUserQuery: mocks.detail,
+  useGetUserAssignmentHistoryQuery: () => ({ data: { history: [] }, isLoading: false, isError: false }),
+  useLazyGetUserReassignmentOptionsQuery: () => {
+    const [, rerender] = React.useReducer((value) => value + 1, 0);
+    const trigger = (...args) => { mocks.loadReassignment(...args); rerender(); };
+    return [trigger, { data: mocks.reassignmentData, isLoading: false, isError: false }];
+  },
+  useReassignManagedUserMutation: () => [mocks.reassignUser, { isLoading: false }],
   useUpdateManagedUserStatusMutation: () => [mocks.updateStatus, { isLoading: false }],
   useUpdateManagedUserRoleMutation: () => [mocks.updateRole, { isLoading: false }],
   useDeleteManagedUserMutation: () => [mocks.deleteUser, { isLoading: false }],
-}));
+  });
+});
 
 import { AllUsersTable } from './AllUsersTable.jsx';
 
@@ -40,9 +52,27 @@ beforeEach(() => {
   mocks.updateStatus.mockReturnValue({ unwrap: () => Promise.resolve({}) });
   mocks.updateRole.mockReturnValue({ unwrap: () => Promise.resolve({}) });
   mocks.deleteUser.mockReturnValue({ unwrap: () => Promise.resolve({ message: 'deleted' }) });
+  mocks.loadReassignment.mockReturnValue(undefined);
+  mocks.reassignmentData = { user: { id: 1, email: 'ada@example.test', org_name: 'Northstar' }, current_admin: { id: 7, email: 'morgan@example.test', personal_name: 'Morgan' }, eligible_admins: [{ id: 7, email: 'morgan@example.test', personal_name: 'Morgan', org_name: 'Northstar', is_active: true }, { id: 8, email: 'taylor@example.test', personal_name: 'Taylor', org_name: 'Northstar', is_active: true }] };
+  mocks.reassignUser.mockReturnValue({ unwrap: () => Promise.resolve({ success: true }) });
 });
 
 describe('Superadmin account management', () => {
+  it('loads destinations and confirms an individual User reassignment', async () => {
+    renderTable();
+    fireEvent.click(screen.getByRole('button', { name: 'View details for ada@example.test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reassign User' }));
+    expect(mocks.loadReassignment).toHaveBeenCalledWith(1);
+    expect(screen.getByText(/Morgan \(morgan@example\.test\)/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Destination Admin' }), { target: { value: '8' } });
+    expect(screen.queryByRole('option', { name: /Morgan Manager|morgan@example\.test/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review reassignment' }));
+    expect(screen.getByText(/Are you sure you want to change this assignment/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Yes, reassign User' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, reassign User' }));
+    await waitFor(() => expect(mocks.reassignUser).toHaveBeenCalledWith({ userId: 1, newAdminId: 8 }));
+    expect(await screen.findByText('Ada Writer was reassigned to Taylor.')).toBeInTheDocument();
+  });
   it('shows manageable accounts, searches, filters, and paginates through server query parameters', () => {
     renderTable();
     expect(screen.getByText('ada@example.test')).toBeInTheDocument();

@@ -5,6 +5,9 @@ import { apiClient } from '../../lib/apiClient.js';
 
 export const superadminApi = apiClient.injectEndpoints({
   endpoints: (b) => ({
+    listActivity: b.query({
+      query: (params = {}) => ({ url: '/superadmin/activity', params }),
+    }),
     // ─── ORGANIZATIONS ───
     listOrganizations: b.query({
       query: () => '/superadmin/organizations',
@@ -40,6 +43,23 @@ export const superadminApi = apiClient.injectEndpoints({
         body: { can_self_approve_posts: Boolean(can_self_approve_posts) },
       }),
       invalidatesTags: ['Organization'],
+    }),
+
+    getAdminDowngradeRecommendation: b.query({
+      query: (adminId) => `/superadmin/admins/${adminId}/downgrade-recommendation`,
+      providesTags: (result, error, id) => [{ type: 'AdminUser', id: `recommendation-${id}` }],
+    }),
+    downgradeAdmin: b.mutation({
+      query: ({ adminId, ...body }) => ({ url: `/superadmin/admins/${adminId}/downgrade`, method: 'POST', body }),
+      invalidatesTags: ['AdminUser', 'Organization'],
+    }),
+    listTemporaryAssignments: b.query({
+      query: () => '/superadmin/temporary-assignments',
+      providesTags: ['AdminUser'],
+    }),
+    getUserAssignmentHistory: b.query({
+      query: (userId) => `/superadmin/users/${userId}/assignment-history`,
+      providesTags: (result, error, id) => [{ type: 'AdminUser', id: `history-${id}` }],
     }),
 
     /** @returns {Promise<{pending: AdminPendingPost[], count: number}>} */
@@ -103,6 +123,20 @@ export const superadminApi = apiClient.injectEndpoints({
       providesTags: (result, error, id) => [{ type: 'AdminUser', id }],
     }),
 
+    getUserReassignmentOptions: b.query({
+      query: (userId) => `/superadmin/users/${userId}/reassignment-options`,
+      providesTags: (result, error, userId) => [{ type: 'AdminUser', id: userId }],
+    }),
+
+    reassignManagedUser: b.mutation({
+      query: ({ userId, newAdminId }) => ({
+        url: `/superadmin/users/${userId}/reassign`,
+        method: 'PUT',
+        body: { new_admin_id: newAdminId },
+      }),
+      invalidatesTags: (result, error, { userId }) => ['AdminUser', 'Organization', { type: 'AdminUser', id: userId }],
+    }),
+
     updateManagedUserStatus: b.mutation({
       query: ({ id, isActive }) => ({
         url: `/superadmin/users/${id}/status`,
@@ -150,14 +184,21 @@ export const {
   useGetOrganizationDetailQuery,
   useCreateAdminAccountMutation,
   useUpdateAdminSelfApprovalMutation,
+  useGetAdminDowngradeRecommendationQuery,
+  useDowngradeAdminMutation,
+  useListTemporaryAssignmentsQuery,
+  useGetUserAssignmentHistoryQuery,
   useListPendingAdminPostsQuery,
   useApproveAdminPostMutation,
   useRejectAdminPostMutation,
   useListAllUsersQuery,
   useListSocialAccountsQuery,
   useGetManagedUserQuery,
+  useLazyGetUserReassignmentOptionsQuery,
+  useReassignManagedUserMutation,
   useUpdateManagedUserStatusMutation,
   useUpdateManagedUserRoleMutation,
   useDeleteManagedUserMutation,
   useListAllPostsQuery,
+  useListActivityQuery,
 } = superadminApi;

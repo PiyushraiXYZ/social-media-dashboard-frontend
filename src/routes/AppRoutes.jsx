@@ -54,9 +54,11 @@ import { AdminDashboardPage } from '../features/admin/pages/AdminDashboardPage.j
 import { AdminPostViewPage } from '../features/admin/pages/AdminPostViewPage.jsx';
 
 // ⭐ SuperAdmin
-import { SuperAdminDashboardPage } from '../features/superadmin/pages/SuperAdminDashboardPage.jsx';
 import { SuperAdminManagementWorkspacePage } from '../features/superadmin/pages/SuperAdminManagementWorkspacePage.jsx';
+import { SuperAdminAdminPostApprovalsPage } from '../features/superadmin/pages/SuperAdminAdminPostApprovalsPage.jsx';
+import { SuperAdminTemporaryAssignmentsPage } from '../features/superadmin/pages/SuperAdminTemporaryAssignmentsPage.jsx';
 import { SuperAdminSocialAccountsPage } from '../features/superadmin/pages/SuperAdminSocialAccountsPage.jsx';
+import { SuperAdminActivityLogPage } from '../features/superadmin/pages/SuperAdminActivityLogPage.jsx';
 
 export function AppRoutes() {
   return (
@@ -169,16 +171,25 @@ export function AppRoutes() {
         {/* ⭐ SuperAdmin */}
         <Route
           path={PATHS.superadmin}
-          element={<SuperAdminOnlyRoute><SuperAdminDashboardPage /></SuperAdminOnlyRoute>}
+          element={<SuperAdminOnlyRoute><Navigate to={PATHS.superadminManagement} replace /></SuperAdminOnlyRoute>}
         />
         <Route
           path={PATHS.superadminManagement}
           element={<SuperAdminOnlyRoute><SuperAdminManagementWorkspacePage /></SuperAdminOnlyRoute>}
         />
         <Route
+          path={PATHS.superadminApprovals}
+          element={<SuperAdminOnlyRoute><SuperAdminAdminPostApprovalsPage /></SuperAdminOnlyRoute>}
+        />
+        <Route
+          path={PATHS.superadminTemporaryAssignments}
+          element={<SuperAdminOnlyRoute><SuperAdminTemporaryAssignmentsPage /></SuperAdminOnlyRoute>}
+        />
+        <Route
           path={PATHS.superadminSocialAccounts}
           element={<SuperAdminOnlyRoute><SuperAdminSocialAccountsPage /></SuperAdminOnlyRoute>}
         />
+        <Route path={PATHS.superadminActivity} element={<SuperAdminOnlyRoute><SuperAdminActivityLogPage /></SuperAdminOnlyRoute>} />
       </Route>
 
       <Route path="*" element={<Navigate to={PATHS.overview} replace />} />

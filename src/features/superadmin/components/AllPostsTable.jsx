@@ -11,7 +11,6 @@ import {
   Facebook,
   Instagram,
   Linkedin,
-  ArrowRight,
   Clock3,
   CheckCircle2,
   XCircle,
@@ -21,7 +20,7 @@ import {
   Inbox,
 } from 'lucide-react';
 
-import { useListAllPostsQuery } from '../api.js';
+import { useListAllPostsQuery, useListAllUsersQuery } from '../api.js';
 
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
@@ -166,7 +165,26 @@ function postPreview(post) {
 }
 
 function postBrandName(brand) {
-  return typeof brand === 'string' ? brand : brand?.name;
+  return typeof brand === 'string' ? brand : brand?.name ?? brand?.brand_name ?? brand?.brandName;
+}
+
+function postBrands(post) {
+  if (Array.isArray(post?.brands)) return post.brands;
+  return post?.brand ? [post.brand] : [];
+}
+
+function postBrandKey(brand) {
+  const name = postBrandName(brand)?.trim();
+  if (name) return `name:${name.toLowerCase()}`;
+  const id = brand?.id ?? brand?.brand_id;
+  return id != null ? `id:${id}` : null;
+}
+
+function responseUsers(data) {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.users)) return data.users;
+  if (Array.isArray(data?.data?.users)) return data.data.users;
+  return [];
 }
 
 function statusConfig(status) {
@@ -205,6 +223,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [brandFilter, setBrandFilter] = useState('all');
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAllPostsQuery(
     adminId == null ? undefined : { adminId },
@@ -213,6 +232,10 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
       refetchOnFocus: true,
       pollingInterval: 30_000,
     }
+  );
+  const managedUsersQuery = useListAllUsersQuery(
+    { page: 1, limit: 1000, role: 'USER', adminId },
+    { skip: adminId == null, refetchOnMountOrArgChange: true }
   );
 
   if (isLoading) {
@@ -246,11 +269,12 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     : responsePosts.filter((post) => {
         const postAdminId = post.admin_id ?? post.admin?.id ?? post.owner_admin_id ??
           post.user?.admin_id ?? post.user?.admin?.id ?? post.managed_by?.id;
-        if (postAdminId != null) return String(postAdminId) === String(adminId);
-
-        const postAdminEmail = post.admin?.email ?? post.admin_email ?? post.user?.admin?.email;
-        return Boolean(adminEmail && postAdminEmail &&
-          String(postAdminEmail).trim().toLowerCase() === String(adminEmail).trim().toLowerCase());
+        const postAdminEmail = post.admin?.email ?? post.admin_email ?? post.user?.admin?.email ??
+          post.user?.email ?? post.author_email ?? post.user_email;
+        const matchesAdminId = postAdminId != null && String(postAdminId) === String(adminId);
+        const matchesAdminEmail = adminEmail && postAdminEmail &&
+          String(postAdminEmail).trim().toLowerCase() === String(adminEmail).trim().toLowerCase();
+        return Boolean(matchesAdminId || matchesAdminEmail);
       });
 
   const totalPosts =
@@ -266,6 +290,27 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   }, {});
   const statuses = Object.keys(statusCounts).sort();
 
+  const brandOptionsMap = new Map();
+  responseUsers(managedUsersQuery.data).forEach((user) => {
+    const brands = Array.isArray(user.brands) ? user.brands : user.brand ? [user.brand] : [];
+    brands.forEach((brand) => {
+      const key = postBrandKey(brand);
+      const name = postBrandName(brand)?.trim();
+      if (key && name && !brandOptionsMap.has(key)) brandOptionsMap.set(key, { key, name, count: 0 });
+    });
+  });
+  posts.forEach((post) => {
+    postBrands(post).forEach((brand) => {
+      const key = postBrandKey(brand);
+      const name = postBrandName(brand)?.trim();
+      if (!key || !name) return;
+      const option = brandOptionsMap.get(key) || { key, name, count: 0 };
+      option.count += 1;
+      brandOptionsMap.set(key, option);
+    });
+  });
+  const brandOptions = [...brandOptionsMap.values()].sort((a, b) => a.name.localeCompare(b.name));
+
   const query = search.trim().toLowerCase();
 
   const filteredPosts = posts.filter((post) => {
@@ -279,11 +324,13 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
       post.author_email,
       post.user_email,
       ...platforms,
+      ...postBrands(post).map(postBrandName),
     ]
       .join(' ')
       .toLowerCase();
 
-    return matchesStatusFilter(post, statusFilter) && (!query || searchable.includes(query));
+    const matchesBrand = brandFilter === 'all' || postBrands(post).some((brand) => postBrandKey(brand) === brandFilter);
+    return matchesStatusFilter(post, statusFilter) && matchesBrand && (!query || searchable.includes(query));
   });
 
   const countGroup = (list) =>
@@ -293,10 +340,11 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const scheduledCount = countGroup(['scheduled']);
   const failedCount = countGroup(FAILED);
 
-  const hasFilters = !!search || statusFilter !== 'all';
+  const hasFilters = !!search || statusFilter !== 'all' || brandFilter !== 'all';
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('all');
+    setBrandFilter('all');
   };
 
   /* TABLE COLUMNS */
@@ -305,12 +353,15 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     {
       key: 'post',
       title: 'POST',
+      width: '45%',
       cellClassName: 'max-w-0',
       render: (post) => {
         const owner = post.author_email || post.user_email;
+        const postAdminEmail = post.admin?.email ?? post.admin_email ?? post.user?.admin?.email ??
+          post.user?.email ?? post.author_email ?? post.user_email;
 
         return (
-          <div className="group/post flex min-w-0 max-w-lg items-center gap-3 py-1">
+          <div className="group/post flex min-w-0 items-center gap-3 py-1">
             <PostThumbnailPreview post={post} />
 
             <div className="min-w-0 flex-1">
@@ -346,7 +397,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
                       {post.admin.name || 'Name unavailable'}
                       {post.admin.email && <span>{post.admin.name ? ` · ${post.admin.email}` : ` (${post.admin.email})`}</span>}
                     </>
-                  ) : post.admin === null ? 'Unassigned' : 'Admin data unavailable'}
+                  ) : postAdminEmail ? postAdminEmail : post.admin === null ? 'Unassigned' : 'Admin data unavailable'}
                 </p>
                 <div className="flex flex-wrap items-start gap-x-1 gap-y-0.5">
                   <span className="shrink-0 font-semibold text-slate-600">Brand:</span>
@@ -375,7 +426,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     {
       key: 'platforms',
       title: 'CHANNELS',
-      width: 105,
+      width: 96,
       headerClassName: 'hidden sm:table-cell',
       cellClassName: 'hidden sm:table-cell',
       render: (post) => {
@@ -415,7 +466,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     {
       key: 'status',
       title: 'STATUS',
-      width: 155,
+      width: 135,
       render: (post) => {
         const displayStatus = normalizedPostStatus(post);
         const config = statusConfig(displayStatus);
@@ -468,21 +519,17 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     {
       key: 'view',
       title: 'ACTION',
-      width: 82,
+      width: 52,
       render: (post) => (
         <button
           type="button"
           disabled={post.id == null}
           onClick={() => navigate(PATHS.postView(post.id), { state: { post } })}
           aria-label={`View post ${post.id ?? ''}`}
-          className="group/view inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-600 hover:bg-blue-600 hover:text-white hover:shadow-md hover:shadow-blue-600/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600 disabled:hover:shadow-sm"
+          title="View post"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white p-0 text-slate-600 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-600 hover:bg-blue-600 hover:text-white hover:shadow-md hover:shadow-blue-600/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 active:translate-y-0 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600 disabled:hover:shadow-sm"
         >
-          <Eye size={14} />
-          View
-          <ArrowRight
-            size={12}
-            className="-ml-0.5 w-0 opacity-0 transition-all duration-200 group-hover/view:ml-0 group-hover/view:w-3 group-hover/view:opacity-100"
-          />
+          <Eye size={16} />
         </button>
       ),
     },
@@ -595,6 +642,18 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
               )}
             </div>
 
+            <select
+              aria-label="Filter posts by brand"
+              value={brandFilter}
+              onChange={(event) => setBrandFilter(event.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 sm:w-56"
+            >
+              <option value="all">All brands ({posts.length})</option>
+              {brandOptions.map((brand) => (
+                <option key={brand.key} value={brand.key}>{brand.name} ({brand.count})</option>
+              ))}
+            </select>
+
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span className="rounded-lg bg-blue-50 px-2.5 py-1.5 font-bold tabular-nums text-blue-700 ring-1 ring-blue-100">
                 {filteredPosts.length} of {totalPosts}
@@ -604,7 +663,6 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
                   <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
                   <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
                 </span>
-                Live, syncs every 30s
               </span>
             </div>
           </div>

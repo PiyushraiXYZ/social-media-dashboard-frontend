@@ -61,5 +61,8 @@ export const PATHS = {
   // ─── SuperAdmin ───
   superadmin: '/superadmin',
   superadminManagement: '/superadmin/management',
+  superadminApprovals: '/superadmin/approvals',
+  superadminTemporaryAssignments: '/superadmin/temporary-assignments',
   superadminSocialAccounts: '/superadmin/social-accounts',
+  superadminActivity: '/superadmin/activity-log',
 };
