@@ -20,7 +20,7 @@ import {
   Inbox,
 } from 'lucide-react';
 
-import { useListAllPostsQuery, useListAllUsersQuery } from '../api.js';
+import { useListAllPostsQuery, useListAllUsersQuery, useListOrganizationsQuery } from '../api.js';
 
 import { Table } from '../../../components/ui/Table/Table.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
@@ -67,6 +67,24 @@ function isRejectedPost(post) {
 
 function normalizedPostStatus(post) {
   return isRejectedPost(post) ? 'rejected' : String(post.status || 'unknown').toLowerCase();
+}
+
+function postOwnerRole(post, organizations, scopedAdminId, scopedAdminEmail) {
+  const role = String(post.user?.role ?? post.user?.user_role ?? post.author?.role ?? post.owner?.role ?? post.role ?? '').trim().toLowerCase();
+  if (role === 'admin' || role === 'superadmin') return 'admin';
+  if (role === 'user') return 'user';
+
+  const ownerId = post.user?.id ?? post.user_id ?? post.author?.id ?? post.owner?.id;
+  const ownerEmail = String(post.user?.email ?? post.author?.email ?? post.owner?.email ?? post.author_email ?? post.user_email ?? '').trim().toLowerCase();
+  if (scopedAdminId != null && ownerId != null && String(ownerId) === String(scopedAdminId)) return 'admin';
+  if (scopedAdminEmail && ownerEmail && ownerEmail === String(scopedAdminEmail).trim().toLowerCase()) return 'admin';
+  const isAdmin = organizations.some((organization) => {
+    const adminId = organization.admin_id ?? organization.admin?.id ?? organization.admin_user_id ?? organization.id;
+    const adminEmail = String(organization.admin_email ?? organization.admin?.email ?? '').trim().toLowerCase();
+    return (ownerId != null && adminId != null && String(ownerId) === String(adminId))
+      || Boolean(ownerEmail && adminEmail && ownerEmail === adminEmail);
+  });
+  return isAdmin ? 'admin' : 'user';
 }
 
 const PUBLISHED = ['published', 'posted'];
@@ -224,6 +242,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
+  const [ownerRoleFilter, setOwnerRoleFilter] = useState('all');
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAllPostsQuery(
     adminId == null ? undefined : { adminId },
@@ -237,6 +256,15 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
     { page: 1, limit: 1000, role: 'USER', adminId },
     { skip: adminId == null, refetchOnMountOrArgChange: true }
   );
+  const organizationsQuery = useListOrganizationsQuery(undefined, { skip: adminId != null });
+  const organizationData = organizationsQuery.data;
+  const organizations = Array.isArray(organizationData)
+    ? organizationData
+    : Array.isArray(organizationData?.organizations)
+      ? organizationData.organizations
+      : Array.isArray(organizationData?.data?.organizations)
+        ? organizationData.data.organizations
+        : [];
 
   if (isLoading) {
     return (
@@ -330,7 +358,8 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
       .toLowerCase();
 
     const matchesBrand = brandFilter === 'all' || postBrands(post).some((brand) => postBrandKey(brand) === brandFilter);
-    return matchesStatusFilter(post, statusFilter) && matchesBrand && (!query || searchable.includes(query));
+    const matchesOwnerRole = ownerRoleFilter === 'all' || postOwnerRole(post, organizations, adminId, adminEmail) === ownerRoleFilter;
+    return matchesStatusFilter(post, statusFilter) && matchesBrand && matchesOwnerRole && (!query || searchable.includes(query));
   });
 
   const countGroup = (list) =>
@@ -340,11 +369,12 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const scheduledCount = countGroup(['scheduled']);
   const failedCount = countGroup(FAILED);
 
-  const hasFilters = !!search || statusFilter !== 'all' || brandFilter !== 'all';
+  const hasFilters = !!search || statusFilter !== 'all' || brandFilter !== 'all' || ownerRoleFilter !== 'all';
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('all');
     setBrandFilter('all');
+    setOwnerRoleFilter('all');
   };
 
   /* TABLE COLUMNS */
@@ -652,6 +682,17 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
               {brandOptions.map((brand) => (
                 <option key={brand.key} value={brand.key}>{brand.name} ({brand.count})</option>
               ))}
+            </select>
+
+            <select
+              aria-label="Filter posts by owner role"
+              value={ownerRoleFilter}
+              onChange={(event) => setOwnerRoleFilter(event.target.value)}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/15 sm:w-40"
+            >
+              <option value="all">All owners</option>
+              <option value="admin">Admin posts</option>
+              <option value="user">User posts</option>
             </select>
 
             <div className="flex items-center gap-2 text-xs text-slate-500">

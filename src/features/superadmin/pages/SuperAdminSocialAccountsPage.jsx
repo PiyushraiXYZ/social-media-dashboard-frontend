@@ -58,6 +58,25 @@ const platformStyles = {
   linkedin: 'bg-sky-50 text-sky-700 ring-sky-600/10',
 };
 
+function SocialPlatformMark({ platform }) {
+  const normalized = String(platform || '').toLowerCase();
+  const common = { viewBox: '0 0 24 24', 'aria-hidden': true, className: 'h-5 w-5 fill-current' };
+
+  if (normalized === 'facebook') {
+    return <svg {...common}><path d="M13.4 21v-8.2h2.8l.4-3.2h-3.2v-2c0-.9.3-1.5 1.6-1.5h1.7V3.2c-.8-.1-1.7-.2-2.5-.2-2.5 0-4.2 1.5-4.2 4.3v2.4H7.2v3.2H10V21h3.4Z" /></svg>;
+  }
+
+  if (normalized === 'instagram') {
+    return <svg {...common} fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" /><circle cx="12" cy="12" r="4.1" /><circle cx="17.7" cy="6.6" r="1" fill="currentColor" stroke="none" /></svg>;
+  }
+
+  if (normalized === 'linkedin') {
+    return <img src="/linkedin-logo.avif" alt="LinkedIn" className="h-7 w-7 rounded-md bg-white object-contain" />;
+  }
+
+  return <span className="text-sm font-bold">?</span>;
+}
+
 export function SuperAdminSocialAccountsPage() {
   const [params, setParams] = useSearchParams();
 
@@ -114,7 +133,7 @@ export function SuperAdminSocialAccountsPage() {
   const columns = [
     {
       key: 'platform',
-      title: 'Social Account',
+      title: 'Account',
       render: (row) => {
         const platform = String(row.platform || '').toLowerCase();
 
@@ -126,7 +145,7 @@ export function SuperAdminSocialAccountsPage() {
                 'bg-slate-100 text-slate-600 ring-slate-200'
               }`}
             >
-              {platform ? platform.charAt(0) : '?'}
+              <SocialPlatformMark platform={platform} />
             </div>
 
             <div className="min-w-0">
@@ -143,7 +162,7 @@ export function SuperAdminSocialAccountsPage() {
     },
     {
       key: 'status',
-      title: 'Connection Status',
+      title: 'Status',
       render: (row) => {
         const connected =
           String(row.status || '').toLowerCase() === 'connected';
@@ -168,7 +187,7 @@ export function SuperAdminSocialAccountsPage() {
     },
     {
       key: 'user',
-      title: 'Account Owner',
+      title: 'Owner',
       render: (row) => {
         const isAdmin = accountOwnerIsAdmin(row, organizations);
         const ownerName = row.user?.name || row.user?.personal_name;
@@ -194,7 +213,7 @@ export function SuperAdminSocialAccountsPage() {
     },
     {
       key: 'organization',
-        title: 'Organization and admin',
+        title: 'Organization / Admin',
         render: (row) => {
           const adminId = row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ?? row.user?.admin_id ?? row.organization_admin_id ?? row.user?.id;
           const mappedOrganization = organizations.find((organization) => {
@@ -203,20 +222,12 @@ export function SuperAdminSocialAccountsPage() {
           });
           const organizationName = mappedOrganization?.org_name || mappedOrganization?.organization_name || row.organization?.org_name || row.organization?.organization_name || row.organization_name || row.org_name || row.user?.org_name || row.user?.organization_name || row.brand?.org_name || row.brand?.organization_name || row.organization?.name;
           const adminName = mappedOrganization?.admin?.name || mappedOrganization?.personal_name || row.organization?.admin?.name || row.organization?.admin?.personal_name || row.admin?.name || row.admin?.personal_name || row.organization?.admin_name || row.admin_name;
-          const ownerId = row.user?.id ?? row.user_id;
-          const organizationAdminId = mappedOrganization?.admin_id ?? mappedOrganization?.admin?.id ?? mappedOrganization?.admin_user_id ?? row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ?? row.organization_admin_id;
-          const ownerEmail = row.user?.email;
-          const adminEmail = mappedOrganization?.admin_email || mappedOrganization?.admin?.email || row.organization?.admin?.email || row.admin?.email || row.admin_email;
-          const ownerIsAdmin = (ownerId != null && organizationAdminId != null && String(ownerId) === String(organizationAdminId))
-            || Boolean(ownerEmail && adminEmail && ownerEmail.trim().toLowerCase() === adminEmail.trim().toLowerCase())
-            || Boolean(row.user?.name && adminName && row.user.name.trim().toLowerCase() === adminName.trim().toLowerCase());
-
           return (
             <div className="space-y-1 text-sm">
               <div>
                 <span className="font-medium text-slate-700">{textOrFallback(organizationName)}</span>
               </div>
-              {!ownerIsAdmin && adminName && <div className="text-xs text-slate-500">Admin: {adminName}</div>}
+              {adminName && <div className="text-xs text-slate-500">Admin · {adminName}</div>}
             </div>
           );
         },
@@ -335,18 +346,18 @@ export function SuperAdminSocialAccountsPage() {
 
       {/* Accounts Table */}
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
           <div>
-            <h2 className="text-sm font-semibold text-slate-800">
+            <h2 className="text-base font-semibold text-slate-900">
               Connected Accounts
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Social media accounts connected across the platform.
+              Accounts connected across all organizations.
             </p>
           </div>
 
-          <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
-            {total} records
+          <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
+            {total.toLocaleString()} {total === 1 ? 'account' : 'accounts'}
           </span>
         </div>
 
@@ -367,7 +378,7 @@ export function SuperAdminSocialAccountsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-indigo-50/40">
+            <div className="overflow-x-auto [&_thead]:bg-slate-50 [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-indigo-50/40">
               <Table
                 columns={columns}
                 rows={accounts}

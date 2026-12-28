@@ -252,7 +252,7 @@ function PostAttribution({ post }) {
   const brands = Array.isArray(post.brands) ? post.brands : null;
 
   return (
-    <div className="mt-1.5 space-y-1 text-left text-[10px] leading-4 text-slate-500">
+    <div className="mt-1.5 space-y-1 text-left text-[11px] leading-4 text-slate-500">
       <p>
         <span className="font-semibold text-slate-600">Added by:</span>{' '}
         {post.creator ? (
@@ -620,6 +620,35 @@ function PostsListContent({ role, user }) {
     ])
   );
 
+  const summaryStats = [
+    {
+      label: 'Total posts',
+      value: allPosts.length,
+      icon: FileText,
+      tone: 'bg-slate-100 text-slate-700',
+    },
+    {
+      label: 'Published',
+      value: allPosts.filter(post => FILTER_STATUSES.posted.has(normalizeStatus(post.status))).length,
+      icon: CheckCircle2,
+      tone: 'bg-emerald-50 text-emerald-700',
+    },
+    {
+      label: 'Scheduled',
+      value: allPosts.filter(post =>
+        FILTER_STATUSES.scheduled.has(normalizeStatus(post.status)) && Boolean(post.scheduled_at)
+      ).length,
+      icon: Clock3,
+      tone: 'bg-blue-50 text-blue-700',
+    },
+    {
+      label: 'Needs review',
+      value: allPosts.filter(post => FILTER_STATUSES.awaiting_admin_approval.has(normalizeStatus(post.status))).length,
+      icon: Filter,
+      tone: 'bg-amber-50 text-amber-700',
+    },
+  ];
+
   const acceptedStatuses = FILTER_STATUSES[filter];
 
   const statusPosts = acceptedStatuses
@@ -886,103 +915,85 @@ function PostsListContent({ role, user }) {
         ))}
 
       <PageHeader
-        eyebrow="CONTENT MANAGEMENT"
-        title="Manage your posts"
-        subtitle="Create, review and manage your social media content."
+        eyebrow="CONTENT WORKSPACE"
+        title="Your posts"
+        subtitle="Create, organise and track all your social media content in one place."
         actions={
           <Button
             onClick={() => navigate(PATHS.createPost)}
-            className="transition-all duration-300 hover:-translate-y-1 hover:shadow-lg active:translate-y-0"
+            className="!rounded-xl !px-4 !py-2.5 shadow-sm"
           >
-            Create post
+            + Create post
           </Button>
         }
       />
 
-      <div className="posts-main-container overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:border-indigo-100 hover:shadow-xl hover:shadow-slate-200/40">
-
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="group flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition-all duration-300 hover:rotate-6 hover:scale-105 hover:bg-indigo-600 hover:text-white hover:shadow-md hover:shadow-indigo-200">
-              <FileText size={17} />
-            </div>
-
-            <div>
-              <h2 className="text-sm font-bold tracking-tight text-slate-800">
-                All posts
-              </h2>
-              <p className="mt-0.5 text-[11px] text-slate-400">
-                Your content overview
-              </p>
-            </div>
-
-            <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-500 transition-all duration-200 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700">
-              {allPosts.length}
+      {/* At-a-glance overview */}
+      <section aria-label="Post summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {summaryStats.map(({ label, value, icon: Icon, tone }) => (
+          <div
+            key={label}
+            className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm sm:px-4"
+          >
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tone}`}>
+              <Icon size={17} aria-hidden="true" />
             </span>
+            <div className="min-w-0">
+              <p className="text-xl font-bold leading-6 tracking-tight text-slate-900">{value}</p>
+              <p className="mt-0.5 truncate text-xs font-medium text-slate-500">{label}</p>
+            </div>
           </div>
+        ))}
+      </section>
 
+      <section className="posts-main-container overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="text-sm font-semibold text-slate-900">All posts</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Browse and manage your content</p>
+          </div>
           <button
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="group inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-all duration-300 hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 hover:shadow-md active:translate-y-0 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <RefreshCw
-              size={13}
-              className={`transition-transform duration-500 group-hover:rotate-180 ${
-                isFetching ? 'animate-spin' : ''
-              }`}
-            />
+            <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
             Refresh
           </button>
         </div>
 
-        <div className="p-3 sm:p-5">
-
-          {/* Platform Filter */}
-          <div className="mb-5">
-            <div className="mb-3 flex items-center gap-2">
-              <Share2 size={13} className="text-indigo-500 transition-transform duration-300 hover:rotate-12" />
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Social platforms
-              </span>
+        <div className="space-y-4 p-3 sm:p-5">
+          {/* Platform selection */}
+          <div>
+            <div className="mb-2 flex items-center gap-2">
+              <Share2 size={14} className="text-slate-400" />
+              <h3 className="text-xs font-semibold text-slate-700">Platform</h3>
             </div>
-
             <div className="flex flex-wrap gap-2">
               {PLATFORMS.map(item => {
                 const active = platformFilter === item.value;
-
                 return (
                   <button
                     key={item.value}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setPlatformFilter(item.value)}
-                    className={`group inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                       active
-                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700'
                     }`}
                   >
                     {item.value === 'all' ? (
-                      <Share2 size={14} className="transition-transform duration-300 group-hover:rotate-12" />
+                      <Share2 size={14} />
                     ) : (
-                      <PlatformIcon
-                        platform={item.value}
-                        size={14}
-                        className={active ? 'text-white' : ''}
-                      />
+                      <PlatformIcon platform={item.value} size={14} className={active ? 'text-white' : ''} />
                     )}
-
                     {item.label}
-
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] transition-colors duration-200 ${
-                        active
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-500 group-hover:bg-indigo-100 group-hover:text-indigo-700'
-                      }`}
-                    >
+                    <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${
+                      active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
                       {platformCounts[item.value]}
                     </span>
                   </button>
@@ -991,16 +1002,12 @@ function PostsListContent({ role, user }) {
             </div>
           </div>
 
-          {/* Status Filters */}
-          <div className="mb-4 border-t border-slate-100 pt-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="border-t border-slate-100 pt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Filter size={13} className="text-indigo-500 transition-transform duration-300 hover:rotate-12" />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Filter by status
-                </span>
+                <Filter size={14} className="text-slate-400" />
+                <h3 className="text-xs font-semibold text-slate-700">Post status</h3>
               </div>
-
               {(filter || platformFilter !== 'all') && (
                 <button
                   type="button"
@@ -1008,26 +1015,25 @@ function PostsListContent({ role, user }) {
                     setFilter('');
                     setPlatformFilter('all');
                   }}
-                  className="text-xs font-semibold text-indigo-600 transition-all duration-200 hover:translate-x-0.5 hover:text-indigo-800"
+                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                 >
                   Clear filters
                 </button>
               )}
             </div>
-
             <div className="flex flex-wrap gap-1.5">
               {FILTERS.map(item => {
                 const active = filter === item.value;
-
                 return (
                   <button
                     key={item.value}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setFilter(item.value)}
-                    className={`rounded-lg px-3 py-2 text-xs font-medium transition-all duration-300 hover:-translate-y-0.5 hover:shadow-sm active:translate-y-0 ${
+                    className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
                       active
-                        ? 'bg-slate-900 text-white shadow-md shadow-slate-200'
-                        : 'border border-transparent bg-slate-50 text-slate-500 hover:border-indigo-100 hover:bg-indigo-50 hover:text-indigo-700'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
                     }`}
                   >
                     {item.label}
@@ -1037,55 +1043,54 @@ function PostsListContent({ role, user }) {
             </div>
           </div>
 
-          {/* Notifications */}
-          <div className="mb-3 space-y-2">
-            {isError && (
-              <Alert tone="danger" title="Could not load posts">
-                {error?.data?.detail || error?.error || 'Network error'}
-              </Alert>
-            )}
-          </div>
+          {isError && (
+            <Alert tone="danger" title="Could not load posts">
+              {error?.data?.detail || error?.error || 'Network error'}
+            </Alert>
+          )}
 
-          {/* Results Info */}
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
             <p className="text-xs text-slate-500">
-              Showing{' '}
-              <span className="font-bold text-slate-800">
-                {posts.length}
-              </span>{' '}
-              posts
+              Showing <span className="font-semibold text-slate-900">{posts.length}</span> posts
               {filter ? ` · ${activeFilter?.label}` : ''}
-              {platformFilter !== 'all'
-                ? ` · ${activePlatform?.label}`
-                : ''}
+              {platformFilter !== 'all' ? ` · ${activePlatform?.label}` : ''}
             </p>
-
             {isFetching && (
-              <span className="flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 animate-fade-in">
-                <RefreshCw size={11} className="animate-spin" />
-                Updating...
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600">
+                <RefreshCw size={12} className="animate-spin" />
+                Updating…
               </span>
             )}
           </div>
 
-          {/* Table */}
           {!isLoading && !isError && (
             <>
               <div className="space-y-3 xl:hidden">
                 {posts.length === 0 ? (
-                  <div className="rounded-xl border border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-                    {emptyPostsMessage}
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center">
+                    <FileText size={25} className="mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm font-semibold text-slate-700">No posts found</p>
+                    <p className="mt-1 text-xs text-slate-500">{emptyPostsMessage}</p>
+                    {(filter || platformFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => { setFilter(''); setPlatformFilter('all'); }}
+                        className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                      >
+                        Clear filters
+                      </button>
+                    )}
                   </div>
                 ) : posts.map((post, index) => (
                   <article
                     key={post.id ?? post.post_id ?? index}
-                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-200 hover:shadow-sm"
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">{renderColumn('title', post)}</div>
                       <div className="shrink-0">{renderColumn('action', post)}</div>
                     </div>
-                    <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-3">
+                    <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-3 sm:grid-cols-4">
                       {[
                         ['Status', 'status'],
                         ['Created', 'created_at'],
@@ -1102,7 +1107,7 @@ function PostsListContent({ role, user }) {
                 ))}
               </div>
 
-              <div className="posts-table hidden rounded-xl border border-slate-200 xl:block">
+              <div className="posts-table hidden overflow-x-auto rounded-xl border border-slate-200 xl:block">
                 <Table
                   columns={columns}
                   rows={posts}
@@ -1114,146 +1119,54 @@ function PostsListContent({ role, user }) {
             </>
           )}
 
-          {/* Footer */}
           {!isLoading && !isError && posts.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 animate-fade-in">
-              <span className="flex items-center gap-1.5 text-[11px] text-slate-400">
-                <CheckCircle2 size={13} className="text-emerald-500 transition-transform duration-300 hover:scale-125" />
-                Content overview updated
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                <CheckCircle2 size={14} className="text-emerald-600" />
+                Your content is up to date
               </span>
-
-              <span className="text-[11px] text-slate-400">
-                {posts.length} of {allPosts.length} total posts
-              </span>
+              <span className="text-xs text-slate-400">{posts.length} of {allPosts.length} posts</span>
             </div>
           )}
-
         </div>
-      </div>
+      </section>
 
-      {/* Animations and Hover Styling */}
+      {/* Table and accessibility styling */}
       <style>{`
         .posts-page {
-          animation: postsPageEnter 450ms ease-out both;
+          animation: postsPageEnter 220ms ease-out both;
         }
-
         @keyframes postsPageEnter {
-          from {
-            opacity: 0;
-            transform: translateY(10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
         }
-
-        .posts-main-container {
-          animation: containerEnter 550ms ease-out both;
-          animation-delay: 80ms;
-        }
-
-        @keyframes containerEnter {
-          from {
-            opacity: 0;
-            transform: translateY(12px) scale(0.995);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
         .posts-page button:focus-visible {
           outline: 2px solid #818cf8;
-          outline-offset: 3px;
+          outline-offset: 2px;
         }
-
         .posts-table {
           scrollbar-width: thin;
-          scrollbar-color: #c7d2fe #f8fafc;
+          scrollbar-color: #cbd5e1 #f8fafc;
         }
-
         .posts-table tbody tr {
-          transition:
-            background-color 220ms ease,
-            box-shadow 220ms ease;
-          animation: rowEnter 350ms ease both;
+          transition: background-color 150ms ease;
         }
-
-        .posts-table tbody tr:nth-child(1) { animation-delay: 30ms; }
-        .posts-table tbody tr:nth-child(2) { animation-delay: 60ms; }
-        .posts-table tbody tr:nth-child(3) { animation-delay: 90ms; }
-        .posts-table tbody tr:nth-child(4) { animation-delay: 120ms; }
-        .posts-table tbody tr:nth-child(5) { animation-delay: 150ms; }
-        .posts-table tbody tr:nth-child(n+6) { animation-delay: 180ms; }
-
-        @keyframes rowEnter {
-          from {
-            opacity: 0;
-            transform: translateY(6px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
         .posts-table tbody tr:hover {
           background-color: #f8faff;
-          box-shadow: inset 3px 0 0 #6366f1;
         }
-
         .posts-table thead th {
           background: #f8fafc;
           color: #64748b;
           font-size: 10px;
           font-weight: 700;
-          letter-spacing: 0.07em;
+          letter-spacing: 0.06em;
           text-transform: uppercase;
+          white-space: nowrap;
         }
-
-        .posts-table tbody td {
-          transition: background-color 200ms ease;
-        }
-
-        .posts-table tbody tr:hover td {
-          background-color: transparent;
-        }
-
-        .posts-page button:active {
-          transition-duration: 80ms;
-        }
-
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-            transform: translateY(5px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        .animate-fade-in {
-          animation: fadeIn 250ms ease-out both;
-        }
-
-        @media (hover: none) {
-          .posts-table tbody tr:hover {
-            box-shadow: none;
-          }
-        }
-
         @media (prefers-reduced-motion: reduce) {
-          .posts-page *,
-          .posts-page *::before,
-          .posts-page *::after {
-            transition-duration: 0.01ms !important;
+          .posts-page *, .posts-page *::before, .posts-page *::after {
             animation-duration: 0.01ms !important;
-            animation-delay: 0ms !important;
-            scroll-behavior: auto !important;
+            transition-duration: 0.01ms !important;
           }
         }
       `}</style>

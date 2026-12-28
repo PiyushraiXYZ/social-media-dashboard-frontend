@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
   Camera,
   X,
+  Building2,
 } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
@@ -49,7 +50,14 @@ const detailIcons = {
     border: 'group-hover:border-orange-200',
     glow: 'group-hover:shadow-orange-100',
   },
-  'Managed by': {
+  Organization: {
+    Icon: Building2,
+    color: 'text-cyan-600',
+    background: 'bg-cyan-50',
+    border: 'group-hover:border-cyan-200',
+    glow: 'group-hover:shadow-cyan-100',
+  },
+  Admin: {
     Icon: UserRound,
     color: 'text-indigo-600',
     background: 'bg-indigo-50',
@@ -154,18 +162,25 @@ export function ProfilePage() {
   const adminLabel = adminName && adminEmail
     ? `${adminName} · ${adminEmail}`
     : adminName || adminEmail || (adminId != null ? `Admin #${adminId}` : null);
+  const accountName = user?.personal_name || user?.full_name || user?.name;
+  const organizationName = user?.org_name
+    || user?.organization_name
+    || user?.organization?.org_name
+    || user?.organization?.organization_name
+    || user?.organization?.name;
   const details = [
-    ['Full name', user?.name],
+    ['Full name', accountName],
     ['Email address', user?.email],
     ['Account role', user?.role],
-    ...(String(user?.role || '').toLowerCase() === 'user' && adminLabel ? [['Managed by', adminLabel]] : []),
+    ['Organization', organizationName],
+    ...(String(user?.role || '').toLowerCase() === 'user' && adminLabel ? [['Admin', adminLabel]] : []),
     ['User ID', user?.id],
   ].filter(
     ([, value]) => value !== null && value !== undefined && value !== ''
   );
 
 
-  const displayName = user?.name || 'User';
+  const displayName = accountName || 'User';
 
   const formattedRole = formatAccountRole(user?.role);
   const accountTypeLabel = formattedRole === 'Super Admin'

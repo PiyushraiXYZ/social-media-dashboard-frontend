@@ -41,7 +41,7 @@ export function PostThumbnailPreview({ post }) {
         contentClassName="!p-4 sm:!p-6"
         footer={<Button variant="outline" onClick={() => setOpen(false)}>Close preview</Button>}
       >
-        <ApprovalPreview post={post} />
+        <ApprovalPreview post={post} showTitle={false} />
       </Modal>
     </>
   );

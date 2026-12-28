@@ -321,8 +321,8 @@ function AdminDetailCard({ organization }) {
           <div className="flex items-center gap-3 rounded-xl bg-indigo-50/70 p-3">
             <AdminAvatar image={profileImage} name={name} rounded="rounded-lg" />
             <div className="min-w-0">
-              <h3 className="truncate text-sm font-bold text-slate-900">{name}</h3>
-              <p className="truncate text-xs text-slate-500">{orgName}</p>
+              <h3 className="truncate text-sm font-bold text-slate-900"><span className="text-slate-500">Admin Name: </span>{name}</h3>
+              <p className="truncate text-xs text-slate-500"><span className="font-semibold text-slate-600">Admin Org: </span>{orgName}</p>
             </div>
           </div>
           {detailQuery.isLoading ? <Skeleton rows={2} /> : detailQuery.isError ? <Alert tone="danger" title="Could not load the latest details">Showing the admin information available in the list.</Alert> : null}

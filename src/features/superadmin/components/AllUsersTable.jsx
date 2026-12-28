@@ -490,8 +490,8 @@ export function AllUsersTable() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_180px_220px]">
-          <label className="relative block">
+        <div className="flex min-w-0 flex-nowrap items-end gap-3 overflow-x-auto pb-1">
+          <label className="relative block min-w-[220px] flex-[2]">
             <span className="sr-only">Search accounts by name or email</span>
             <Search
               size={16}
@@ -509,7 +509,7 @@ export function AllUsersTable() {
             />
           </label>
 
-          <label className="text-xs font-semibold text-slate-600">
+          <label className="w-[220px] shrink-0 text-xs font-semibold text-slate-600">
             Admin
             <select
               aria-label="Filter accounts by admin"
@@ -522,7 +522,7 @@ export function AllUsersTable() {
             </select>
           </label>
 
-          <label className="text-xs font-semibold text-slate-600">
+          <label className="w-[240px] shrink-0 text-xs font-semibold text-slate-600">
             Status
             <select
               aria-label="Filter accounts by status"
