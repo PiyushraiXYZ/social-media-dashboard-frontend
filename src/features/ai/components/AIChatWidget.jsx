@@ -25,12 +25,53 @@ export function AIChatWidget() {
 
   const [input, setInput] = useState('');
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [chatBounds, setChatBounds] = useState(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const resizeRef = useRef(null);
 
   const [ragQuery] = useRagQueryMutation();
   const [clearHistory, { isLoading: clearing }] =
     useClearRagHistoryMutation();
+
+  useEffect(() => {
+    const onPointerMove = (event) => {
+      const drag = resizeRef.current;
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      const minW = Math.min(320, window.innerWidth - 32);
+      const minH = Math.min(360, window.innerHeight - 32);
+      let { left, top, width, height } = drag.rect;
+      if (drag.edge.includes('e')) width = Math.max(minW, Math.min(window.innerWidth - left - 16, drag.rect.width + dx));
+      if (drag.edge.includes('s')) height = Math.max(minH, Math.min(window.innerHeight - top - 16, drag.rect.height + dy));
+      if (drag.edge.includes('w')) {
+        const nextWidth = Math.max(minW, Math.min(drag.rect.right - 16, drag.rect.width - dx));
+        left = drag.rect.right - nextWidth;
+        width = nextWidth;
+      }
+      if (drag.edge.includes('n')) {
+        const nextHeight = Math.max(minH, Math.min(drag.rect.bottom - 16, drag.rect.height - dy));
+        top = drag.rect.bottom - nextHeight;
+        height = nextHeight;
+      }
+      setChatBounds({ left, top, width, height });
+    };
+    const onPointerUp = () => { resizeRef.current = null; };
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
+
+  const startResize = (edge, event) => {
+    event.preventDefault();
+    const rect = event.currentTarget.parentElement.getBoundingClientRect();
+    resizeRef.current = { edge, x: event.clientX, y: event.clientY, rect };
+    setChatBounds({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+  };
 
   // Auto-scroll
   useEffect(() => {
@@ -126,11 +167,15 @@ export function AIChatWidget() {
       {/* Chat Window */}
       {isOpen && (
         <div
-          className="ai-chat-window fixed bottom-4 right-4 z-50 flex h-[min(720px,calc(100dvh-2rem))] w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-20px_rgba(15,23,42,0.38)] sm:bottom-6 sm:right-6 sm:h-[min(680px,calc(100dvh-3rem))]"
+          className={`ai-chat-window fixed z-50 flex h-[min(720px,calc(100dvh-2rem))] w-[440px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-[1.35rem] border border-slate-200/80 bg-white shadow-[0_24px_80px_-20px_rgba(15,23,42,0.38)] ${chatBounds ? '' : 'bottom-4 right-4 sm:bottom-6 sm:right-6'}`}
+          style={chatBounds ? { left: chatBounds.left, top: chatBounds.top, width: chatBounds.width, height: chatBounds.height } : undefined}
           role="dialog"
           aria-modal="false"
           aria-label="SocialDesk AI Assistant"
         >
+          {[['n', 'top-0 left-3 right-3 h-2 cursor-n-resize'], ['s', 'bottom-0 left-3 right-3 h-2 cursor-s-resize'], ['e', 'right-0 top-3 bottom-3 w-2 cursor-e-resize'], ['w', 'left-0 top-3 bottom-3 w-2 cursor-w-resize'], ['ne', 'right-0 top-0 h-3 w-3 cursor-ne-resize'], ['nw', 'left-0 top-0 h-3 w-3 cursor-nw-resize'], ['se', 'right-0 bottom-0 h-3 w-3 cursor-se-resize'], ['sw', 'left-0 bottom-0 h-3 w-3 cursor-sw-resize']].map(([edge, position]) => (
+            <div key={edge} onPointerDown={(event) => startResize(edge, event)} className={`absolute z-[5] touch-none ${position}`} aria-hidden="true" />
+          ))}
           {/* Header */}
           <header className="relative flex items-center justify-between overflow-hidden bg-gradient-to-r from-brand-700 via-brand-600 to-indigo-600 px-4 py-4 text-white">
             <div className="pointer-events-none absolute -right-8 -top-12 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
@@ -328,6 +373,11 @@ export function AIChatWidget() {
         .ai-chat-window {
           transform-origin: bottom right;
           animation: aiChatEnter 220ms cubic-bezier(.2,.8,.2,1) both;
+          resize: none;
+          min-width: min(320px, calc(100vw - 2rem));
+          min-height: min(360px, calc(100dvh - 2rem));
+          max-width: calc(100vw - 2rem);
+          max-height: calc(100dvh - 2rem);
         }
         .ai-chat-messages {
           scrollbar-width: thin;
@@ -385,11 +435,11 @@ function ChatBubble({ message }) {
             <div className="whitespace-pre-wrap break-words">{message.text}</div>
         ) : (
           /* AI message — Markdown rendered */
-          <div className="ai-markdown">
+          <div className="ai-markdown min-w-0 text-[13px] leading-6">
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                h1: ({ children }) => (
+              h1: ({ children }) => (
                   <h1 className="mt-3 mb-2 text-lg font-bold text-slate-900">
                     {children}
                   </h1>
@@ -461,29 +511,29 @@ function ChatBubble({ message }) {
                   </a>
                 ),
                 table: ({ children }) => (
-                  <div className="my-3 overflow-x-auto">
-                    <table className="min-w-full border-collapse border border-slate-200 text-xs">
+                  <div className="my-4 overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+                    <table className="min-w-full border-collapse text-[12px] leading-5">
                       {children}
                     </table>
                   </div>
                 ),
                 thead: ({ children }) => (
-                  <thead className="bg-slate-100">{children}</thead>
+                  <thead className="bg-slate-50">{children}</thead>
                 ),
                 th: ({ children }) => (
-                  <th className="border border-slate-200 px-3 py-2 text-left font-semibold text-slate-800">
+                  <th className="border-b border-r border-slate-200 px-3 py-2.5 text-left font-semibold text-slate-800 last:border-r-0">
                     {children}
                   </th>
                 ),
                 td: ({ children }) => (
-                  <td className="border border-slate-200 px-3 py-2 text-slate-700">
+                  <td className="border-t border-r border-slate-200 px-3 py-2.5 align-top text-slate-700 last:border-r-0">
                     {children}
                   </td>
                 ),
                 hr: () => <hr className="my-3 border-slate-200" />,
               }}
             >
-              {message.text}
+              {(message.text || '').replace(/<br\s*\/?>/gi, '; ')}
             </ReactMarkdown>
           </div>
         )}

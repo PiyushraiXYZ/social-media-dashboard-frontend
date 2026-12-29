@@ -51,13 +51,15 @@ export function Sidebar() {
   return (
     <aside className={`relative z-40 flex h-full shrink-0 flex-col border-r border-slate-200/80 bg-white transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'w-20' : 'w-56 sm:w-64'}`}>
       <div className={`flex h-20 shrink-0 items-center border-b border-slate-100 bg-gradient-to-b from-white to-slate-50/70 ${collapsed ? 'justify-between gap-0 px-1' : 'justify-between gap-2 px-3 sm:px-4'}`}>
-        {collapsed ? (
-          <div className="h-10 w-10 shrink-0 overflow-hidden" aria-label="SocialDesk">
+        <a href={PATHS.overview} aria-label="SocialDesk overview" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
+          {collapsed ? (
+          <div className="h-10 w-10 shrink-0 overflow-hidden">
             <img src="/socialdesk-full-logo.png" alt="SocialDesk mark" className="h-20 w-20 max-w-none object-cover" style={{ transform: 'translate(-25%, -12.5%)' }} />
           </div>
         ) : (
           <img src="/socialdesk-full-logo.png" alt="SocialDesk" className="h-20 w-32 shrink-0 object-cover" />
         )}
+        </a>
         <button
           type="button"
           onClick={() => setCollapsed((value) => !value)}

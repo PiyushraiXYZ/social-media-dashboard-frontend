@@ -1,16 +1,17 @@
 import { useMemo } from 'react';
 import { format } from 'date-fns';
+import { CalendarDays, Clock3, History, X } from 'lucide-react';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
-import { parseServerDate } from '../../../utils/date.js';
 import { getPostDisplayTitle } from '../../posts/generationUtils.js';
+import { getPostCalendarDate } from '../scheduleDate.js';
 
 const localKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
 function scheduledDate(post) {
-  if (!post?.scheduled_at || String(post.status || '').toLowerCase() === 'draft') return null;
-  const date = parseServerDate(post.scheduled_at);
+  if (String(post.status || '').toLowerCase() === 'draft') return null;
+  const date = getPostCalendarDate(post);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
@@ -19,15 +20,14 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
     const now = new Date();
     const today = startOfDay(now);
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-    const weekStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay());
-    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 7);
+    const sevenDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     return posts.filter((post) => {
       const date = scheduledDate(post);
       if (!date) return false;
       if (dateFilter === 'today') return date >= today && date < tomorrow;
-      if (dateFilter === 'week') return date >= weekStart && date < weekEnd;
+      if (dateFilter === 'week') return date >= sevenDaysAgo && date < tomorrow;
       if (dateFilter === 'month') return date >= monthStart && date < monthEnd;
       return true;
     });
@@ -76,27 +76,49 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div>
           <h2 className="font-semibold text-slate-900">Schedule</h2>
-          <p className="text-xs text-slate-500">{periodPosts.length} {dateFilter === 'today' ? 'scheduled today' : dateFilter === 'week' ? 'scheduled this week' : dateFilter === 'month' ? 'scheduled this month' : 'scheduled posts'}</p>
+          <p className="text-xs text-slate-500">{periodPosts.length} {dateFilter === 'today' ? 'scheduled today' : dateFilter === 'week' ? 'scheduled in the past 7 days' : dateFilter === 'month' ? 'scheduled this month' : 'scheduled posts'}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { value: 'today', label: 'Today' },
-            { value: 'week', label: 'This week' },
-            { value: 'month', label: 'This month' },
-            { value: 'all', label: 'All scheduled' },
-          ].map((item) => <Button key={item.value} variant={dateFilter === item.value ? 'primary' : 'ghost'} size="sm" onClick={() => { onDateFilterChange(item.value); if (item.value === 'today') onToday(); }}>{item.label}</Button>)}
-          <span className="mx-1 hidden h-6 border-l border-slate-200 sm:block" />
-          {['month', 'week', 'list'].map((item) => (
-            <Button key={item} variant={view === item ? 'primary' : 'ghost'} size="sm" onClick={() => onViewChange(item)}>
-              {item[0].toUpperCase() + item.slice(1)}
-            </Button>
+            { value: 'today', label: 'Today', Icon: CalendarDays },
+            { value: 'week', label: 'Past 7 days', Icon: Clock3 },
+            { value: 'month', label: 'This month', Icon: History },
+          ].map(({ value, label, Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={dateFilter === value}
+              onClick={() => { onDateFilterChange(value); if (value === 'today') onToday(); }}
+              className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${dateFilter === value ? 'bg-blue-700 text-white shadow-blue-700/20 hover:bg-blue-800' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+            >
+              <Icon size={14} aria-hidden="true" />
+              {label}
+            </button>
           ))}
+          <button
+            type="button"
+            onClick={() => onDateFilterChange('all')}
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+          >
+            <X size={14} aria-hidden="true" />
+            Clear
+          </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between px-4 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
         <Button variant="ghost" size="sm" aria-label="Previous period" onClick={() => movePeriod(-1)}>‹</Button>
-        <div className="text-sm font-semibold text-slate-800">{visibleTitle}</div>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="text-sm font-semibold text-slate-800">{visibleTitle}</div>
+          <div className="flex items-center gap-1.5">
+            <Button variant={view !== 'list' ? 'primary' : 'ghost'} size="sm" onClick={() => onViewChange('month')}>
+              Calendar
+            </Button>
+            <Button variant={view === 'list' ? 'primary' : 'ghost'} size="sm" onClick={() => onViewChange('list')}>
+              List
+            </Button>
+          </div>
+        </div>
         <Button variant="ghost" size="sm" aria-label="Next period" onClick={() => movePeriod(1)}>›</Button>
       </div>
 
@@ -148,7 +170,7 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
                     : 'No platform information'}
                 </span>
               </span>
-              <time dateTime={post.scheduled_at} className="shrink-0 text-xs text-slate-500">
+              <time dateTime={date.toISOString()} className="shrink-0 text-xs text-slate-500">
                 {format(date, 'EEE, d MMM · h:mm a')}
               </time>
             </button>;

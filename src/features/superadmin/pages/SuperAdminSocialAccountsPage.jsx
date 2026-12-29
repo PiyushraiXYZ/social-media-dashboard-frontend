@@ -38,6 +38,38 @@ function accountOwnerIsAdmin(row, organizations) {
   return Boolean(ownerName && adminName && ownerName.trim().toLowerCase() === adminName.trim().toLowerCase());
 }
 
+function accountOrganizationName(row, organizations) {
+  const ownerId = row.user?.id ?? row.user_id;
+  const adminId = row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ??
+    row.user?.admin_id ?? row.organization_admin_id ?? ownerId;
+  const mappedOrganization = organizations.find((organization) => {
+    const organizationAdminId = organization.admin_id ?? organization.admin?.id ??
+      organization.admin_user_id ?? organization.id;
+    return adminId != null && String(organizationAdminId) === String(adminId);
+  });
+
+  return mappedOrganization?.org_name || mappedOrganization?.organization_name ||
+    row.organization?.org_name || row.organization?.organization_name ||
+    row.organization_name || row.org_name || row.user?.org_name ||
+    row.user?.organization_name || row.brand?.org_name ||
+    row.brand?.organization_name || row.organization?.name;
+}
+
+function accountAdminName(row, organizations) {
+  const adminId = row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ??
+    row.user?.admin_id ?? row.organization_admin_id ?? row.user?.id ?? row.user_id;
+  const mappedOrganization = organizations.find((organization) => {
+    const organizationAdminId = organization.admin_id ?? organization.admin?.id ??
+      organization.admin_user_id ?? organization.id;
+    return adminId != null && String(organizationAdminId) === String(adminId);
+  });
+
+  return mappedOrganization?.admin?.name || mappedOrganization?.admin?.personal_name ||
+    mappedOrganization?.personal_name || row.organization?.admin?.name ||
+    row.organization?.admin?.personal_name || row.admin?.name ||
+    row.admin?.personal_name || row.user?.name || row.user?.personal_name;
+}
+
 const dateOrFallback = (value) => {
   if (!value) return fallback;
 
@@ -190,7 +222,9 @@ export function SuperAdminSocialAccountsPage() {
       title: 'Owner',
       render: (row) => {
         const isAdmin = accountOwnerIsAdmin(row, organizations);
-        const ownerName = row.user?.name || row.user?.personal_name;
+        const ownerName = isAdmin
+          ? accountAdminName(row, organizations)
+          : row.user?.name || row.user?.personal_name;
         return (
           <div className="min-w-0">
             {ownerName && <p className="truncate text-sm font-medium text-slate-800">{ownerName}</p>}
@@ -215,13 +249,9 @@ export function SuperAdminSocialAccountsPage() {
       key: 'organization',
         title: 'Organization / Admin',
         render: (row) => {
-          const adminId = row.organization?.admin?.id ?? row.admin?.id ?? row.admin_id ?? row.user?.admin_id ?? row.organization_admin_id ?? row.user?.id;
-          const mappedOrganization = organizations.find((organization) => {
-            const organizationAdminId = organization.admin_id ?? organization.admin?.id ?? organization.admin_user_id ?? organization.id;
-            return adminId != null && String(organizationAdminId) === String(adminId);
-          });
-          const organizationName = mappedOrganization?.org_name || mappedOrganization?.organization_name || row.organization?.org_name || row.organization?.organization_name || row.organization_name || row.org_name || row.user?.org_name || row.user?.organization_name || row.brand?.org_name || row.brand?.organization_name || row.organization?.name;
-          const adminName = mappedOrganization?.admin?.name || mappedOrganization?.personal_name || row.organization?.admin?.name || row.organization?.admin?.personal_name || row.admin?.name || row.admin?.personal_name || row.organization?.admin_name || row.admin_name;
+          const isAdmin = accountOwnerIsAdmin(row, organizations);
+          const organizationName = accountOrganizationName(row, organizations);
+          const adminName = isAdmin ? null : row.organization?.admin?.name || row.organization?.admin?.personal_name || row.admin?.name || row.admin?.personal_name || row.organization?.admin_name || row.admin_name;
           return (
             <div className="space-y-1 text-sm">
               <div>

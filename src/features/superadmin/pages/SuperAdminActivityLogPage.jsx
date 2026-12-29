@@ -434,10 +434,10 @@ export function SuperAdminActivityLogPage() {
 
                   {managedUsers.map((user) => (
                     <option key={user.id} value={user.id}>
-                      {user.name ||
+                      {user.email ||
+                        user.name ||
                         user.personal_name ||
                         user.full_name ||
-                        user.email ||
                         `User ${user.id}`}
                     </option>
                   ))}

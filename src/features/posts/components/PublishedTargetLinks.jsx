@@ -1,6 +1,12 @@
 import { ExternalLink } from 'lucide-react';
+import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 
 const SUCCESS_STATUSES = new Set(['posted', 'published', 'publication_success', 'success', 'succeeded']);
+const PLATFORM_LINK_STYLES = {
+  linkedin: 'border-[#0A66C2] bg-[#0A66C2] text-white hover:border-[#004182] hover:bg-[#004182]',
+  facebook: 'border-[#1877F2] bg-[#1877F2] text-white hover:border-[#0C5FD7] hover:bg-[#0C5FD7]',
+  instagram: 'border-fuchsia-600 bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white hover:brightness-95',
+};
 
 function safePublishedUrl(value) {
   if (typeof value !== 'string' || !value.trim()) return null;
@@ -12,34 +18,55 @@ function safePublishedUrl(value) {
   }
 }
 
-export function PublishedTargetLinks({ targets }) {
-  const links = (Array.isArray(targets) ? targets : [])
-    .filter((target) => {
-      const platform = String(target?.platform || '').trim().toLowerCase();
-      const status = String(target?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-      return platform === 'linkedin' && SUCCESS_STATUSES.has(status) && safePublishedUrl(target?.published_url);
-    })
-    .map((target, index) => ({ url: safePublishedUrl(target.published_url), key: `${target.platform}-${target.status}-${index}` }));
+function platformName(platform) {
+  const name = String(platform || '');
+  return name.toLowerCase() === 'linkedin'
+    ? 'LinkedIn'
+    : name.charAt(0).toUpperCase() + name.slice(1);
+}
 
-  if (!links.length) return null;
+export function getPublishedTargetUrl(targets, platform) {
+  if (!Array.isArray(targets)) return null;
+  const matchingTarget = targets.find((target) =>
+    String(target?.platform || '').trim().toLowerCase() === String(platform || '').trim().toLowerCase()
+      && SUCCESS_STATUSES.has(String(target?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_'))
+      && safePublishedUrl(target?.published_url));
+  return safePublishedUrl(matchingTarget?.published_url);
+}
 
-  return (
-    <section aria-label="Published post links" className="border-t border-slate-100 pt-4">
-      <h3 className="mb-3 text-sm font-semibold text-slate-800">Published post</h3>
-      <div className="flex flex-wrap gap-2">
-        {links.map(({ key, url }) => (
-          <a
-            key={key}
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="View on LinkedIn (opens in a new tab)"
-            className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-700 transition-colors hover:border-sky-300 hover:bg-sky-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
-          >
-            View on LinkedIn <ExternalLink size={15} aria-hidden="true" />
-          </a>
+export function PublishedTargetLinks({ targets, platform, compact = false }) {
+  if (!platform) {
+    const platforms = [...new Set((Array.isArray(targets) ? targets : [])
+      .filter((target) => SUCCESS_STATUSES.has(String(target?.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_')) && safePublishedUrl(target?.published_url))
+      .map((target) => String(target?.platform || '').trim())
+      .filter(Boolean))];
+    if (!platforms.length) return null;
+    return (
+      <section aria-label="Published post links" className="mt-3 flex flex-wrap gap-2">
+        {platforms.map((targetPlatform) => (
+          <PublishedTargetLinks key={targetPlatform} targets={targets} platform={targetPlatform} />
         ))}
-      </div>
-    </section>
+      </section>
+    );
+  }
+
+  const url = getPublishedTargetUrl(targets, platform);
+  if (!url) return null;
+
+  const name = platformName(platform);
+  const platformStyle = PLATFORM_LINK_STYLES[String(platform).toLowerCase()]
+    || 'border-indigo-600 bg-indigo-600 text-white hover:border-indigo-700 hover:bg-indigo-700';
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`View on ${name} (opens in a new tab)`}
+      className={`${compact ? 'mt-0' : 'mt-2'} inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition duration-150 hover:-translate-y-px hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ${platformStyle}`}
+    >
+      <PlatformIcon platform={platform} size={14} className="shrink-0" />
+      <span>View {name}</span>
+      <ExternalLink size={11} className="shrink-0 text-white/80" aria-hidden="true" />
+    </a>
   );
 }

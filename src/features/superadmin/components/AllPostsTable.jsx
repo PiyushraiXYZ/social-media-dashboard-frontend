@@ -134,6 +134,22 @@ function platformName(value) {
   return names[key] || String(value).charAt(0).toUpperCase() + String(value).slice(1);
 }
 
+function PlatformFilterIcon({ platform }) {
+  const key = String(platform || '').toLowerCase();
+  const Icon = { facebook: Facebook, instagram: Instagram, linkedin: Linkedin }[key] || Layers3;
+  const color = {
+    facebook: 'bg-[#1877F2]',
+    instagram: 'bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600',
+    linkedin: 'bg-[#0A66C2]',
+  }[key] || 'bg-slate-500';
+
+  return (
+    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-white shadow-sm ${color}`} aria-hidden="true">
+      <Icon size={16} />
+    </span>
+  );
+}
+
 function platformConfig(value) {
   const key = String(value).toLowerCase();
 
@@ -242,6 +258,7 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
+  const [platformFilter, setPlatformFilter] = useState('all');
   const [ownerRoleFilter, setOwnerRoleFilter] = useState('all');
 
   const { data, isLoading, isFetching, isError, error, refetch } = useListAllPostsQuery(
@@ -339,6 +356,18 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   });
   const brandOptions = [...brandOptionsMap.values()].sort((a, b) => a.name.localeCompare(b.name));
 
+  const platformOptionsMap = new Map();
+  posts.forEach((post) => {
+    getPlatforms(post).forEach((platform) => {
+      const option = platformOptionsMap.get(platform) || { value: platform, count: 0 };
+      option.count += 1;
+      platformOptionsMap.set(platform, option);
+    });
+  });
+  const platformOptions = [...platformOptionsMap.values()].sort((a, b) =>
+    platformName(a.value).localeCompare(platformName(b.value))
+  );
+
   const query = search.trim().toLowerCase();
 
   const filteredPosts = posts.filter((post) => {
@@ -358,8 +387,9 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
       .toLowerCase();
 
     const matchesBrand = brandFilter === 'all' || postBrands(post).some((brand) => postBrandKey(brand) === brandFilter);
+    const matchesPlatform = platformFilter === 'all' || platforms.includes(platformFilter);
     const matchesOwnerRole = ownerRoleFilter === 'all' || postOwnerRole(post, organizations, adminId, adminEmail) === ownerRoleFilter;
-    return matchesStatusFilter(post, statusFilter) && matchesBrand && matchesOwnerRole && (!query || searchable.includes(query));
+    return matchesStatusFilter(post, statusFilter) && matchesBrand && matchesPlatform && matchesOwnerRole && (!query || searchable.includes(query));
   });
 
   const countGroup = (list) =>
@@ -369,11 +399,12 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
   const scheduledCount = countGroup(['scheduled']);
   const failedCount = countGroup(FAILED);
 
-  const hasFilters = !!search || statusFilter !== 'all' || brandFilter !== 'all' || ownerRoleFilter !== 'all';
+  const hasFilters = !!search || statusFilter !== 'all' || brandFilter !== 'all' || platformFilter !== 'all' || ownerRoleFilter !== 'all';
   const clearFilters = () => {
     setSearch('');
     setStatusFilter('all');
     setBrandFilter('all');
+    setPlatformFilter('all');
     setOwnerRoleFilter('all');
   };
 
@@ -683,6 +714,32 @@ export function AllPostsTable({ adminId = null, adminEmail = null } = {}) {
                 <option key={brand.key} value={brand.key}>{brand.name} ({brand.count})</option>
               ))}
             </select>
+
+            <div className="flex w-full shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:w-auto" role="group" aria-label="Filter posts by platform">
+              {[
+                { value: 'all', label: 'All platforms', count: posts.length },
+                ...platformOptions,
+              ].map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={platformFilter === item.value}
+                  aria-label={`${item.value === 'all' ? item.label : platformName(item.value)}: ${item.count} posts`}
+                  title={item.value === 'all' ? item.label : platformName(item.value)}
+                  onClick={() => setPlatformFilter(item.value)}
+                  className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${platformFilter === item.value ? ({
+                    all: 'bg-indigo-600 shadow-sm ring-1 ring-indigo-600',
+                    facebook: 'bg-[#1877F2] shadow-sm ring-1 ring-[#1877F2]',
+                    instagram: 'bg-[#C13584] shadow-sm ring-1 ring-[#C13584]',
+                    linkedin: 'bg-[#0A66C2] shadow-sm ring-1 ring-[#0A66C2]',
+                  }[item.value] || 'bg-indigo-600 shadow-sm ring-1 ring-indigo-600') : 'hover:bg-white/80'}`}
+                >
+                  {item.value === 'all' ? (
+                    <span className={`grid h-7 w-7 place-items-center rounded-lg ${platformFilter === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'}`}><Layers3 size={17} /></span>
+                  ) : <PlatformFilterIcon platform={item.value} />}
+                </button>
+              ))}
+            </div>
 
             <select
               aria-label="Filter posts by owner role"

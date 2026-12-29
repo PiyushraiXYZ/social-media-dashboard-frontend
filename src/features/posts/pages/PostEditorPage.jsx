@@ -745,22 +745,26 @@ export function PostEditorPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="ghost"
-                loading={isRegenerating || isStartingRegeneration}
-                disabled={regenerationDisabled}
-                onClick={regeneratePost}
-              >
-                <RefreshCw size={14} className="mr-1.5" />
-                {isRegenerating || isStartingRegeneration
-                  ? 'Regenerating…'
-                  : 'Regenerate post'}
-              </Button>
+              {!isPublishedPost && (
+                <Button
+                  variant="ghost"
+                  loading={isRegenerating || isStartingRegeneration}
+                  disabled={regenerationDisabled}
+                  onClick={regeneratePost}
+                >
+                  <RefreshCw size={14} className="mr-1.5" />
+                  {isRegenerating || isStartingRegeneration
+                    ? 'Regenerating…'
+                    : 'Regenerate post'}
+                </Button>
+              )}
 
-              <Button onClick={openBrandingEditor}>
-                <Palette size={14} className="mr-1.5" />
-                Edit branding
-              </Button>
+              {!isPublishedPost && (
+                <Button onClick={openBrandingEditor}>
+                  <Palette size={14} className="mr-1.5" />
+                  Edit branding
+                </Button>
+              )}
             </div>
           </div>
         </section>
@@ -790,7 +794,7 @@ export function PostEditorPage() {
               )}
 
               {/* REGENERATION FEEDBACK */}
-              {(isAiGeneratedPost || requiresFeedback) && showRegenerationFeedbackForm && (
+              {!isPublishedPost && (isAiGeneratedPost || requiresFeedback) && showRegenerationFeedbackForm && (
                 <div className="mb-5 overflow-hidden rounded-xl border border-indigo-100 bg-gradient-to-br from-indigo-50/80 to-white">
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-indigo-100/80 px-4 py-3">
                     <div className="flex items-start gap-2.5">
@@ -899,7 +903,7 @@ export function PostEditorPage() {
                 </div>
               )}
 
-              {(isAiGeneratedPost || requiresFeedback) && !showRegenerationFeedbackForm && (
+              {!isPublishedPost && (isAiGeneratedPost || requiresFeedback) && !showRegenerationFeedbackForm && (
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5">
                   <div className="flex items-center gap-2 text-xs text-slate-600">
                     <MessageSquareText size={14} className="text-indigo-500" />
@@ -1143,7 +1147,7 @@ export function PostEditorPage() {
             {/* PUBLISHING DETAILS */}
             <Card
               title="Publishing details"
-              subtitle="Current post configuration."
+              subtitle="See where this post is and when it will go live."
               className={panelClass}
             >
               <div className="space-y-3">
@@ -1162,7 +1166,7 @@ export function PostEditorPage() {
 
                 <div>
                   <p className="mb-2 text-xs font-medium text-slate-500">
-                    Publishing platforms
+                    Posted to
                   </p>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -1216,7 +1220,7 @@ export function PostEditorPage() {
                     {isPublishedPost ? 'Published post' : 'Before you publish'}
                   </p>
                   <p className="mt-1 text-xs leading-5 text-slate-600">
-                    {isPublishedPost ? 'This post is live. Publishing actions are no longer available.' : 'Review your caption, verify the creative, and make sure the selected platforms are correct.'}
+                    {isPublishedPost ? 'Your post is live on the platforms listed above.' : 'Check your caption and selected platforms before publishing.'}
                   </p>
                 </div>
               </div>

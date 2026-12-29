@@ -59,6 +59,13 @@ const PLATFORMS = [
   { value: 'instagram', label: 'Instagram' },
 ];
 
+const ACTIVE_PLATFORM_STYLES = {
+  all: 'border-indigo-600 bg-indigo-600 text-white',
+  linkedin: 'border-[#0A66C2] bg-[#0A66C2] text-white',
+  facebook: 'border-[#1877F2] bg-[#1877F2] text-white',
+  instagram: 'border-[#C13584] bg-[#C13584] text-white',
+};
+
 const FILTER_STATUSES = {
   scheduled: new Set(['scheduled', 'approved']),
 
@@ -563,6 +570,8 @@ function PostsListContent({ role, user }) {
     refetch,
   } = useListPostsQuery(undefined, {
     refetchOnMountOrArgChange: true,
+    refetchOnFocus: true,
+    pollingInterval: 15000,
   });
 
   const [deletePost, { isLoading: isDeleting }] =
@@ -574,7 +583,15 @@ function PostsListContent({ role, user }) {
   const [resumeTemplate, { isLoading: isResuming }] =
     useResumeTemplateMutation();
 
-  const allPosts = [...(data?.posts || [])]
+  const responsePosts = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.posts)
+      ? data.posts
+      : Array.isArray(data?.data?.posts)
+        ? data.data.posts
+        : [];
+
+  const allPosts = [...responsePosts]
     .filter((post) => role !== 'user' || isPostOwnedByUser(post, user))
     .sort((a, b) => {
     const createdA = parseServerDate(a.created_at || '').getTime();
@@ -619,35 +636,6 @@ function PostsListContent({ role, user }) {
           ).length,
     ])
   );
-
-  const summaryStats = [
-    {
-      label: 'Total posts',
-      value: allPosts.length,
-      icon: FileText,
-      tone: 'bg-slate-100 text-slate-700',
-    },
-    {
-      label: 'Published',
-      value: allPosts.filter(post => FILTER_STATUSES.posted.has(normalizeStatus(post.status))).length,
-      icon: CheckCircle2,
-      tone: 'bg-emerald-50 text-emerald-700',
-    },
-    {
-      label: 'Scheduled',
-      value: allPosts.filter(post =>
-        FILTER_STATUSES.scheduled.has(normalizeStatus(post.status)) && Boolean(post.scheduled_at)
-      ).length,
-      icon: Clock3,
-      tone: 'bg-blue-50 text-blue-700',
-    },
-    {
-      label: 'Needs review',
-      value: allPosts.filter(post => FILTER_STATUSES.awaiting_admin_approval.has(normalizeStatus(post.status))).length,
-      icon: Filter,
-      tone: 'bg-amber-50 text-amber-700',
-    },
-  ];
 
   const acceptedStatuses = FILTER_STATUSES[filter];
 
@@ -917,7 +905,6 @@ function PostsListContent({ role, user }) {
       <PageHeader
         eyebrow="CONTENT WORKSPACE"
         title="Your posts"
-        subtitle="Create, organise and track all your social media content in one place."
         actions={
           <Button
             onClick={() => navigate(PATHS.createPost)}
@@ -927,24 +914,6 @@ function PostsListContent({ role, user }) {
           </Button>
         }
       />
-
-      {/* At-a-glance overview */}
-      <section aria-label="Post summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {summaryStats.map(({ label, value, icon: Icon, tone }) => (
-          <div
-            key={label}
-            className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm sm:px-4"
-          >
-            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tone}`}>
-              <Icon size={17} aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xl font-bold leading-6 tracking-tight text-slate-900">{value}</p>
-              <p className="mt-0.5 truncate text-xs font-medium text-slate-500">{label}</p>
-            </div>
-          </div>
-        ))}
-      </section>
 
       <section className="posts-main-container overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
@@ -978,19 +947,38 @@ function PostsListContent({ role, user }) {
                     key={item.value}
                     type="button"
                     aria-pressed={active}
+                    aria-label={`${item.label}: ${platformCounts[item.value]} posts`}
+                    title={item.value === 'all' ? undefined : item.label}
                     onClick={() => setPlatformFilter(item.value)}
                     className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                       active
-                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        ? ACTIVE_PLATFORM_STYLES[item.value]
                         : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700'
                     }`}
                   >
-                    {item.value === 'all' ? (
-                      <Share2 size={14} />
-                    ) : (
-                      <PlatformIcon platform={item.value} size={14} className={active ? 'text-white' : ''} />
-                    )}
-                    {item.label}
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md ${
+                      active ? 'bg-white/20' : {
+                        all: 'bg-slate-100',
+                        linkedin: 'bg-[#E8F2FC]',
+                        facebook: 'bg-[#EAF2FF]',
+                        instagram: 'bg-[#FCEAF2]',
+                      }[item.value]
+                    }`}>
+                      {item.value === 'all' ? (
+                        <Share2 size={15} className={active ? 'text-white' : 'text-slate-600'} />
+                      ) : (
+                        <PlatformIcon
+                          platform={item.value}
+                          size={16}
+                          className={active ? 'text-white' : {
+                            linkedin: 'text-[#0A66C2]',
+                            facebook: 'text-[#1877F2]',
+                            instagram: 'text-[#C13584]',
+                          }[item.value]}
+                        />
+                      )}
+                    </span>
+                    {item.value === 'all' && item.label}
                     <span className={`rounded-md px-1.5 py-0.5 text-[10px] ${
                       active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
                     }`}>

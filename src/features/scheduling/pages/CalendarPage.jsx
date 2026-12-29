@@ -15,8 +15,8 @@ import { ScheduleSidebar } from '../components/ScheduleSidebar.jsx';
 import { Alert } from '../../../components/ui/Alert/Alert.jsx';
 import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { useListPostsQuery } from '../../posts/api.js';
-import { parseServerDate } from '../../../utils/date.js';
 import { isPostOwnedByUser } from '../../posts/postOwnership.js';
+import { getPostCalendarDate } from '../scheduleDate.js';
 
 export function CalendarPage() {
   const user = useSelector((state) => state.auth.user);
@@ -59,13 +59,11 @@ export function CalendarPage() {
   // Future scheduled posts only.
   const scheduledPosts = useMemo(() => {
     return allPosts.filter((post) => {
-      if (!post?.scheduled_at) return false;
-
       const status = String(post.status || '').toLowerCase();
 
       if (status === 'draft') return false;
 
-      const postDate = parseServerDate(post.scheduled_at);
+      const postDate = getPostCalendarDate(post);
 
       if (Number.isNaN(postDate.getTime())) return false;
 
@@ -87,9 +85,7 @@ export function CalendarPage() {
     );
 
     return allPosts.filter((post) => {
-      if (!post?.scheduled_at) return false;
-
-      const postDate = parseServerDate(post.scheduled_at);
+      const postDate = getPostCalendarDate(post);
 
       if (Number.isNaN(postDate.getTime())) return false;
 
@@ -133,7 +129,7 @@ export function CalendarPage() {
   const selectedPosts = useMemo(() => {
     return calendarPosts
       .filter((post) => {
-        const date = parseServerDate(post.scheduled_at);
+        const date = getPostCalendarDate(post);
 
         if (Number.isNaN(date.getTime())) return false;
 
@@ -147,8 +143,7 @@ export function CalendarPage() {
       })
       .sort(
         (a, b) =>
-          parseServerDate(a.scheduled_at) -
-          parseServerDate(b.scheduled_at)
+          getPostCalendarDate(a) - getPostCalendarDate(b)
       );
   }, [calendarPosts, selectedKey]);
 
@@ -173,9 +168,6 @@ export function CalendarPage() {
       )
     );
   };
-
-  const isToday =
-    selectedDate.toDateString() === new Date().toDateString();
 
   return (
     <div className="w-full min-w-0 space-y-4 pb-6">
@@ -205,19 +197,6 @@ export function CalendarPage() {
         {/* HEADER ACTIONS */}
 
         <div className="flex items-center gap-2">
-
-          <button
-            type="button"
-            onClick={goToToday}
-            disabled={isToday}
-            className="group inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 hover:shadow-md active:scale-95 disabled:cursor-default disabled:opacity-50"
-          >
-            <CalendarCheck2
-              size={16}
-              className="transition-transform duration-200 group-hover:scale-110"
-            />
-            Today
-          </button>
 
           <button
             type="button"

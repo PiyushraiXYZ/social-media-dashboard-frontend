@@ -74,10 +74,17 @@ export function PublicationProgressPage() {
     pollingInterval: 2000,
   });
 
-  const isDone =
-    post?.status === 'posted' ||
-    post?.status === 'failed' ||
-    post?.status === 'cancelled';
+  const normalizedStatus = String(post?.status || '').toLowerCase().replace(/[\s-]+/g, '_');
+  const isDone = [
+    'posted',
+    'published',
+    'publication_success',
+    'failed',
+    'failure',
+    'publication_failed',
+    'cancelled',
+    'canceled',
+  ].includes(normalizedStatus);
 
   const platforms = post?.platforms || [];
   const displayTitle = getDisplayTitle(post, postId);

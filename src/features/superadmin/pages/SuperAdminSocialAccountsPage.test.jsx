@@ -22,8 +22,8 @@ describe('SuperAdminSocialAccountsPage', () => {
     expect(screen.getByText('Acme LinkedIn')).toBeInTheDocument();
     expect(screen.queryByText('urn:li:person:abc123')).not.toBeInTheDocument();
     expect(screen.getByText('piyush@example.com')).toBeInTheDocument();
-    expect(screen.getByText('Shilsha Technologies')).toBeInTheDocument();
-    expect(screen.getByText(/Admin: Piyush Rai/)).toBeInTheDocument();
+    expect(screen.getAllByText('Shilsha Technologies')).toHaveLength(1);
+    expect(screen.getAllByText('Piyush Rai')).toHaveLength(1);
     expect(screen.queryByText('(ID: 2)')).not.toBeInTheDocument();
     expect(screen.getByText('Showing 1–10 of 21 accounts')).toBeInTheDocument();
     expect(mocks.list).toHaveBeenCalledWith(expect.objectContaining({ page: 1, limit: 10, status: 'connected' }), expect.anything());
@@ -44,8 +44,17 @@ describe('SuperAdminSocialAccountsPage', () => {
 
     renderPage();
 
-    expect(screen.getByText('Shilsha Technologies')).toBeInTheDocument();
-    expect(screen.getByText(/Admin: Khushi Srivastava/)).toBeInTheDocument();
+    expect(screen.getAllByText('Shilsha Technologies')).toHaveLength(1);
+    expect(screen.getByText('Khushi Srivastava')).toBeInTheDocument();
+  });
+
+  it('keeps the personal owner name for a regular user', () => {
+    mocks.list.mockReturnValue({ data: { social_accounts: [{ ...account, user: { id: 99, name: 'Taylor User', email: 'taylor@example.com', role: 'user' } }], total: 1 }, isLoading: false, isFetching: false, isError: false });
+
+    renderPage();
+
+    expect(screen.getByText('Taylor User')).toBeInTheDocument();
+    expect(screen.getByText('taylor@example.com')).toBeInTheDocument();
   });
 
   it('shows only the email when the account owner name is missing', () => {

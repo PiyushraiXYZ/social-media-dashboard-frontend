@@ -18,14 +18,7 @@ export const fmtLocal = (d, pattern = 'dd MMM · h:mm a') => {
   const date = parseServerDate(d);
   if (Number.isNaN(date.getTime())) return '—';
 
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const zoneLabel = new Intl.DateTimeFormat(undefined, {
-    timeZoneName: 'short',
-  })
-    .formatToParts(date)
-    .find((part) => part.type === 'timeZoneName')?.value;
-
-  return `${format(date, pattern)} ${zoneLabel || timezone}`;
+  return format(date, pattern);
 };
 
 export const relative = (d) => formatDistanceToNow(parseServerDate(d), { addSuffix: true });

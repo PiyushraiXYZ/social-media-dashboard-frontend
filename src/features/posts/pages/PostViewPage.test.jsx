@@ -47,14 +47,19 @@ describe('PostViewPage', () => {
 
   it('shows a secure LinkedIn link only for a successfully published target', () => {
     mocks.post = {
-      id: 43,
-      status: 'published',
-      targets: [
-        { platform: 'linkedin', status: 'posted', published_url: 'https://www.linkedin.com/posts/example' },
-        { platform: 'facebook', status: 'posted', published_url: 'https://facebook.com/example' },
-        { platform: 'linkedin', status: 'failed', published_url: 'https://www.linkedin.com/posts/failed' },
-        { platform: 'linkedin', status: 'posted', published_url: null },
-      ],
+      data: {
+        post: {
+          id: 43,
+          status: 'published',
+          platforms: ['linkedin', 'facebook'],
+          targets: [
+            { platform: 'linkedin', status: 'posted', published_url: 'https://www.linkedin.com/posts/example' },
+            { platform: 'facebook', status: 'posted', published_url: 'https://facebook.com/example' },
+            { platform: 'linkedin', status: 'failed', published_url: 'https://www.linkedin.com/posts/failed' },
+            { platform: 'linkedin', status: 'posted', published_url: null },
+          ],
+        },
+      },
     };
 
     render(
@@ -69,6 +74,25 @@ describe('PostViewPage', () => {
     expect(link).toHaveAttribute('href', 'https://www.linkedin.com/posts/example');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(screen.getAllByRole('link', { name: 'View on LinkedIn (opens in a new tab)' })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'View on Facebook (opens in a new tab)' })).toHaveAttribute(
+      'href',
+      'https://facebook.com/example',
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('keeps platform chips unchanged when targets are missing or have no URL', () => {
+    mocks.post = { id: 44, platforms: ['facebook'], targets: undefined };
+
+    render(
+      <MemoryRouter initialEntries={['/posts/44/view']}>
+        <Routes>
+          <Route path="/posts/:postId/view" element={<PostViewPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Facebook')).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 });

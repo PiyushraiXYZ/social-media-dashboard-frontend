@@ -17,6 +17,7 @@ import { Skeleton } from '../../../components/ui/Skeleton/Skeleton.jsx';
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { ApprovalPreview } from '../../approval/components/ApprovalPreview.jsx';
 import { PublishedTargetLinks } from '../components/PublishedTargetLinks.jsx';
+import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { useGetPostQuery } from '../api.js';
 import { fmtLocal } from '../../../utils/date.js';
 
@@ -43,7 +44,8 @@ export function PostViewPage() {
     refetchOnFocus: true,
   });
 
-  const post = data?.post || data?.data || (data?.id ? data : null) || location.state?.post;
+  const apiPost = data?.post || data?.data?.post || data?.data || data;
+  const post = apiPost?.id != null ? apiPost : location.state?.post;
 
   const platforms = (
     Array.isArray(post?.platforms) ? post.platforms : [post?.platforms]
@@ -185,55 +187,54 @@ export function PostViewPage() {
                     </div>
                   </div>
 
-                  <PublishedTargetLinks targets={post.targets} />
-
-                  <div className="border-t border-slate-100 pt-4">
-                    <div className="mb-3 flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-                        <Share2 size={15} />
+                  <section className="border-t border-slate-100 pt-4" aria-labelledby="publishing-platforms-heading">
+                    <div className="mb-3 flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100/70">
+                        <Share2 size={16} />
                       </div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        Publishing platforms
-                      </p>
+                      <div>
+                        <h3 id="publishing-platforms-heading" className="text-sm font-semibold text-slate-900">Publishing platforms</h3>
+                        <p className="mt-0.5 text-xs text-slate-400">Where this post is shared</p>
+                      </div>
                     </div>
 
                     {platforms.length ? (
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid gap-2">
                         {platforms.map((platform, index) => (
-                          <span
-                            key={`${platform}-${index}`}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
-                          >
-                            {platform}
-                          </span>
+                          <div key={`${platform}-${index}`} className="group flex min-w-0 flex-col items-start gap-2 rounded-xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50/70 px-3 py-3 transition hover:border-indigo-200 hover:shadow-sm">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm ring-1 ring-slate-200/70">
+                                <PlatformIcon platform={platform.toLowerCase()} size={18} />
+                              </span>
+                              <span className="break-words text-sm font-semibold text-slate-800">{platform}</span>
+                            </div>
+                            <PublishedTargetLinks targets={post.targets} platform={platform} compact />
+                          </div>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-sm text-slate-400">
-                        No platform specified
-                      </p>
+                      <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-3 text-sm text-slate-400">No platform specified</p>
                     )}
-                  </div>
+                  </section>
 
-                  <div className="border-t border-slate-100 pt-4">
-                    <div className="mb-3 flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">
-                        <CalendarDays size={15} />
+                  <section className="border-t border-slate-100 pt-4" aria-labelledby="schedule-information-heading">
+                    <div className="mb-3 flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600 ring-1 ring-violet-100/70">
+                        <CalendarDays size={16} />
                       </div>
-                      <p className="text-sm font-semibold text-slate-800">
-                        Schedule information
-                      </p>
+                      <div>
+                        <h3 id="schedule-information-heading" className="text-sm font-semibold text-slate-900">Schedule information</h3>
+                        <p className="mt-0.5 text-xs text-slate-400">Planned publishing time</p>
+                      </div>
                     </div>
 
-                    <p className="text-xs text-slate-400">
-                      SCHEDULED DATE & TIME
-                    </p>
-                    <p className="mt-1.5 text-sm font-semibold text-slate-800">
-                      {post.scheduled_at
-                        ? fmtLocal(post.scheduled_at)
-                        : 'Not scheduled'}
-                    </p>
-                  </div>
+                    <div className="rounded-xl border border-violet-100 bg-gradient-to-r from-violet-50/80 to-indigo-50/50 px-3.5 py-3">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-violet-500">Scheduled date &amp; time</p>
+                      <p className="mt-1.5 text-sm font-semibold text-slate-800">
+                        {post.scheduled_at ? fmtLocal(post.scheduled_at) : 'Not scheduled'}
+                      </p>
+                    </div>
+                  </section>
 
                 </div>
               </div>

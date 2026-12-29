@@ -12,7 +12,7 @@ import { useForgotPasswordMutation } from '../api.js';
 const fieldBase =
   'h-11 w-full rounded-xl border bg-white/80 pl-10 text-sm text-slate-800 outline-none transition-all duration-200 placeholder:text-slate-400 hover:border-blue-300 hover:bg-white focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/15';
 
-const GENERIC_SUCCESS_MESSAGE = 'If an account exists for this email, we will email the next steps.';
+const GENERIC_SUCCESS_MESSAGE = 'If an account matches this email, we will send password reset instructions.';
 
 export function ForgotPasswordPage() {
   const location = useLocation();
@@ -54,8 +54,8 @@ export function ForgotPasswordPage() {
         </h1>
         <p className="mt-1 text-sm leading-5 text-slate-500">
           {location.state?.temporaryPasswordExpired
-            ? 'Your temporary password expired. Request a new one below. An approver will review the request.'
-            : 'Enter your email to request a temporary password. An approver will review the request.'}
+            ? 'Your temporary password has expired. Enter your email to receive password reset instructions.'
+            : 'Enter your email and we will send password reset instructions if an account matches.'}
         </p>
 
         {successMessage ? (
@@ -109,7 +109,7 @@ export function ForgotPasswordPage() {
                 loading={isLoading}
                 className="flex h-11 w-full items-center justify-center !rounded-xl !bg-gradient-to-r !from-blue-600 !to-indigo-600 !text-sm font-semibold !text-white !shadow-lg !shadow-blue-600/20"
               >
-                Request temporary password
+                Send reset instructions
               </Button>
             </form>
           </>

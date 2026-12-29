@@ -10,7 +10,7 @@ import {
 
 import { Badge } from '../../../components/ui/Badge/Badge.jsx';
 import { PATHS } from '../../../routes/routePaths.js';
-import { parseServerDate } from '../../../utils/date.js';
+import { getPostCalendarDate } from '../scheduleDate.js';
 
 const getStatusConfig = (status) => {
   const rawStatus = String(status || 'scheduled')
@@ -210,7 +210,7 @@ export function ScheduleSidebar({ date, posts = [] }) {
               .flat(Infinity)
               .filter(Boolean);
 
-            const postDate = parseServerDate(post.scheduled_at);
+            const postDate = getPostCalendarDate(post);
 
             const imageUrl =
               post.media_url ||
@@ -228,6 +228,8 @@ export function ScheduleSidebar({ date, posts = [] }) {
               .join(', ');
 
             const status = getStatusConfig(post.status);
+            const isPublished = ['posted', 'published', 'publication_success', 'success', 'succeeded']
+              .includes(String(post.status || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
 
             const timeLabel = Number.isNaN(postDate.getTime())
               ? 'Time unavailable'
@@ -268,8 +270,10 @@ export function ScheduleSidebar({ date, posts = [] }) {
                 {/* POST CARD */}
 
                 <Link
-                  to={PATHS.postEditor(post.id)}
-                  aria-label={`Open ${post.title || 'post'} in the post editor`}
+                  to={isPublished ? PATHS.postView(post.id) : PATHS.postEditor(post.id)}
+                  aria-label={isPublished
+                    ? `View published ${post.title || 'post'}`
+                    : `Open ${post.title || 'post'} in the post editor`}
                   className="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-200 hover:bg-brand-50/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-[0.99]"
                 >
 
