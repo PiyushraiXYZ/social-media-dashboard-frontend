@@ -6,7 +6,6 @@ import {
   CalendarCheck2,
   Clock3,
   RefreshCw,
-  ArrowUpRight,
   Sparkles,
 } from 'lucide-react';
 
@@ -241,11 +240,6 @@ export function CalendarPage() {
               </p>
             </div>
 
-            <ArrowUpRight
-              size={17}
-              className="relative ml-auto text-slate-300 transition-all duration-300 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-blue-600"
-            />
-
           </div>
 
           {/* SELECTED DAY POSTS */}
@@ -267,11 +261,6 @@ export function CalendarPage() {
                 {selectedPosts.length}
               </p>
             </div>
-
-            <ArrowUpRight
-              size={17}
-              className="relative ml-auto text-slate-300 transition-all duration-300 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-emerald-600"
-            />
 
           </div>
 
@@ -380,11 +369,11 @@ export function CalendarPage() {
 
           <aside className="min-w-0 self-start xl:sticky xl:top-4">
 
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:border-slate-300 hover:shadow-md xl:flex xl:max-h-[calc(100vh-2rem)] xl:flex-col">
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow duration-200 hover:border-slate-300 hover:shadow-md xl:flex xl:max-h-[calc(100dvh-2rem)] xl:flex-col">
 
               {/* FIXED SIDEBAR HEADER */}
 
-              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-4">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4">
 
                 <div className="flex items-center gap-2.5">
 
@@ -412,7 +401,7 @@ export function CalendarPage() {
 
               {/* INDEPENDENTLY SCROLLABLE POSTS */}
 
-              <div className="min-h-0 p-3 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:[scrollbar-color:#cbd5e1_transparent] xl:[scrollbar-width:thin]">
+              <div className="min-h-0 p-3 [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] xl:flex-1 xl:overflow-y-auto xl:overscroll-y-contain xl:touch-pan-y motion-safe:scroll-smooth [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 [&::-webkit-scrollbar-track]:bg-transparent">
 
                 <ScheduleSidebar
                   date={selectedDate}

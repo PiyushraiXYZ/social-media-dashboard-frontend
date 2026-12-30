@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { format } from 'date-fns';
-import { CalendarDays, Clock3, History, X } from 'lucide-react';
+import { CalendarDays, Clock3, History, Layers3, X } from 'lucide-react';
 import { Button } from '../../../components/ui/Button/Button.jsx';
 import { PlatformIcon } from '../../../components/shared/PlatformIcon/PlatformIcon.jsx';
 import { getPostDisplayTitle } from '../../posts/generationUtils.js';
@@ -106,7 +106,7 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4">
         <Button variant="ghost" size="sm" aria-label="Previous period" onClick={() => movePeriod(-1)}>‹</Button>
         <div className="flex flex-wrap items-center justify-center gap-2">
           <div className="text-sm font-semibold text-slate-800">{visibleTitle}</div>
@@ -123,8 +123,8 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
       </div>
 
       {view !== 'list' ? (
-        <div className="grid grid-cols-7 gap-1 p-3">
-          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="rounded-md bg-slate-50 py-1.5 text-center text-xs font-semibold text-slate-500">{day}</div>)}
+        <div className="grid grid-cols-7 gap-1.5 p-3 sm:gap-2 sm:p-4">
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => <div key={day} className="rounded-lg bg-slate-50 py-2 text-center text-[10px] font-bold uppercase tracking-wide text-slate-500 sm:py-2.5 sm:text-xs">{day}</div>)}
           {visibleDates.map((date) => {
             const key = localKey(date);
             const count = byDate.get(key)?.length || 0;
@@ -137,10 +137,18 @@ export function CalendarMonth({ posts = [], selectedDate, onSelectDate, month, o
                 onClick={() => onSelectDate(startOfDay(date))}
                 aria-label={`${date.toLocaleDateString()}${count ? `, ${count} scheduled ${count === 1 ? 'post' : 'posts'}` : ', no scheduled posts'}`}
                 aria-pressed={selected}
-                className={`min-h-14 rounded-lg border p-1.5 text-left transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 ${selected ? 'border-indigo-500 bg-indigo-50 shadow-sm' : 'border-transparent'} ${key === todayKey ? 'ring-1 ring-indigo-300' : ''} ${inCurrentMonth ? 'text-slate-800' : 'text-slate-400'}`}
+                className={`group/day flex min-h-[4.75rem] flex-col items-start rounded-xl border p-2 text-left transition duration-150 hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50/60 hover:shadow-sm sm:min-h-24 sm:p-2.5 ${selected ? 'border-indigo-500 bg-indigo-50 shadow-sm ring-1 ring-indigo-100' : count > 0 ? 'border-indigo-100 bg-white' : 'border-slate-100 bg-white'} ${inCurrentMonth ? 'text-slate-800' : 'bg-slate-50/60 text-slate-400'}`}
               >
-                <span className={`text-sm ${key === todayKey ? 'font-semibold text-indigo-700' : ''}`}>{date.getDate()}</span>
-                {count > 0 && <span className={`mt-1 block rounded-full px-1.5 py-0.5 text-center text-xs font-medium ${selected ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-50 text-indigo-700'}`}>{count} {count === 1 ? 'post' : 'posts'}</span>}
+                <span className="flex w-full items-center justify-between">
+                  <span className={`flex h-7 min-w-7 items-center justify-center rounded-full px-1 text-xs font-semibold sm:text-sm ${key === todayKey ? 'bg-indigo-600 text-white' : selected ? 'text-indigo-700' : ''}`}>{date.getDate()}</span>
+                  {count > 0 && <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 sm:h-2 sm:w-2" aria-hidden="true" />}
+                </span>
+                {count > 0 && (
+                  <span className={`mt-auto inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-semibold sm:px-2 sm:text-xs ${selected ? 'bg-indigo-100 text-indigo-800' : 'bg-indigo-50 text-indigo-700'}`}>
+                    <Layers3 size={12} aria-hidden="true" />
+                    <span>{count} {count === 1 ? 'post' : 'posts'}</span>
+                  </span>
+                )}
               </button>
             );
           })}

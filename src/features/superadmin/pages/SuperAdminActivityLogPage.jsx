@@ -176,10 +176,10 @@ const formatDateParts = (value) => {
 };
 
 const inputClass =
-  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition-all duration-200 hover:border-slate-300 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-50';
+  'w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition hover:border-indigo-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100';
 
 const labelClass =
-  'mb-1 block text-[11px] font-semibold text-slate-600';
+  'mb-1.5 block text-xs font-medium text-slate-600';
 
 export function SuperAdminActivityLogPage() {
   const [draft, setDraft] = useState(blankFilters);
@@ -298,24 +298,23 @@ export function SuperAdminActivityLogPage() {
   const appliedCount = Object.keys(filters).length;
 
   return (
-    <div className="min-h-screen space-y-3 bg-slate-50/50 pb-4">
+    <div className="min-h-screen space-y-4 bg-gradient-to-b from-indigo-50/50 via-slate-50 to-white pb-6">
 
       {/* Header */}
-      <header className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 sm:flex-row sm:items-center">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
-            <Activity size={15} />
+      <header className="relative isolate flex flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-indigo-100 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center sm:px-5">
+        <div className="pointer-events-none absolute -right-8 -top-12 -z-10 h-36 w-64 rounded-full bg-gradient-to-br from-violet-100 via-indigo-50 to-cyan-50 blur-2xl" />
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200">
+            <Activity size={20} />
           </div>
 
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[9px] font-bold tracking-wider text-indigo-600">
-              </span>
-              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900">
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">
                 Activity Log
               </h1>
             </div>
-
+            <p className="mt-0.5 text-xs text-slate-500">A clear view of what’s happening across your platform.</p>
           </div>
         </div>
 
@@ -324,7 +323,7 @@ export function SuperAdminActivityLogPage() {
           size="sm"
           onClick={() => query.refetch()}
           disabled={query.isFetching}
-          className="transition-all hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+          className="!rounded-xl !border-indigo-100 !px-4 transition-all hover:!border-indigo-300 hover:!bg-indigo-50 hover:!text-indigo-700"
         >
           <RefreshCw
             size={13}
@@ -335,14 +334,14 @@ export function SuperAdminActivityLogPage() {
       </header>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
 
         <SummaryCard
           label="Total activities"
           value={query.isSuccess ? total.toLocaleString() : '—'}
           description="Recorded platform events"
           icon={ClipboardList}
-          iconStyle="bg-indigo-50 text-indigo-600"
+          iconStyle="bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 ring-1 ring-indigo-100"
         />
 
         <SummaryCard
@@ -350,7 +349,7 @@ export function SuperAdminActivityLogPage() {
           value={query.isSuccess ? `${currentPage} / ${pages}` : '—'}
           description={`${events.length} activities displayed`}
           icon={Activity}
-          iconStyle="bg-emerald-50 text-emerald-600"
+          iconStyle="bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-600 ring-1 ring-emerald-100"
         />
 
         <SummaryCard
@@ -358,31 +357,33 @@ export function SuperAdminActivityLogPage() {
           value={appliedCount}
           description="Applied search conditions"
           icon={Filter}
-          iconStyle="bg-amber-50 text-amber-600"
+          iconStyle="bg-gradient-to-br from-amber-50 to-orange-100 text-orange-600 ring-1 ring-orange-100"
         />
 
       </div>
 
       {/* Filters */}
       <Card
-        title="Find activities"
-        subtitle="Filter records by admin, user, or date."
+        title="Filter activities"
+        subtitle="Narrow results by admin, user, or date."
+        className="relative overflow-hidden !rounded-xl !border-indigo-100 !shadow-sm before:absolute before:inset-x-0 before:top-0 before:h-1 before:bg-gradient-to-r before:from-indigo-500 before:via-violet-500 before:to-cyan-400"
       >
         <form onSubmit={applyFilters}>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
 
             <label>
-              <span className={labelClass}>Select admin</span>
+              <span className={labelClass}>Admin</span>
 
               <div className="relative">
                 <ShieldCheck
                   size={14}
-                  className="absolute left-3 top-2.5 text-slate-400"
+                  className="absolute left-3 top-2.5 text-indigo-500"
                 />
 
                 <select
-                  className={`${inputClass} pl-9`}
+                  className={inputClass}
+                  style={{ paddingLeft: '32px' }}
                   value={draft.selected_admin_id}
                   onChange={(e) => {
                     setDraft((current) => ({
@@ -413,16 +414,17 @@ export function SuperAdminActivityLogPage() {
             </label>
 
             <label>
-              <span className={labelClass}>Select user</span>
+              <span className={labelClass}>User</span>
 
               <div className="relative">
                 <UserRound
                   size={14}
-                  className="absolute left-3 top-2.5 text-slate-400"
+                  className="absolute left-3 top-2.5 text-violet-500"
                 />
 
                 <select
-                  className={`${inputClass} pl-9`}
+                  className={inputClass}
+                  style={{ paddingLeft: '32px' }}
                   value={draft.selected_user_id}
                   onChange={(e) =>
                     update('selected_user_id', e.target.value)
@@ -458,17 +460,12 @@ export function SuperAdminActivityLogPage() {
             </label>
 
             <label>
-              <span className={labelClass}>Start date</span>
+              <span className={labelClass}>From</span>
 
               <div className="relative">
-                <CalendarDays
-                  size={14}
-                  className="absolute left-3 top-2.5 text-slate-400"
-                />
-
                 <input
                   type="date"
-                  className={`${inputClass} pl-9`}
+                  className={inputClass}
                   value={draft.date_from}
                   onChange={(e) =>
                     update('date_from', e.target.value)
@@ -478,17 +475,12 @@ export function SuperAdminActivityLogPage() {
             </label>
 
             <label>
-              <span className={labelClass}>End date</span>
+              <span className={labelClass}>To</span>
 
               <div className="relative">
-                <CalendarDays
-                  size={14}
-                  className="absolute left-3 top-2.5 text-slate-400"
-                />
-
                 <input
                   type="date"
-                  className={`${inputClass} pl-9`}
+                  className={inputClass}
                   value={draft.date_to}
                   min={draft.date_from || undefined}
                   onChange={(e) =>
@@ -500,11 +492,12 @@ export function SuperAdminActivityLogPage() {
 
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
 
-            <p className="text-[11px] text-slate-400">
+            <p className="inline-flex items-center gap-2 text-xs text-slate-500">
+              <span className={`h-1.5 w-1.5 rounded-full ${appliedCount ? 'bg-emerald-500' : 'bg-slate-300'}`} />
               {appliedCount > 0
-                ? `${appliedCount} filter(s) applied`
+                ? `${appliedCount} ${appliedCount === 1 ? 'filter' : 'filters'} applied`
                 : 'No filters applied'}
             </p>
 
@@ -514,13 +507,13 @@ export function SuperAdminActivityLogPage() {
                 variant="outline"
                 size="sm"
                 onClick={clearFilters}
-                className="transition hover:bg-slate-100"
+                className="!rounded-lg transition hover:bg-slate-100"
               >
                 <X size={13} className="mr-1" />
                 Clear
               </Button>
 
-              <Button type="submit" size="sm">
+              <Button type="submit" size="sm" className="!rounded-lg !px-4">
                 <Search size={13} className="mr-1" />
                 Apply filters
               </Button>
@@ -534,6 +527,7 @@ export function SuperAdminActivityLogPage() {
       <Card
         title="Activity history"
         subtitle="Review actions performed across the platform."
+        className="!rounded-2xl !shadow-sm"
       >
 
         {query.isLoading ? (
@@ -978,7 +972,7 @@ function SummaryCard({
   iconStyle,
 }) {
   return (
-    <div className="group rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
+    <div className="group rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md">
 
       <div className="flex items-center justify-between">
         <div>
@@ -991,7 +985,7 @@ function SummaryCard({
           </h2>
         </div>
 
-        <div className={`flex h-9 w-9 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105 ${iconStyle}`}>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 ${iconStyle}`}>
           <Icon size={18} />
         </div>
       </div>

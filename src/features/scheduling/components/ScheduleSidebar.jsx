@@ -117,31 +117,31 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
       {/* SELECTED DATE CARD */}
 
-      <div className="mb-4 rounded-xl border border-brand-100 bg-gradient-to-br from-brand-50 via-white to-indigo-50 p-3 transition-all duration-300 hover:border-brand-200 hover:shadow-md">
+      <div className="mb-5 rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50/80 via-white to-indigo-50/70 p-4 shadow-sm">
 
         <div className="flex items-center gap-2 text-brand-600">
 
-          <CalendarDays size={15} />
+          <CalendarDays size={16} aria-hidden="true" />
 
-          <span className="text-[10px] font-bold uppercase tracking-wider">
+          <span className="text-[11px] font-bold uppercase tracking-wider">
             Selected Date
           </span>
 
         </div>
 
-        <h3 className="mt-2 text-base font-bold tracking-tight text-slate-900">
+        <h3 className="mt-2.5 text-lg font-bold tracking-tight text-slate-900">
           {title}
         </h3>
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
 
-          <span className="text-[11px] font-medium text-slate-500">
+          <span className="text-xs font-medium text-slate-500">
             {formattedDate}
           </span>
 
-          <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
-            <Clock3 size={12} />
-            {posts.length} Posts
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
+            <Clock3 size={14} aria-hidden="true" />
+            {posts.length} {posts.length === 1 ? 'post' : 'posts'}
           </span>
 
         </div>
@@ -150,14 +150,14 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
       {/* POSTS HEADER */}
 
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3.5 flex items-center justify-between">
 
         <div>
-          <h4 className="text-xs font-bold text-slate-800">
+          <h4 className="text-sm font-bold text-slate-900">
             {isPastDate ? 'Post History' : 'Upcoming Content'}
           </h4>
 
-          <p className="mt-0.5 text-[10px] text-slate-400">
+          <p className="mt-1 text-xs text-slate-500">
             {isPastDate
               ? 'All posts and their statuses'
               : 'Scheduled for this day'}
@@ -165,7 +165,7 @@ export function ScheduleSidebar({ date, posts = [] }) {
         </div>
 
         {posts.length > 0 && (
-          <span className="text-[10px] font-semibold text-emerald-600">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
             {posts.length} {posts.length === 1 ? 'Post' : 'Posts'}
           </span>
         )}
@@ -176,9 +176,9 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
       {posts.length === 0 ? (
 
-        <div className="group flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center transition-all duration-300 hover:border-brand-200 hover:bg-brand-50/40">
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-8 text-center">
 
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm transition-all duration-300 group-hover:scale-110 group-hover:bg-brand-50 group-hover:text-brand-600">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-slate-400 shadow-sm">
             <CalendarDays size={23} />
           </div>
 
@@ -198,7 +198,7 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
         /* POST TIMELINE */
 
-        <div className="relative space-y-2.5">
+        <div className="relative space-y-3">
 
           {posts.map((post, index) => {
 
@@ -241,27 +241,27 @@ export function ScheduleSidebar({ date, posts = [] }) {
             return (
               <div
                 key={post.id}
-                className="group relative pl-4"
+                className="group relative pl-5"
               >
 
                 {/* TIMELINE CONNECTOR */}
 
                 {index !== posts.length - 1 && (
-                  <div className="absolute bottom-[-14px] left-[3px] top-3 w-px bg-slate-200 transition-colors duration-300 group-hover:bg-brand-300" />
+                  <div className="absolute bottom-[-18px] left-[4px] top-3 w-px bg-slate-200" />
                 )}
 
-                <span className="absolute left-0 top-3 z-10 h-2 w-2 rounded-full border-2 border-brand-500 bg-white ring-2 ring-brand-50 transition-all duration-300 group-hover:scale-125 group-hover:bg-brand-500 group-hover:ring-brand-100" />
+                <span className="absolute left-0 top-3 z-10 h-2.5 w-2.5 rounded-full border-2 border-brand-500 bg-white ring-2 ring-brand-50" />
 
                 {/* POST TIME */}
 
-                <div className="mb-1.5 flex items-center gap-1.5 pl-1">
+                <div className="mb-2 flex items-center gap-1.5 pl-1">
 
                   <Clock3
-                    size={11}
+                    size={13}
                     className="text-brand-500"
                   />
 
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-xs font-semibold text-slate-600">
                     {timeLabel}
                   </span>
 
@@ -274,12 +274,12 @@ export function ScheduleSidebar({ date, posts = [] }) {
                   aria-label={isPublished
                     ? `View published ${post.title || 'post'}`
                     : `Open ${post.title || 'post'} in the post editor`}
-                  className="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-200 hover:bg-brand-50/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 active:scale-[0.99]"
+                  className="relative flex min-h-[6.5rem] min-w-0 items-center gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-3 transition-colors hover:border-brand-200 hover:bg-brand-50/30 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
                 >
 
                   {/* POST IMAGE */}
 
-                  <div className="relative h-[54px] w-[54px] shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
 
                     {imageUrl ? (
 
@@ -287,13 +287,13 @@ export function ScheduleSidebar({ date, posts = [] }) {
                         src={imageUrl}
                         alt=""
                         loading="lazy"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        className="h-full w-full object-cover"
                       />
 
                     ) : (
 
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-50 to-indigo-100 text-brand-500">
-                        <ImageIcon size={22} />
+                      <ImageIcon size={22} aria-hidden="true" />
                       </div>
 
                     )}
@@ -304,17 +304,17 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
                   <div className="min-w-0 flex-1">
 
-                    <h5 className="line-clamp-2 text-xs font-bold leading-5 text-slate-800 transition-colors duration-200 group-hover:text-brand-700">
+                    <h5 className="line-clamp-2 text-sm font-semibold leading-5 text-slate-900 transition-colors group-hover:text-brand-700">
                       {post.title || post.content_text || 'Untitled post'}
                     </h5>
 
                     {platformsLabel && (
-                      <p className="mt-0.5 truncate text-[10px] font-medium text-slate-500">
+                      <p className="mt-1 truncate text-xs font-medium text-slate-500">
                         {platformsLabel}
                       </p>
                     )}
 
-                    <div className="mt-1.5 flex min-w-0">
+                    <div className="mt-2 flex min-w-0">
                       <Badge tone={status.tone}>
                         {status.label}
                       </Badge>
@@ -324,7 +324,7 @@ export function ScheduleSidebar({ date, posts = [] }) {
 
                   {/* OPEN POST ICON */}
 
-                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:bg-brand-100 group-hover:text-brand-700">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400 transition-colors group-hover:bg-brand-100 group-hover:text-brand-700">
                     <ArrowUpRight size={16} />
                   </div>
 
@@ -341,7 +341,7 @@ export function ScheduleSidebar({ date, posts = [] }) {
       {/* FOOTER */}
 
       {posts.length > 0 && (
-        <div className="mt-4 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-3 text-[10px] font-medium text-slate-400">
+        <div className="mt-5 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-4 text-xs font-medium text-slate-500">
 
           <Sparkles
             size={12}

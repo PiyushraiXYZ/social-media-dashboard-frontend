@@ -15,6 +15,9 @@ import {
   Play,
   Trash2,
   MoreVertical,
+  Search,
+  CalendarDays,
+  X,
 } from 'lucide-react';
 
 import { PageHeader } from '../../../components/layout/PageHeader/PageHeader.jsx';
@@ -554,6 +557,9 @@ function PostsListContent({ role, user }) {
 
   const [filter, setFilter] = useState(location.state?.filter || '');
   const [platformFilter, setPlatformFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteError, setDeleteError] = useState('');
   const [rejectedPostIds, setRejectedPostIds] = useState(() => new Set());
@@ -637,31 +643,65 @@ function PostsListContent({ role, user }) {
     ])
   );
 
-  const acceptedStatuses = FILTER_STATUSES[filter];
+  // Keep the status tabs, their counts, and the displayed results in sync.
+  const matchesStatusFilter = (post, statusFilter) => {
+    const acceptedStatuses = FILTER_STATUSES[statusFilter];
 
-  const statusPosts = acceptedStatuses
-    ? allPosts.filter(post => {
-        const status = normalizeStatus(post.status);
+    if (!acceptedStatuses) return true;
 
-        if (filter === 'rejected') {
-          return acceptedStatuses.has(status) ||
-            isAdminRejectedPost(post) ||
-            rejectedPostIds.has(post.id);
-        }
+    const status = normalizeStatus(post.status);
 
-        if (filter === 'scheduled' && status === 'approved') {
-          return Boolean(post.scheduled_at);
-        }
+    if (statusFilter === 'rejected') {
+      return acceptedStatuses.has(status) ||
+        isAdminRejectedPost(post) ||
+        rejectedPostIds.has(post.id);
+    }
 
-        return acceptedStatuses.has(status);
-      })
-    : allPosts;
+    if (statusFilter === 'scheduled' && status === 'approved') {
+      return Boolean(post.scheduled_at);
+    }
 
-  const posts = platformFilter === 'all'
-    ? statusPosts
-    : statusPosts.filter(post =>
-        platformPosts(post).includes(platformFilter)
-      );
+    return acceptedStatuses.has(status);
+  };
+
+  const statusCounts = Object.fromEntries(
+    FILTERS.map(({ value }) => [
+      value,
+      value
+        ? allPosts.filter(post => matchesStatusFilter(post, value)).length
+        : allPosts.length,
+    ])
+  );
+
+  const statusPosts = allPosts.filter(post =>
+    matchesStatusFilter(post, filter)
+  );
+
+  const posts = statusPosts.filter(post => {
+    const matchesPlatform =
+      platformFilter === 'all' || platformPosts(post).includes(platformFilter);
+
+    const searchableText = [
+      getPostDisplayTitle(post),
+      post.creator?.email,
+      ...(Array.isArray(post.brands)
+        ? post.brands.map(brand => typeof brand === 'string' ? brand : brand?.name)
+        : []),
+    ].filter(Boolean).join(' ').toLowerCase();
+
+    const matchesSearch = !searchTerm.trim() ||
+      searchableText.includes(searchTerm.trim().toLowerCase());
+
+    const createdDate = parseServerDate(post.created_at || '');
+    const createdDay = Number.isNaN(createdDate.getTime())
+      ? ''
+      : format(createdDate, 'yyyy-MM-dd');
+
+    const matchesFrom = !dateFrom || (createdDay && createdDay >= dateFrom);
+    const matchesTo = !dateTo || (createdDay && createdDay <= dateTo);
+
+    return matchesPlatform && matchesSearch && matchesFrom && matchesTo;
+  });
 
   const activeFilter = FILTERS.find(item => item.value === filter);
   const activePlatform = PLATFORMS.find(item => item.value === platformFilter);
@@ -916,10 +956,10 @@ function PostsListContent({ role, user }) {
       />
 
       <section className="posts-main-container overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:px-5">
           <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-slate-900">All posts</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Browse and manage your content</p>
+            <h2 className="text-sm font-semibold text-slate-900">Post library</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Manage content, publishing status and scheduled activity.</p>
           </div>
           <button
             type="button"
@@ -933,6 +973,57 @@ function PostsListContent({ role, user }) {
         </div>
 
         <div className="space-y-4 p-3 sm:p-5">
+          {/* Search and date filters */}
+          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-2 xl:grid-cols-[minmax(240px,1.5fr)_minmax(150px,1fr)_minmax(150px,1fr)_auto] xl:items-end">
+            <label className="block min-w-0">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Search posts</span>
+              <span className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 transition focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
+                <Search size={15} className="shrink-0 text-slate-400" />
+                <input
+                  type="search"
+                  value={searchTerm}
+                  onChange={event => setSearchTerm(event.target.value)}
+                  placeholder="Search title, creator or brand..."
+                  aria-label="Search posts by title, creator or brand"
+                  className="min-w-0 w-full border-0 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:ring-0"
+                />
+                {searchTerm && (
+                  <button type="button" onClick={() => setSearchTerm('')} aria-label="Clear search" className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                    <X size={14} />
+                  </button>
+                )}
+              </span>
+            </label>
+            <label className="block min-w-0">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Created from</span>
+              <span className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
+                <CalendarDays size={14} className="shrink-0 text-slate-400" />
+                <input type="date" value={dateFrom} max={dateTo || undefined} onChange={event => setDateFrom(event.target.value)} aria-label="Filter posts created from date" className="min-w-0 w-full border-0 bg-transparent text-xs text-slate-700 outline-none focus:ring-0" />
+              </span>
+            </label>
+            <label className="block min-w-0">
+              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Created to</span>
+              <span className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
+                <CalendarDays size={14} className="shrink-0 text-slate-400" />
+                <input type="date" value={dateTo} min={dateFrom || undefined} onChange={event => setDateTo(event.target.value)} aria-label="Filter posts created to date" className="min-w-0 w-full border-0 bg-transparent text-xs text-slate-700 outline-none focus:ring-0" />
+              </span>
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm('');
+                setDateFrom('');
+                setDateTo('');
+                setFilter('');
+                setPlatformFilter('all');
+              }}
+              disabled={!searchTerm && !dateFrom && !dateTo && !filter && platformFilter === 'all'}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <X size={14} /> Reset
+            </button>
+          </div>
+
           {/* Platform selection */}
           <div>
             <div className="mb-2 flex items-center gap-2">
@@ -990,46 +1081,87 @@ function PostsListContent({ role, user }) {
             </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-4">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Filter size={14} className="text-slate-400" />
-                <h3 className="text-xs font-semibold text-slate-700">Post status</h3>
+          {/* Status filters */}
+          <section className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-indigo-50/50 p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-600">
+                  <Filter size={16} />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-800">Filter by post status</h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    Select a status to narrow down your post list.
+                  </p>
+                </div>
               </div>
-              {(filter || platformFilter !== 'all') && (
+
+              {(filter || platformFilter !== 'all' || searchTerm || dateFrom || dateTo) && (
                 <button
                   type="button"
                   onClick={() => {
                     setFilter('');
                     setPlatformFilter('all');
+                    setSearchTerm('');
+                    setDateFrom('');
+                    setDateTo('');
                   }}
-                  className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-slate-600 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700"
                 >
-                  Clear filters
+                  <X size={13} />
+                  Clear all filters
                 </button>
               )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {FILTERS.map(item => {
                 const active = filter === item.value;
+                const dotStyles = {
+                  '': 'bg-indigo-500',
+                  scheduled: 'bg-sky-500',
+                  awaiting_admin_approval: 'bg-amber-500',
+                  posted: 'bg-emerald-500',
+                  rejected: 'bg-rose-500',
+                  failed: 'bg-red-500',
+                  expired: 'bg-slate-400',
+                  draft: 'bg-violet-500',
+                };
+
                 return (
                   <button
                     key={item.value}
                     type="button"
                     aria-pressed={active}
+                    aria-label={`${item.label}: ${statusCounts[item.value]} posts`}
                     onClick={() => setFilter(item.value)}
-                    className={`rounded-lg px-3 py-2 text-xs font-medium transition ${
+                    className={`flex min-h-[58px] min-w-0 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 ${
                       active
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-50 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                        : 'border-slate-200 bg-white text-slate-700 shadow-sm hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-50/70 hover:shadow'
                     }`}
                   >
-                    {item.label}
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        active ? 'bg-white' : dotStyles[item.value]
+                      }`} />
+                      <span className="text-xs font-semibold leading-4">
+                        {item.label}
+                      </span>
+                    </span>
+
+                    <span className={`min-w-7 shrink-0 rounded-md px-2 py-1 text-center text-[10px] font-bold tabular-nums ${
+                      active
+                        ? 'bg-white/15 text-white'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {statusCounts[item.value]}
+                    </span>
                   </button>
                 );
               })}
             </div>
-          </div>
+          </section>
 
           {isError && (
             <Alert tone="danger" title="Could not load posts">
@@ -1037,16 +1169,44 @@ function PostsListContent({ role, user }) {
             </Alert>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-            <p className="text-xs text-slate-500">
-              Showing <span className="font-semibold text-slate-900">{posts.length}</span> posts
-              {filter ? ` · ${activeFilter?.label}` : ''}
-              {platformFilter !== 'all' ? ` · ${activePlatform?.label}` : ''}
-            </p>
+          <div
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-3"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-white px-2 text-sm font-bold tabular-nums text-slate-900 shadow-sm ring-1 ring-slate-200">
+                {posts.length}
+              </span>
+              <span className="text-xs font-medium text-slate-600">
+                posts found
+              </span>
+              {filter && (
+                <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-semibold text-indigo-700">
+                  {activeFilter?.label}
+                </span>
+              )}
+              {platformFilter !== 'all' && (
+                <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[10px] font-semibold text-sky-700">
+                  {activePlatform?.label}
+                </span>
+              )}
+              {searchTerm && (
+                <span className="max-w-full truncate rounded-full bg-violet-50 px-2.5 py-1 text-[10px] font-semibold text-violet-700">
+                  Search: {searchTerm}
+                </span>
+              )}
+              {(dateFrom || dateTo) && (
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
+                  Created date range
+                </span>
+              )}
+            </div>
+
             {isFetching && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-indigo-600">
                 <RefreshCw size={12} className="animate-spin" />
-                Updating…
+                Updating posts…
               </span>
             )}
           </div>
@@ -1059,10 +1219,16 @@ function PostsListContent({ role, user }) {
                     <FileText size={25} className="mx-auto mb-2 text-slate-300" />
                     <p className="text-sm font-semibold text-slate-700">No posts found</p>
                     <p className="mt-1 text-xs text-slate-500">{emptyPostsMessage}</p>
-                    {(filter || platformFilter !== 'all') && (
+                    {(filter || platformFilter !== 'all' || searchTerm || dateFrom || dateTo) && (
                       <button
                         type="button"
-                        onClick={() => { setFilter(''); setPlatformFilter('all'); }}
+                        onClick={() => {
+                          setFilter('');
+                          setPlatformFilter('all');
+                          setSearchTerm('');
+                          setDateFrom('');
+                          setDateTo('');
+                        }}
                         className="mt-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
                       >
                         Clear filters
@@ -1072,7 +1238,7 @@ function PostsListContent({ role, user }) {
                 ) : posts.map((post, index) => (
                   <article
                     key={post.id ?? post.post_id ?? index}
-                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 transition hover:border-indigo-200 hover:shadow-sm"
+                    className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 transition duration-150 hover:border-indigo-200 hover:bg-slate-50/40 hover:shadow-sm" 
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">{renderColumn('title', post)}</div>
@@ -1141,6 +1307,12 @@ function PostsListContent({ role, user }) {
         }
         .posts-table tbody tr:hover {
           background-color: #f8faff;
+        }
+        .posts-page input[type="search"]::-webkit-search-cancel-button {
+          display: none;
+        }
+        .posts-page input[type="date"] {
+          color-scheme: light;
         }
         .posts-table thead th {
           background: #f8fafc;

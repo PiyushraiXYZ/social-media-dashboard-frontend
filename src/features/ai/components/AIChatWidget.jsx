@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { MessageCircle, X, Send, Trash2, Sparkles, Bot, ShieldCheck, RotateCcw } from 'lucide-react';
+import { MessageCircle, X, Send, Trash2, Sparkles, Bot, ShieldCheck, Mail } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Spinner } from '../../../components/ui/Spinner/Spinner.jsx';
@@ -412,6 +412,7 @@ export function AIChatWidget() {
 function ChatBubble({ message }) {
   const isUser = message.role === 'user';
   const isError = message.isError;
+  const emailDraft = !isUser && !isError ? parseEmailDraft(message.text) : null;
 
   return (
     <div className={`flex gap-2 ${isUser ? 'justify-end' : 'justify-start'}`}>
@@ -538,6 +539,27 @@ function ChatBubble({ message }) {
           </div>
         )}
 
+        {emailDraft && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a
+              href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(emailDraft.to)}&su=${encodeURIComponent(emailDraft.subject)}&body=${encodeURIComponent(emailDraft.body)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+            >
+              <Mail size={14} />
+              Open in Gmail
+            </a>
+            <a
+              href={`mailto:${encodeURIComponent(emailDraft.to)}?subject=${encodeURIComponent(emailDraft.subject)}&body=${encodeURIComponent(emailDraft.body)}`}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+            >
+              <Mail size={14} />
+              Open in email
+            </a>
+          </div>
+        )}
+
         {/* RAG Sources */}
         {!isUser && message.sources && message.sources.length > 0 && (
           <div className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
@@ -556,4 +578,24 @@ function ChatBubble({ message }) {
       </div>
     </div>
   );
+}
+
+function parseEmailDraft(text = '') {
+  const lines = text.replace(/<br\s*\/?>/gi, '\n').split(/\r?\n/);
+  const toIndex = lines.findIndex((line) => /^\s*(?:\*\*)?to(?:\*\*)?\s*:/i.test(line));
+  const subjectIndex = lines.findIndex((line) => /^\s*(?:\*\*)?subject(?:\*\*)?\s*:/i.test(line));
+  if (toIndex < 0 || subjectIndex < 0) return null;
+
+  const toLine = lines[toIndex].replace(/^\s*(?:\*\*)?to(?:\*\*)?\s*:\s*/i, '');
+  // AI replies may format the recipient as a Markdown or HTML mail link.
+  const to = toLine.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0] || '';
+  const subject = lines[subjectIndex].replace(/^\s*(?:\*\*)?subject(?:\*\*)?\s*:\s*/i, '').replace(/\*\*/g, '').trim();
+  if (!subject) return null;
+
+  const body = lines.filter((_, index) => index !== toIndex && index !== subjectIndex).join('\n').trim()
+    .replace(/^\s*\*\*(.*?)\*\*\s*$/gm, '$1')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1');
+  if (!body) return null;
+  return { to, subject, body };
 }
