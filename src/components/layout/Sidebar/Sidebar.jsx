@@ -10,7 +10,6 @@ import {
   Users,
   Shield,
   Settings,
-  Menu,
   History,
 } from 'lucide-react';
 import { PATHS } from '../../../routes/routePaths.js';
@@ -53,11 +52,11 @@ export function Sidebar() {
       <div className={`flex h-20 shrink-0 items-center border-b border-slate-100 bg-gradient-to-b from-white to-slate-50/70 ${collapsed ? 'justify-between gap-0 px-1' : 'justify-between gap-2 px-3 sm:px-4'}`}>
         <a href={PATHS.overview} aria-label="SocialDesk overview" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
           {collapsed ? (
-          <div className="h-10 w-10 shrink-0 overflow-hidden">
-            <img src="/socialdesk-full-logo.png" alt="SocialDesk mark" className="h-20 w-20 max-w-none object-cover" style={{ transform: 'translate(-25%, -12.5%)' }} />
+          <div className="grid h-10 w-10 shrink-0 place-items-center">
+            <img src="/socialdesk-favicon.svg" alt="SocialDesk mark" className="h-10 w-10 object-contain" />
           </div>
         ) : (
-          <img src="/socialdesk-full-logo.png" alt="SocialDesk" className="h-20 w-32 shrink-0 object-cover" />
+          <img src="/socialdesk-full-logo.png" alt="SocialDesk" className="h-auto w-40 max-w-full shrink-0 object-contain" />
         )}
         </a>
         <button
@@ -68,7 +67,14 @@ export function Sidebar() {
           aria-expanded={!collapsed}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          <Menu size={19} strokeWidth={2.1} aria-hidden="true" />
+          <span
+            aria-hidden="true"
+            className={`flex h-[14px] w-[16px] flex-col justify-center gap-[3px] transition-transform duration-300 ${collapsed ? 'rotate-90' : 'rotate-0'}`}
+          >
+            <span className="h-[2px] w-full rounded-full bg-current" />
+            <span className="h-[2px] w-full rounded-full bg-current" />
+            <span className="h-[2px] w-full rounded-full bg-current" />
+          </span>
         </button>
       </div>
 
@@ -110,3 +116,8 @@ export function Sidebar() {
     </aside>
   );
 }
+
+
+
+
+

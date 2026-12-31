@@ -212,6 +212,7 @@ export function SuperAdminActivityLogPage() {
 
   const query = useListActivityQuery(params);
 
+  /** @type {import('../api.js').SuperadminActivityResponse} */
   const data = query.data ?? {};
   const events = Array.isArray(data.activity) ? data.activity : [];
   const total = Number(data.total ?? 0);
@@ -936,6 +937,15 @@ export function SuperAdminActivityLogPage() {
                     (selectedEvent.post_id != null
                       ? `Post #${selectedEvent.post_id}`
                       : '—')
+                  }
+                />
+
+                <DetailItem
+                  label="Client IP address"
+                  value={
+                    typeof selectedEvent.ip_address === 'string' && selectedEvent.ip_address.trim()
+                      ? selectedEvent.ip_address.trim()
+                      : 'Unavailable'
                   }
                 />
 

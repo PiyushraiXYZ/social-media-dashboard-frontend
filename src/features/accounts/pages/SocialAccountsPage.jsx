@@ -337,7 +337,7 @@ export function SocialAccountsPage() {
                 </div>
                 <div>
                   <p className="text-xs font-medium text-slate-500 group-hover:text-sky-600">
-                    Workspace
+                    Brand
                   </p>
                   <p className="mt-0.5 max-w-[180px] truncate text-base font-bold text-slate-900">
                     {activeBrand.name}

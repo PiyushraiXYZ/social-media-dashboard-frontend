@@ -2,6 +2,9 @@ import { apiClient } from '../../lib/apiClient.js';
 
 /** Backend pending-approval record returned by /superadmin/posts/pending-approval. */
 /** @typedef {{id: number, user_id: number, user_email?: string|null, title?: string|null, content_text?: string|null, platforms?: Array<string|{platform?: string}>, scheduled_at?: string|null, media_url?: string|null, status?: string, can_admin_decide?: boolean}} AdminPendingPost */
+/** Activity record returned in the activity array from /superadmin/activity. */
+/** @typedef {{id: number, ip_address?: (string|null), [key: string]: *}} SuperadminActivityRecord */
+/** @typedef {{activity?: SuperadminActivityRecord[], total?: number, page?: number, limit?: number}} SuperadminActivityResponse */
 
 export const superadminApi = apiClient.injectEndpoints({
   endpoints: (b) => ({
